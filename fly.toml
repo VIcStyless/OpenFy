@@ -1,0 +1,50 @@
+# Fly.io deployment — single machine (web + realtime + embedded Postgres on a volume).
+# See docs/SELF_HOSTING.md → "Fly.io". For heavier use, switch to a managed Postgres
+# (set EMBEDDED_DB=0 and DATABASE_URL as a secret).
+app = "openfy"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "infrastructure/fly/Dockerfile"
+  [build.args]
+    NEXT_PUBLIC_REALTIME_URL = "https://openfy.fly.dev"
+
+[env]
+  NODE_ENV = "production"
+  APP_URL = "https://openfy.fly.dev"
+  NEXT_PUBLIC_REALTIME_URL = "https://openfy.fly.dev"
+  REALTIME_API_URL = "http://127.0.0.1:3000"
+  REALTIME_PORT = "4001"
+  EDGE_PORT = "8080"
+  EMBEDDED_DB = "1"
+  DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&connection_limit=10&pgbouncer=true"
+  OPENFY_PGLITE_DIR = "/data/pglite"
+  STORAGE_DRIVER = "local"
+  STORAGE_DIR = "/data/storage"
+  MAX_UPLOAD_MB = "30"
+  PAYMENTS_PROVIDER = "demo"
+  ALLOW_REGISTRATION = "1"
+
+[mounts]
+  source = "openfy_data"
+  destination = "/data"
+
+[http_service]
+  # scripts/edge-proxy.mjs: /socket.io → realtime (4001), everything else → Next.js (3000)
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/v1/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "120s"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Logo } from "@/components/shell";
 import { Button, Input } from "@/components/ui";
+import { mutate } from "swr";
 import { api } from "@/lib/api";
 
 function RegisterForm() {
@@ -19,6 +20,7 @@ function RegisterForm() {
     setError(null);
     try {
       await api("auth/register", { body: f });
+      await mutate("/api/v1/me"); // drop the cached anonymous session
       router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     } catch (err) {

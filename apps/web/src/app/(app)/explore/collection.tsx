@@ -27,8 +27,8 @@ export function Collection({ kind, slug }: { kind: "genre" | "mood"; slug: strin
         </div>
       </header>
       <div className="flex items-center gap-3">
-        <PlayFab size="lg" onClick={() => data && s.playDTOs(data.items, 0, ctx)} />
-        <Button variant="outline" icon={<Shuffle className="size-4" />} onClick={() => { if (!data) return; if (!s.shuffle) s.toggleShuffle(); s.playDTOs(data.items, Math.floor(Math.random() * data.items.length), ctx); }}>Shuffle</Button>
+        <PlayFab size="lg" disabled={!data?.items.length} onClick={() => data && s.playDTOs(data.items, 0, ctx)} />
+        <Button variant="outline" disabled={!data?.items.length} icon={<Shuffle className="size-4" />} onClick={() => { if (!data) return; if (!s.shuffle) s.toggleShuffle(); s.playDTOs(data.items, Math.floor(Math.random() * data.items.length), ctx); }}>Shuffle</Button>
         <Button variant="outline" icon={<Radio className="size-4" />} onClick={() => void s.startRadio({ type: kind, id: slug, label: `${info?.name ?? slug} Radio` })}>Radio</Button>
       </div>
       {data ? <TrackList tracks={data.items} context={ctx} /> : <Skeleton className="h-96" />}

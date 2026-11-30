@@ -9,11 +9,11 @@ import { fileURLToPath } from "node:url";
 import net from "node:net";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-if (!existsSync(join(root, ".env"))) {
-  console.error("No .env found. Run `pnpm bootstrap` first.");
+if (existsSync(join(root, ".env"))) process.loadEnvFile(join(root, ".env"));
+else if (!process.env.DATABASE_URL) {
+  console.error("No .env found and DATABASE_URL is not set. Run `pnpm bootstrap` first.");
   process.exit(1);
 }
-process.loadEnvFile(join(root, ".env"));
 const prod = process.argv.includes("--prod");
 
 const colors = { db: "\x1b[36m", web: "\x1b[35m", rt: "\x1b[33m" };

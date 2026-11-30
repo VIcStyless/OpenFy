@@ -12,17 +12,21 @@ export function useMe() {
 
 /** Returns a guard that redirects anonymous users to sign in before running an action. */
 export function useRequireAuth() {
-  const { me } = useMe();
+  const { me, loading, mutate } = useMe();
   const router = useRouter();
   return useCallback(
     <A extends unknown[]>(fn: (...args: A) => unknown, reason = "Sign in to do that") =>
       (...args: A) => {
-        if (!me) {
+        const prompt = () =>
           toast.info(reason, { action: { label: "Sign in", onClick: () => router.push(`/login?next=${encodeURIComponent(location.pathname)}`) } });
+        if (me) return fn(...args);
+        // Session still loading (e.g. right after navigation): wait for it instead of assuming anonymous.
+        if (loading) {
+          void mutate().then((d) => (d?.user ? fn(...args) : prompt()));
           return;
         }
-        return fn(...args);
+        prompt();
       },
-    [me, router],
+    [me, loading, mutate, router],
   );
 }

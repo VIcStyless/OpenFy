@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEMO_CATALOG, keyRootMidi } from "./catalog";
 import { renderSong, SR, toPcm16, wavFile } from "./synth";
-import { storageDir, demoAudioKey, hasFfmpeg } from "./paths";
+import { storageDir, demoAudioKey, findDemoAudio, hasFfmpeg } from "./paths";
 
 const force = process.argv.includes("--force");
 
@@ -24,7 +24,7 @@ export function generateDemoAudio(log = console.log) {
         seed += 17;
         const key = demoAudioKey(artist.name, tr.title, ffmpeg ? "mp3" : "wav");
         const out = join(storageDir(), key);
-        if (existsSync(out) && !force) { skipped++; return; }
+        if (!force && (existsSync(out) || findDemoAudio(artist.name, tr.title))) { skipped++; return; }
         const bars = Math.max(16, Math.round((tr.seconds * tr.bpm) / 240));
         const t0 = Date.now();
         const song = renderSong({ seed, bpm: tr.bpm, root: keyRootMidi(tr.key), minor: tr.minor, style: tr.style, bars });

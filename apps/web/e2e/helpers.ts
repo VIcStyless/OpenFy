@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-export async function login(page: Page, identifier = "demo", password = "openfy-demo-2026") {
+export async function login(page: Page, identifier = "demo", password = process.env.E2E_PASSWORD ?? "openfy-demo-2026") {
   await page.goto("/login");
   await page.fill("input[name=identifier]", identifier);
   await page.fill("input[name=password]", password);

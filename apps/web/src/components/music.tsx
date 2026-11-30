@@ -212,12 +212,13 @@ function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, 
 }
 
 // ── Cards ────────────────────────────────────────────────────────
-export function PlayFab({ onClick, playing, className, size = "md" }: { onClick: () => void; playing?: boolean; className?: string; size?: "md" | "lg" }) {
+export function PlayFab({ onClick, playing, className, size = "md", disabled }: { onClick: () => void; playing?: boolean; className?: string; size?: "md" | "lg"; disabled?: boolean }) {
   return (
     <button
       aria-label={playing ? "Pause" : "Play"}
+      disabled={disabled}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}
-      className={cn("grid place-items-center rounded-full bg-accent text-accent-fg shadow-lg shadow-black/40 transition hover:scale-105 active:scale-95", size === "lg" ? "size-14" : "size-11", className)}
+      className={cn("grid place-items-center rounded-full bg-accent disabled:cursor-wait disabled:opacity-50 text-accent-fg shadow-lg shadow-black/40 transition hover:scale-105 active:scale-95", size === "lg" ? "size-14" : "size-11", className)}
     >
       {playing ? <Pause className={cn("fill-current", size === "lg" ? "size-6" : "size-5")} /> : <Play className={cn("translate-x-[1px] fill-current", size === "lg" ? "size-6" : "size-5")} />}
     </button>

@@ -5,7 +5,7 @@ All services read the single **repository-root `.env`**. `pnpm bootstrap` create
 | Variable | Default | Used by | Description |
 |---|---|---|---|
 | `APP_URL` | `http://localhost:3000` | web, realtime | Public URL of the web app. Used for Origin (CSRF) checks and as the realtime CORS origin. |
-| `DATABASE_URL` | embedded dev DB on `127.0.0.1:54329` | web, database | PostgreSQL connection string. Add `connection_limit=` to tune the Prisma pool. |
+| `DATABASE_URL` | embedded dev DB on `127.0.0.1:54329` | web, database | PostgreSQL connection string. Add `connection_limit=` to tune the Prisma pool. **With the embedded DB, include `pgbouncer=true`** (it shares one session across connections; named prepared statements would collide). |
 | `EMBEDDED_DB` | `1` | scripts | `1` = `pnpm dev`/`bootstrap`/`start` launch the embedded PGlite server. Set `0` with a real Postgres. |
 | `REALTIME_SECRET` | *(generated)* | web, realtime | HMAC secret for room tokens. ≥ 32 random bytes. Must match across web and realtime. |
 | `REALTIME_PORT` | `4001` | realtime | Port of the Socket.IO service. |

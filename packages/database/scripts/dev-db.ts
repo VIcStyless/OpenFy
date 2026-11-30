@@ -15,13 +15,13 @@ if (!["127.0.0.1", "localhost"].includes(url.hostname)) {
   console.error(`DATABASE_URL points at ${url.hostname}; the embedded dev database only serves localhost. Use your real server instead.`);
   process.exit(1);
 }
-const dataDir = join(repoRoot, ".data", "pglite");
+const dataDir = process.env.OPENFY_PGLITE_DIR || join(repoRoot, ".data", "pglite");
 mkdirSync(dataDir, { recursive: true });
 
 const db = await PGlite.create(dataDir);
 const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: Number(url.port || 5432), maxConnections: 20 });
 await server.start();
-console.log(`[openfy-db] embedded PostgreSQL ready on 127.0.0.1:${url.port || 5432} (data: .data/pglite)`);
+console.log(`[openfy-db] embedded PostgreSQL ready on 127.0.0.1:${url.port || 5432} (data: ${dataDir})`);
 
 const stop = async () => {
   await server.stop();
