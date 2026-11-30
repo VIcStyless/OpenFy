@@ -1,0 +1,44 @@
+# Self-hosting & deployment
+
+## Option A — Docker Compose (Postgres + web + realtime)
+```bash
+cp .env.example .env
+# edit: APP_URL, NEXT_PUBLIC_REALTIME_URL, REALTIME_SECRET (openssl rand -hex 32), SEED_ADMIN_PASSWORD, POSTGRES_PASSWORD
+docker compose -f infrastructure/docker-compose.yml up -d --build
+docker compose -f infrastructure/docker-compose.yml run --rm web pnpm --filter @openfy/database migrate:deploy
+docker compose -f infrastructure/docker-compose.yml run --rm web pnpm db:seed      # optional demo catalog
+```
+The compose file runs PostgreSQL 16, the web app on `:3000` and realtime on `:4001`, with named volumes for the database and media. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front and proxy WebSocket upgrades for the realtime host.
+
+> The Docker files are provided and reviewed but were **not executed** in the environment where this release was built (no Docker available). Please report issues.
+
+## Option B — bare metal / VM
+1. Node.js ≥ 20.11, pnpm 9, PostgreSQL ≥ 14, optional ffmpeg.
+2. `pnpm install --frozen-lockfile`
+3. Create `.env` (see [ENVIRONMENT.md](ENVIRONMENT.md)); set `EMBEDDED_DB=0`, `DATABASE_URL=postgresql://…`.
+4. `pnpm db:generate && pnpm db:migrate`
+5. Optional demo data: `SEED_ADMIN_PASSWORD=… pnpm db:seed`
+6. `pnpm build`, then run two services (systemd, pm2…):
+   - `pnpm --filter @openfy/web start` (port 3000)
+   - `pnpm --filter @openfy/realtime start` (port `REALTIME_PORT`)
+
+## Storage
+- **Local** (`STORAGE_DRIVER=local`): files under `STORAGE_DIR`. Back it up together with the database.
+- **S3-compatible** (`STORAGE_DRIVER=s3`): Cloudflare R2 (`S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com`, `S3_REGION=auto`), MinIO, AWS S3. Audio is proxied through `/api/v1/tracks/:id/stream` so access control (drafts, takedowns) is always enforced.
+
+## Backups
+- Database: `pg_dump -Fc "$DATABASE_URL" > openfy-$(date +%F).dump` (restore with `pg_restore`). Schedule daily and keep off-site copies.
+- Media: sync `STORAGE_DIR` (e.g. `restic`, `rclone`) or enable bucket versioning.
+- The embedded dev DB lives in `.data/pglite` — development only, don't use it in production.
+
+## Scaling notes
+- Run several web instances behind a load balancer; they are stateless apart from the **in-memory rate limiter** (enforce limits at the proxy too) and the 60 s catalog feature cache.
+- The realtime service keeps room state in memory: run **one** instance (or add the Socket.IO Redis adapter + shared state — not implemented yet).
+- Put a CDN in front of `/api/v1/art/*` (immutable) and cover images (`/api/v1/media/covers/*`).
+
+## Hardening checklist
+- HTTPS only; set `APP_URL` to the https origin (enables `Secure` cookies via `NODE_ENV=production`).
+- Strong unique `REALTIME_SECRET`; change or delete seeded demo accounts.
+- `ALLOW_REGISTRATION=0` for private instances.
+- Restrict Postgres to the private network; least-privilege DB user.
+- Monitor `/api/v1/health` and the admin **Logs** tab.

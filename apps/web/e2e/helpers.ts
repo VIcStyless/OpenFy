@@ -1,0 +1,22 @@
+import { expect, type Page } from "@playwright/test";
+
+export async function login(page: Page, identifier = "demo", password = "openfy-demo-2026") {
+  await page.goto("/login");
+  await page.fill("input[name=identifier]", identifier);
+  await page.fill("input[name=password]", password);
+  await page.click("button[type=submit]");
+  await page.waitForURL("/");
+}
+
+/** Reads the elapsed-time label of the desktop seek bar, in seconds. */
+export async function elapsed(page: Page): Promise<number> {
+  const txt = await page.locator("input[aria-label=Seek]").first().locator("xpath=preceding-sibling::span[1]").innerText();
+  const [m, s] = txt.split(":").map(Number);
+  return (m ?? 0) * 60 + (s ?? 0);
+}
+
+export async function expectPlaying(page: Page) {
+  await expect(page.getByRole("button", { name: "Pause", exact: true }).first()).toBeVisible();
+  const t0 = await elapsed(page);
+  await expect.poll(() => elapsed(page), { timeout: 15_000 }).toBeGreaterThan(t0 + 1);
+}

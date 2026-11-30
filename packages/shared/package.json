@@ -1,0 +1,24 @@
+{
+  "name": "@openfy/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./room-token": "./src/node/room-token.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "3"
+  },
+  "devDependencies": {
+    "typescript": "5.9",
+    "vitest": "3"
+  }
+}

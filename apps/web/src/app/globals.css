@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* OpenFy design tokens. Themes override the --ofy-* variables at runtime (see themes/*.json). */
+:root {
+  --ofy-bg: #09090d;
+  --ofy-surface: #12121a;
+  --ofy-card: #191923;
+  --ofy-elevated: #20202c;
+  --ofy-line: #ffffff14;
+  --ofy-fg: #f7f7fa;
+  --ofy-muted: #92929f;
+  --ofy-accent: #a78bfa;
+  --ofy-accent-2: #22d3ee;
+  --ofy-accent-fg: #0b0716;
+  --ofy-danger: #f87171;
+  --ofy-success: #4ade80;
+  --ofy-glow: 167 139 250;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--ofy-bg);
+  --color-surface: var(--ofy-surface);
+  --color-card: var(--ofy-card);
+  --color-elevated: var(--ofy-elevated);
+  --color-line: var(--ofy-line);
+  --color-fg: var(--ofy-fg);
+  --color-muted: var(--ofy-muted);
+  --color-accent: var(--ofy-accent);
+  --color-accent-2: var(--ofy-accent-2);
+  --color-accent-fg: var(--ofy-accent-fg);
+  --color-danger: var(--ofy-danger);
+  --color-success: var(--ofy-success);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --animate-eq: eq 1s ease-in-out infinite;
+}
+
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+html, body { background: var(--ofy-bg); color: var(--ofy-fg); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+::selection { background: rgb(var(--ofy-glow) / 0.35); }
+
+/* Scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: #ffffff1f; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: #ffffff38; }
+
+:focus-visible { outline: 2px solid var(--ofy-accent); outline-offset: 2px; border-radius: 6px; }
+
+@layer components {
+  .glass { background: color-mix(in oklab, var(--ofy-surface) 72%, transparent); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
+  .hairline { border: 1px solid var(--ofy-line); }
+  .text-gradient { background: linear-gradient(100deg, var(--ofy-fg) 10%, var(--ofy-accent) 60%, var(--ofy-accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .aurora {
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgb(var(--ofy-glow) / 0.22), transparent 70%),
+      radial-gradient(45% 40% at 90% 10%, color-mix(in oklab, var(--ofy-accent-2) 18%, transparent), transparent 70%);
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .range { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+  .range::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--ofy-fg) var(--p, 0%), #ffffff26 var(--p, 0%)); }
+  .range::-moz-range-track { height: 4px; border-radius: 99px; background: #ffffff26; }
+  .range::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--ofy-fg); }
+  .range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 99px; background: var(--ofy-fg); opacity: 0; transition: opacity .15s; }
+  .range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 99px; background: var(--ofy-fg); opacity: 0; }
+  .range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+  .range:hover::-moz-range-thumb, .range:focus-visible::-moz-range-thumb { opacity: 1; }
+  .range:hover::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ofy-accent) var(--p, 0%), #ffffff26 var(--p, 0%)); }
+  .range:hover::-moz-range-progress { background: var(--ofy-accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

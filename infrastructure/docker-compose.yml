@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Production-style stack: PostgreSQL + OpenFy web + OpenFy realtime.
+# Usage: see docs/SELF_HOSTING.md
+name: openfy
+
+x-openfy-env: &openfy-env
+  NODE_ENV: production
+  EMBEDDED_DB: "0"
+  DATABASE_URL: postgresql://openfy:${POSTGRES_PASSWORD:-openfy}@db:5432/openfy?connection_limit=10
+  STORAGE_DIR: /app/storage
+  REALTIME_API_URL: http://web:3000
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: openfy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openfy}
+      POSTGRES_DB: openfy
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfy"]
+      interval: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ..
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        NEXT_PUBLIC_REALTIME_URL: ${NEXT_PUBLIC_REALTIME_URL:-http://localhost:4001}
+    image: openfy:latest
+    restart: unless-stopped
+    env_file: [../.env]
+    environment: *openfy-env
+    ports: ["3000:3000"]
+    volumes: [media:/app/storage]
+    depends_on:
+      db: { condition: service_healthy }
+
+  realtime:
+    image: openfy:latest
+    restart: unless-stopped
+    command: ["pnpm", "--filter", "@openfy/realtime", "start"]
+    env_file: [../.env]
+    environment: *openfy-env
+    ports: ["4001:4001"]
+    depends_on: [web]
+
+volumes:
+  pgdata:
+  media:

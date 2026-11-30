@@ -1,0 +1,155 @@
+"use client";
+// SPDX-License-Identifier: AGPL-3.0-only
+import { describeRule, formatMinutes, type PlaylistDTO, type SmartPlaylistRules, type TrackDTO } from "@openfy/shared";
+import { Copy, Flag, Globe, Heart, Lock, Pencil, Search, Shuffle, Trash2, Users, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, use, useEffect, useState } from "react";
+import { Menu, PlayFab, TrackList } from "@/components/music";
+import { SmartRulesEditor } from "@/components/smart-rules";
+import { Badge, Button, Cover, Dialog, Empty, ErrorState, IconButton, Input, Skeleton, Switch, Textarea, cn } from "@/components/ui";
+import { api, useApi } from "@/lib/api";
+import { usePlayer } from "@/lib/player";
+import { useMe, useRequireAuth } from "@/lib/session";
+import { useDialogs } from "@/lib/stores";
+import { toast } from "@/lib/toast";
+
+function AddSongs({ playlistId, onAdded, existing }: { playlistId: string; onAdded: () => void; existing: Set<string> }) {
+  const [q, setQ] = useState("");
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 250); return () => clearTimeout(t); }, [q]);
+  const { data } = useApi<{ tracks: TrackDTO[] }>(debounced ? `search?type=tracks&q=${encodeURIComponent(debounced)}` : null);
+  const add = async (t: TrackDTO) => {
+    try { await api(`playlists/${playlistId}/tracks`, { body: { trackIds: [t.id] } }); toast.success(`Added “${t.title}”`); onAdded(); } catch (e) { toast.error(e); }
+  };
+  return (
+    <div className="hairline space-y-3 rounded-2xl bg-card p-4">
+      <p className="text-sm font-semibold">Let's find something for your playlist</p>
+      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for songs or artists" aria-label="Search songs to add" className="h-10 w-full rounded-xl bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>
+      <div className="space-y-1">
+        {data?.tracks.slice(0, 8).map((t) => (
+          <div key={t.id} className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.04]">
+            <Cover src={t.coverUrl} alt="" className="size-10" rounded="rounded-md" />
+            <div className="min-w-0 flex-1"><p className="truncate text-sm">{t.title}</p><p className="truncate text-xs text-muted">{t.artist.name}</p></div>
+            <Button size="sm" variant="outline" onClick={() => void add(t)}>{existing.has(t.id) ? "Add again" : "Add"}</Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PlaylistInner({ id }: { id: string }) {
+  const { me } = useMe();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { data, error, mutate } = useApi<{ playlist: PlaylistDTO }>(`playlists/${id}`);
+  const s = usePlayer();
+  const guard = useRequireAuth();
+  const open = useDialogs((d) => d.open);
+  const [editing, setEditing] = useState(params.get("edit") === "1");
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [form, setForm] = useState({ title: "", description: "", isPublic: true, isCollaborative: false });
+  const [rules, setRules] = useState<SmartPlaylistRules | null>(null);
+  useEffect(() => { if (data) { setForm({ title: data.playlist.title, description: data.playlist.description, isPublic: data.playlist.isPublic, isCollaborative: data.playlist.isCollaborative }); setRules(data.playlist.smartRules ?? null); } }, [data]);
+
+  if (error) return <div className="pt-6"><ErrorState error={error} /></div>;
+  if (!data) return <div className="space-y-6 pt-6"><Skeleton className="h-60" /><Skeleton className="h-96" /></div>;
+  const p = data.playlist;
+  const tracks = p.tracks ?? [];
+  const isOwner = me?.id === p.owner.id;
+  const canEditTracks = !!me && p.canEdit && !p.isSmart;
+  const ctx = { type: "playlist", id: p.id, label: p.title, href: `/playlist/${p.id}` };
+  const playingThis = s.context?.type === "playlist" && s.context.id === p.id;
+
+  const saveMeta = async () => {
+    try { await api(`playlists/${p.id}`, { method: "PATCH", body: form }); await mutate(); setEditing(false); toast.success("Playlist updated"); } catch (e) { toast.error(e); }
+  };
+  const saveRules = async () => {
+    try { await api(`playlists/${p.id}`, { method: "PATCH", body: { smartRules: rules } }); await mutate(); setRulesOpen(false); toast.success("Rules updated"); } catch (e) { toast.error(e); }
+  };
+  const remove = async (row: TrackDTO & { entryId?: string }) => {
+    try { await api(`playlists/${p.id}/tracks?entryId=${row.entryId}`, { method: "DELETE" }); await mutate(); toast.info(`Removed “${row.title}”`); } catch (e) { toast.error(e); }
+  };
+  const move = async (row: TrackDTO & { entryId?: string }, toIndex: number) => {
+    const optimistic = [...tracks];
+    const from = optimistic.findIndex((t) => t.entryId === row.entryId);
+    const [m] = optimistic.splice(from, 1);
+    optimistic.splice(toIndex, 0, m!);
+    await mutate({ playlist: { ...p, tracks: optimistic } }, { revalidate: false });
+    try { await api(`playlists/${p.id}/tracks`, { method: "PATCH", body: { entryId: row.entryId, toIndex } }); } catch (e) { toast.error(e); }
+    await mutate();
+  };
+  const del = async () => {
+    if (!confirm(`Delete “${p.title}”? This can't be undone.`)) return;
+    try { await api(`playlists/${p.id}`, { method: "DELETE" }); toast.success("Playlist deleted"); router.push("/playlists"); } catch (e) { toast.error(e); }
+  };
+  const toggleSave = guard(async () => {
+    try { await api(`playlists/${p.id}/save`, { method: p.saved ? "DELETE" : "PUT" }); await mutate(); toast.success(p.saved ? "Removed from library" : "Saved to library"); } catch (e) { toast.error(e); }
+  }, "Sign in to save playlists");
+  const copyLink = async () => { await navigator.clipboard.writeText(`${location.origin}/playlist/${p.id}`); toast.success("Link copied"); };
+  const duplicate = guard(async () => {
+    try { const r = await api<{ playlist: PlaylistDTO }>("playlists", { body: { title: `${p.title} (copy)`, description: p.description, trackIds: tracks.map((t) => t.id) } }); router.push(`/playlist/${r.playlist.id}`); toast.success("Copied to your playlists"); } catch (e) { toast.error(e); }
+  });
+
+  return (
+    <div className="space-y-8">
+      <header className="relative isolate -mx-4 -mt-16 flex flex-col gap-6 px-4 pb-6 pt-24 sm:-mx-6 sm:flex-row sm:items-end sm:px-6">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden opacity-50"><Cover src={p.coverUrl} alt="" className="size-full scale-150 blur-3xl" rounded="" /></div>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-transparent to-surface" />
+        <Cover src={p.coverUrl} alt={p.title} className="mx-auto size-56 shrink-0 shadow-2xl shadow-black/60 sm:mx-0" rounded="rounded-2xl" priority />
+        <div className="min-w-0 space-y-3">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-white/70">
+            {p.isSmart ? <><Wand2 className="size-3.5" />Smart playlist</> : "Playlist"}
+            {p.isPublic ? <Globe className="size-3.5" aria-label="Public" /> : <Lock className="size-3.5" aria-label="Private" />}
+            {p.isCollaborative && <Badge tone="accent"><Users className="size-3" />Collaborative</Badge>}
+          </p>
+          <h1 className="break-words text-4xl font-black tracking-tight sm:text-6xl">{p.title}</h1>
+          {p.description && <p className="max-w-2xl text-sm text-muted">{p.description}</p>}
+          <p className="text-sm text-white/80"><Link href={`/u/${p.owner.username}`} className="font-semibold text-fg hover:underline">{p.owner.displayName}</Link> · {p.trackCount} songs, {formatMinutes(p.durationMs)}</p>
+          {p.isSmart && p.smartRules && <p className="flex flex-wrap gap-1.5">{p.smartRules.rules.map((r, i) => <Badge key={i}>{describeRule(r)}</Badge>)}<Badge>match {p.smartRules.match}</Badge></p>}
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <PlayFab size="lg" playing={playingThis && s.status === "playing"} onClick={() => (playingThis ? s.toggle() : tracks.length ? s.playDTOs(tracks, 0, ctx) : toast.info("This playlist is empty"))} />
+        <IconButton label="Shuffle play" size="lg" onClick={() => { if (!tracks.length) return; if (!s.shuffle) s.toggleShuffle(); s.playDTOs(tracks, Math.floor(Math.random() * tracks.length), ctx); }}><Shuffle className="size-5" /></IconButton>
+        {!isOwner && <IconButton label={p.saved ? "Remove from library" : "Save to library"} size="lg" className={cn(p.saved && "!text-accent")} onClick={toggleSave}><Heart className={cn("size-6", p.saved && "fill-current")} /></IconButton>}
+        {isOwner && <Button variant="outline" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit details</Button>}
+        {isOwner && p.isSmart && <Button variant="outline" icon={<Wand2 className="size-4" />} onClick={() => setRulesOpen(true)}>Edit rules</Button>}
+        <Menu items={[
+          { label: "Copy link", icon: <Copy />, onClick: () => void copyLink() },
+          { label: "Duplicate to my playlists", icon: <Copy />, onClick: duplicate, hidden: !tracks.length },
+          { label: "Delete playlist", icon: <Trash2 />, onClick: () => void del(), danger: true, hidden: !isOwner },
+          { label: "Report playlist", icon: <Flag />, onClick: guard(() => open({ report: { targetType: "playlist", targetId: p.id, label: p.title } })), hidden: isOwner },
+        ]} />
+      </div>
+
+      {tracks.length ? (
+        <TrackList tracks={tracks} context={ctx} onRemove={canEditTracks ? (r) => void remove(r) : undefined} onMove={canEditTracks ? (r, i) => void move(r, i) : undefined} />
+      ) : (
+        <Empty title={p.isSmart ? "No tracks match these rules yet" : "This playlist is empty"}>{p.isSmart ? "Try loosening a rule." : canEditTracks ? "Search for songs below to add them." : "Check back later."}</Empty>
+      )}
+      {canEditTracks && <AddSongs playlistId={p.id} existing={new Set(tracks.map((t) => t.id))} onAdded={() => void mutate()} />}
+
+      <Dialog open={editing} onClose={() => setEditing(false)} title="Edit details">
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveMeta(); }}>
+          <Input label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={100} />
+          <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={500} />
+          <div className="flex items-center justify-between text-sm"><span>Public</span><Switch label="Public" checked={form.isPublic} onChange={(v) => setForm({ ...form, isPublic: v })} /></div>
+          {!p.isSmart && <div className="flex items-center justify-between text-sm"><span>Collaborative</span><Switch label="Collaborative" checked={form.isCollaborative} onChange={(v) => setForm({ ...form, isCollaborative: v })} /></div>}
+          <Button type="submit" variant="primary" className="w-full">Save</Button>
+        </form>
+      </Dialog>
+      <Dialog open={rulesOpen} onClose={() => setRulesOpen(false)} title="Smart playlist rules" wide>
+        {rules && <SmartRulesEditor value={rules} onChange={setRules} />}
+        <Button variant="primary" className="mt-5 w-full" onClick={() => void saveRules()}>Save rules</Button>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function PlaylistPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return <Suspense><PlaylistInner id={id} /></Suspense>;
+}

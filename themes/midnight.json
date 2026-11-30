@@ -1,0 +1,6 @@
+{
+  "id": "midnight",
+  "name": "Midnight (default)",
+  "author": "OpenFy contributors",
+  "tokens": { "bg": "#09090D", "surface": "#12121A", "card": "#191923", "elevated": "#20202C", "fg": "#F7F7FA", "muted": "#92929F", "accent": "#A78BFA", "accent-2": "#22D3EE", "accent-fg": "#0B0716", "glow": "167 139 250" }
+}

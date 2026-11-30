@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Data-transfer objects returned by the public API (/api/v1). Stable contract for clients & plugins.
+
+import type { LicenseCode, PlanId } from "./constants";
+import type { RoleName } from "./rbac";
+
+export interface ArtistRef { id: string; slug: string; name: string }
+export interface AlbumRef { id: string; slug: string; title: string }
+
+export interface TrackDTO {
+  id: string;
+  title: string;
+  durationMs: number;
+  bpm: number | null;
+  camelotKey: string | null;
+  musicalKey: string | null;
+  energy: number | null;
+  valence: number | null;
+  danceability: number | null;
+  acousticness: number | null;
+  explicit: boolean;
+  coverUrl: string;
+  streamUrl: string;
+  artist: ArtistRef;
+  album: AlbumRef | null;
+  trackNumber: number;
+  genre: { slug: string; name: string } | null;
+  moods: string[];
+  license: LicenseCode;
+  licenseHolder: string;
+  licenseUrl: string | null;
+  attribution: string;
+  releaseDate: string;
+  playCount: number;
+  liked?: boolean;
+  status?: "DRAFT" | "PUBLISHED" | "TAKEDOWN";
+}
+
+export interface AlbumDTO {
+  id: string;
+  slug: string;
+  title: string;
+  type: "ALBUM" | "EP" | "SINGLE" | "COMPILATION";
+  releaseDate: string;
+  coverUrl: string;
+  label: string;
+  description: string;
+  artist: ArtistRef;
+  trackCount: number;
+  durationMs: number;
+  tracks?: TrackDTO[];
+  saved?: boolean;
+}
+
+export interface ArtistDTO {
+  id: string;
+  slug: string;
+  name: string;
+  bio: string;
+  imageUrl: string;
+  verified: boolean;
+  country: string | null;
+  followers: number;
+  monthlyListeners: number;
+  following?: boolean;
+  genres: string[];
+}
+
+export interface PublicUserDTO {
+  id: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  role: RoleName;
+  plan: PlanId;
+  createdAt: string;
+  followers?: number;
+  following?: number;
+  isFollowing?: boolean;
+  isPublic: boolean;
+}
+
+export interface MeDTO extends PublicUserDTO {
+  email: string;
+  settings: UserSettings;
+  showActivity: boolean;
+  permissions: string[];
+}
+
+export interface PlaylistDTO {
+  id: string;
+  title: string;
+  description: string;
+  isPublic: boolean;
+  isCollaborative: boolean;
+  isSmart: boolean;
+  coverUrl: string;
+  owner: { id: string; username: string; displayName: string };
+  trackCount: number;
+  durationMs: number;
+  updatedAt: string;
+  createdAt: string;
+  saved?: boolean;
+  canEdit?: boolean;
+  smartRules?: SmartPlaylistRules | null;
+  tracks?: (TrackDTO & { entryId: string; addedAt: string })[];
+}
+
+export interface Page<T> { items: T[]; nextCursor: string | null; total?: number }
+
+export interface UserSettings {
+  crossfadeSec: number;
+  gapless: boolean;
+  autoplayRadio: boolean;
+  normalize: boolean;
+  defaultSpeed: number;
+  eqPreset: string;
+  eqGains: number[];
+  theme: string;
+  reduceMotion: boolean;
+  privateSession: boolean;
+  notifyFollows: boolean;
+  notifyRooms: boolean;
+  visualizer: "bars" | "radial" | "wave";
+}
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  crossfadeSec: 0,
+  gapless: true,
+  autoplayRadio: true,
+  normalize: false,
+  defaultSpeed: 1,
+  eqPreset: "flat",
+  eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  theme: "midnight",
+  reduceMotion: false,
+  privateSession: false,
+  notifyFollows: true,
+  notifyRooms: true,
+  visualizer: "bars",
+};
+
+// ── Smart playlists ─────────────────────────────────────────────
+export type SmartField = "genre" | "mood" | "bpm" | "energy" | "valence" | "danceability" | "durationMs" | "releaseYear" | "artist" | "liked" | "playCount" | "camelotKey";
+export type SmartOp = "is" | "isNot" | "gte" | "lte" | "between" | "contains";
+export interface SmartRule { field: SmartField; op: SmartOp; value: string | number | boolean | [number, number] }
+export interface SmartPlaylistRules {
+  match: "all" | "any";
+  rules: SmartRule[];
+  limit: number;
+  sort: "random" | "popular" | "newest" | "bpm" | "energy";
+}
+
+// ── Rooms (realtime) ────────────────────────────────────────────
+export interface RoomQueueItem {
+  id: string;
+  trackId: string;
+  title: string;
+  artistName: string;
+  coverUrl: string;
+  durationMs: number;
+  addedBy: string;
+  votes: string[]; // user ids
+  addedAt: number;
+}
+export interface RoomMember { userId: string; username: string; displayName: string; isHost: boolean }
+export interface RoomState {
+  code: string;
+  name: string;
+  hostId: string;
+  members: RoomMember[];
+  queue: RoomQueueItem[];
+  current: (RoomQueueItem & { startedAt: number; positionMs: number; playing: boolean }) | null;
+  everyoneControls: boolean;
+  chat: { id: string; userId: string; username: string; text: string; at: number }[];
+}

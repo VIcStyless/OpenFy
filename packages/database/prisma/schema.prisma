@@ -1,0 +1,497 @@
+// OpenFy database schema — PostgreSQL via Prisma.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Identity ─────────────────────────
+
+enum Role {
+  USER
+  ARTIST
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Plan {
+  FREE
+  PLUS
+  FAMILY
+  ARTIST_PRO
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  username     String     @unique
+  displayName  String
+  passwordHash String
+  bio          String     @default("")
+  avatarHue    Int        @default(262)
+  role         Role       @default(USER)
+  status       UserStatus @default(ACTIVE)
+  plan         Plan       @default(FREE)
+  isPublic     Boolean    @default(true)
+  showActivity Boolean    @default(true)
+  settings     Json       @default("{}")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  lastSeenAt   DateTime?
+
+  sessions      Session[]
+  apiTokens     ApiToken[]
+  playlists     Playlist[]          @relation("PlaylistOwner")
+  likedTracks   LikedTrack[]
+  savedAlbums   SavedAlbum[]
+  savedPlaylist SavedPlaylist[]
+  followArtists FollowArtist[]
+  following     Follow[]            @relation("follower")
+  followers     Follow[]            @relation("following")
+  plays         PlayEvent[]
+  rooms         Room[]
+  battles       Battle[]
+  battleVotes   BattleVote[]
+  notifications Notification[]
+  reports       Report[]            @relation("reporter")
+  resolved      Report[]            @relation("resolver")
+  uploads       Upload[]
+  subscriptions Subscription[]
+  artistProfile Artist?
+  auditLogs     AuditLog[]
+  playlistAdds  PlaylistTrack[]
+
+  @@index([createdAt])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String   @default("")
+  ip         String   @default("")
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Personal access tokens for the public API.
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String
+  scopes     String[]
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+
+  @@index([userId])
+}
+
+// ───────────────────────── Catalog ─────────────────────────
+
+enum AlbumType {
+  ALBUM
+  EP
+  SINGLE
+  COMPILATION
+}
+
+enum TrackStatus {
+  DRAFT
+  PUBLISHED
+  TAKEDOWN
+}
+
+/// Licenses OpenFy knows how to display. We never assume commercial streaming rights.
+enum License {
+  CC0
+  CC_BY
+  CC_BY_SA
+  CC_BY_NC
+  CC_BY_NC_SA
+  ORIGINAL_WORK      // uploaded by the rights holder, who grants OpenFy a streaming license
+  DIRECT_LICENSE     // explicit written agreement with the rights holder
+  PUBLIC_DOMAIN
+}
+
+model Genre {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  hue    Int     @default(262)
+  tracks Track[]
+}
+
+model Mood {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  hue    Int     @default(262)
+  tracks Track[]
+}
+
+model Artist {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  name        String
+  bio         String         @default("")
+  hue         Int            @default(262)
+  imageUrl    String?
+  verified    Boolean        @default(false)
+  country     String?
+  userId      String?        @unique
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now())
+  albums      Album[]
+  tracks      Track[]
+  followers   FollowArtist[]
+
+  @@index([name])
+}
+
+model Album {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  artistId    String
+  artist      Artist       @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  type        AlbumType    @default(ALBUM)
+  releaseDate DateTime
+  coverUrl    String?
+  hue         Int          @default(262)
+  label       String       @default("Independent")
+  description String       @default("")
+  createdAt   DateTime     @default(now())
+  tracks      Track[]
+  savedBy     SavedAlbum[]
+
+  @@index([artistId])
+  @@index([releaseDate])
+}
+
+model Track {
+  id            String      @id @default(cuid())
+  title         String
+  artistId      String
+  artist        Artist      @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  albumId       String?
+  album         Album?      @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  trackNumber   Int         @default(1)
+  discNumber    Int         @default(1)
+  durationMs    Int
+  bpm           Float?
+  /// Camelot notation, e.g. "8A". Null when unknown.
+  camelotKey    String?
+  /// Human readable key, e.g. "A minor".
+  musicalKey    String?
+  energy        Float?      // 0..1
+  valence       Float?      // 0..1
+  danceability  Float?      // 0..1
+  acousticness  Float?      // 0..1
+  explicit      Boolean     @default(false)
+  genreId       String?
+  genre         Genre?      @relation(fields: [genreId], references: [id], onDelete: SetNull)
+  moods         Mood[]
+  audioKey      String      // object-storage key
+  audioMime     String
+  audioSize     Int
+  bitrateKbps   Int?
+  sampleRate    Int?
+  coverUrl      String?
+  license       License
+  licenseHolder String
+  licenseUrl    String?
+  attribution   String      @default("")
+  isrc          String?
+  releaseDate   DateTime
+  status        TrackStatus @default(PUBLISHED)
+  playCount     Int         @default(0)
+  lyrics        String?
+  uploadedById  String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  likes          LikedTrack[]
+  playlistItems  PlaylistTrack[]
+  plays          PlayEvent[]
+  battlesA       Battle[]        @relation("battleA")
+  battlesB       Battle[]        @relation("battleB")
+  upload         Upload?
+
+  @@index([artistId])
+  @@index([albumId])
+  @@index([genreId])
+  @@index([status, releaseDate])
+  @@index([playCount])
+  @@index([title])
+  @@index([bpm])
+}
+
+// ───────────────────────── Library & playlists ─────────────────────────
+
+model Playlist {
+  id              String          @id @default(cuid())
+  ownerId         String
+  owner           User            @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  title           String
+  description     String          @default("")
+  isPublic        Boolean         @default(true)
+  isCollaborative Boolean         @default(false)
+  hue             Int             @default(262)
+  /// Present for smart playlists: { match: "all"|"any", rules: [...], limit, sort }
+  smartRules      Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  tracks          PlaylistTrack[]
+  savedBy         SavedPlaylist[]
+
+  @@index([ownerId])
+  @@index([isPublic, updatedAt])
+}
+
+model PlaylistTrack {
+  id         String   @id @default(cuid())
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  trackId    String
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  position   Float
+  addedById  String?
+  addedBy    User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  addedAt    DateTime @default(now())
+
+  @@index([playlistId, position])
+  @@index([trackId])
+}
+
+model LikedTrack {
+  userId    String
+  trackId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, trackId])
+  @@index([trackId])
+}
+
+model SavedAlbum {
+  userId    String
+  albumId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, albumId])
+}
+
+model SavedPlaylist {
+  userId     String
+  playlistId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, playlistId])
+}
+
+model FollowArtist {
+  userId    String
+  artistId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, artistId])
+  @@index([artistId])
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+}
+
+// ───────────────────────── Playback & analytics ─────────────────────────
+
+model PlayEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackId   String
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  playedAt  DateTime @default(now())
+  msPlayed  Int
+  completed Boolean  @default(false)
+  skipped   Boolean  @default(false)
+  source    String   @default("unknown")
+
+  @@index([userId, playedAt])
+  @@index([trackId, playedAt])
+  @@index([playedAt])
+}
+
+// ───────────────────────── Social ─────────────────────────
+
+model Room {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  hostId    String
+  host      User      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  isPublic  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  @@index([isPublic, endedAt])
+}
+
+model Battle {
+  id          String       @id @default(cuid())
+  title       String
+  trackAId    String
+  trackBId    String
+  trackA      Track        @relation("battleA", fields: [trackAId], references: [id], onDelete: Cascade)
+  trackB      Track        @relation("battleB", fields: [trackBId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User         @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  endsAt      DateTime
+  createdAt   DateTime     @default(now())
+  votes       BattleVote[]
+
+  @@index([endsAt])
+}
+
+model BattleVote {
+  battleId  String
+  userId    String
+  choice    String   // "A" | "B"
+  battle    Battle   @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([battleId, userId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  data      Json      @default("{}")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ───────────────────────── Moderation & admin ─────────────────────────
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  reporter     User         @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   String       // track | playlist | user | artist | album
+  targetId     String
+  reason       String       // copyright | abuse | spam | explicit | other
+  details      String       @default("")
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedBy   User?        @relation("resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolution   String?
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status, createdAt])
+}
+
+enum UploadStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+model Upload {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originalName String
+  mime         String
+  size         Int
+  storageKey   String
+  status       UploadStatus @default(PENDING)
+  trackId      String?      @unique
+  track        Track?       @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  note         String       @default("")
+  createdAt    DateTime     @default(now())
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  target    String   @default("")
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ErrorLog {
+  id        String   @id @default(cuid())
+  level     String   // error | warn
+  message   String
+  route     String   @default("")
+  context   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ───────────────────────── Subscriptions ─────────────────────────
+
+model Subscription {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan             Plan
+  status           String    // active | canceled
+  provider         String    // "demo" until a payment provider is configured
+  currentPeriodEnd DateTime
+  createdAt        DateTime  @default(now())
+  canceledAt       DateTime?
+
+  @@index([userId])
+}

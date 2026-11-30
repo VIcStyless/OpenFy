@@ -1,0 +1,6 @@
+{
+  "id": "aurora",
+  "name": "Aurora",
+  "author": "OpenFy contributors",
+  "tokens": { "bg": "#060B0E", "surface": "#0D161A", "card": "#132026", "elevated": "#1A2A31", "fg": "#F2FBF9", "muted": "#8AA3A0", "accent": "#5EEAD4", "accent-2": "#A3E635", "accent-fg": "#04201C", "glow": "94 234 212" }
+}

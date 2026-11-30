@@ -1,0 +1,9 @@
+{
+  "id": "openfy.listening-journal",
+  "name": "Listening Journal",
+  "version": "1.0.0",
+  "description": "Keeps a private, on-device diary of what you listened to today.",
+  "author": "OpenFy contributors",
+  "license": "AGPL-3.0-only",
+  "permissions": ["player:read", "storage", "ui:notify", "ui:commands"]
+}

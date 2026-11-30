@@ -1,0 +1,87 @@
+# OpenFy Public API (`/api/v1`)
+
+The web app uses exactly this API, so everything the UI can do is scriptable.
+
+## Authentication
+- **Browser sessions**: httpOnly cookie set by `POST /auth/login`. Mutations must be same-origin.
+- **Personal access tokens**: create in *Settings → Developer & API*, then send `Authorization: Bearer ofy_…`.
+
+| Scope | Grants |
+|---|---|
+| `read` | All `GET` endpoints available to your account |
+| `library:write` | Like tracks, save albums/playlists, follow artists/users |
+| `playlists:write` | Create, edit, reorder and delete your playlists |
+| `playback:write` | Record listens (`POST /plays`) — e.g. for scrobblers |
+
+Tokens can never call admin endpoints, account-security endpoints (password, sessions, tokens, deletion, export), rooms or battles.
+
+## Conventions
+- JSON in/out. Errors: `{ "error": { "code": "validation|unauthorized|forbidden|not_found|conflict|rate_limited|internal", "message": "…" } }` with matching HTTP status (422 for validation).
+- Pagination: `?limit=` and `?cursor=`; responses include `nextCursor` (null at the end).
+- Rate limits return **429** with `Retry-After`.
+
+## Endpoints
+
+### Catalog (public)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/tracks` | `genre`, `mood`, `artist`, `q`, `sort=popular\|new\|title`, paginated |
+| GET | `/tracks/:id` | Track + lyrics |
+| GET | `/tracks/:id/stream` | Audio with HTTP Range support |
+| GET | `/albums`, `/albums/:idOrSlug` | Album with tracklist and "more by artist" |
+| GET | `/artists`, `/artists/:idOrSlug` | Top tracks, discography, similar artists |
+| GET | `/genres`, `/moods` | Taxonomy with counts |
+| GET | `/search?q=&type=all\|tracks\|artists\|albums\|playlists\|users` | |
+| GET | `/home`, `/explore` | Feed sections (personalised when signed in) |
+| GET | `/art/:kind/:seed?hue=&label=` | Generated SVG artwork |
+| GET | `/themes`, `/plugins`, `/plugins/:id` | Theme tokens; plugin manifests and code |
+| GET | `/health` | `{ status, db, storage, dbLatencyMs }` |
+
+### Account
+| Method | Path | |
+|---|---|---|
+| POST | `/auth/register`, `/auth/login`, `/auth/logout` | |
+| GET / PATCH / DELETE | `/me` | Profile; delete requires `{ password }` |
+| PATCH | `/me/settings` | Playback, theme, privacy settings |
+| POST | `/me/password` | Revokes other sessions |
+| GET / DELETE | `/me/sessions` | |
+| GET | `/me/export` | Full data export (JSON download) |
+| GET / POST · DELETE | `/tokens` · `/tokens/:id` | Personal access tokens |
+
+### Library & playlists
+| Method | Path | Scope |
+|---|---|---|
+| GET | `/library` | read |
+| PUT / DELETE | `/tracks/:id/like`, `/albums/:id/save`, `/artists/:id/follow`, `/playlists/:id/save` | library:write |
+| GET / POST | `/playlists` | playlists:write (POST) — body may include `smartRules` |
+| GET / PATCH / DELETE | `/playlists/:id` | |
+| POST / PATCH / DELETE | `/playlists/:id/tracks` | add `{trackIds}` · reorder `{entryId,toIndex}` · remove `?entryId=` |
+| POST | `/plays` | playback:write — `{trackId, msPlayed, completed, skipped, source}` |
+| GET / DELETE | `/history` | |
+
+### Discovery
+| Method | Path | |
+|---|---|---|
+| GET | `/recommendations/discover?limit=` | Personalised, with reasons |
+| GET | `/recommendations/radio?type=track\|artist\|genre\|mood\|dna&id=&exclude=&round=` | Endless station pages |
+| GET | `/recommendations/dna?tz=` | Taste profile |
+| POST | `/recommendations/mix` | `{trackIds, curve: wave\|rise\|steady\|cooldown}` |
+| GET | `/recommendations/vibe?q=` | Text → ranked tracks |
+| GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
+
+### Social
+`GET /users`, `GET /users/:username`, `PUT|DELETE /users/:username/follow`, `GET /feed`, `GET|POST /rooms`, `GET|DELETE /rooms/:code`, `POST /rooms/:code/token`, `GET|POST /battles`, `POST /battles/:id/vote`, `GET|POST /notifications`, `POST /reports`, `GET|POST /subscription`.
+
+### Admin (session only, RBAC-protected)
+`GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/:id`, `GET|POST /admin/tracks` (multipart upload: `file` + `meta` JSON), `PATCH|DELETE /admin/tracks/:id`, `GET|POST /admin/artists`, `PATCH /admin/artists/:id`, `GET|POST /admin/albums`, `PATCH /admin/albums/:id`, `POST /admin/albums/:id/cover`, `GET /admin/uploads`, `PATCH /admin/uploads/:id`, `GET /admin/reports`, `PATCH /admin/reports/:id`, `GET /admin/logs`, `GET /admin/storage`.
+
+## Realtime (Rooms)
+1. `POST /api/v1/rooms/:code/token` → `{ token, url }` (valid 2 h).
+2. Connect with Socket.IO: `io(url, { auth: { token } })`.
+3. Receive `room:state` (full state + `serverTime`) and `room:error`.
+4. Emit `queue:add {trackId}`, `queue:vote {itemId}`, `queue:remove {itemId}`, `playback:play|pause|skip`, `playback:seek {positionMs}`, `room:settings {everyoneControls}`, `chat:send {text}`, `time:ping` (ack → server time).
+
+## Example
+```bash
+curl -H "Authorization: Bearer $OPENFY_TOKEN" "http://localhost:3000/api/v1/recommendations/radio?type=genre&id=lofi"
+```

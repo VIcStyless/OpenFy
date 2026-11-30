@@ -1,0 +1,6 @@
+{
+  "id": "ember",
+  "name": "Ember",
+  "author": "OpenFy contributors",
+  "tokens": { "bg": "#0D0807", "surface": "#170F0D", "card": "#211613", "elevated": "#2A1D19", "fg": "#FBF4F1", "muted": "#A8928B", "accent": "#FB923C", "accent-2": "#F43F5E", "accent-fg": "#1F0A02", "glow": "251 146 60" }
+}

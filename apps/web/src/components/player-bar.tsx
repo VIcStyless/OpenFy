@@ -1,0 +1,357 @@
+"use client";
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { EQ_BANDS, EQ_PRESETS } from "@openfy/audio-engine";
+import { formatDuration, type TrackDTO } from "@openfy/shared";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ChevronDown, Gauge, Info, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Trash2, Volume1, Volume2, VolumeX, X,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useApi } from "@/lib/api";
+import { currentTrack, usePlayer } from "@/lib/player";
+import { LikeButton } from "./music";
+import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
+
+function useProgress() {
+  return usePlayer(useShallow((s) => ({ position: s.position, duration: s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000 })));
+}
+
+export function Seekbar({ className }: { className?: string }) {
+  const position = usePlayer((s) => s.position);
+  const duration = usePlayer((s) => s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000);
+  const seek = usePlayer((s) => s.seek);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const shown = scrub ?? position;
+  const pct = duration ? (shown / duration) * 100 : 0;
+  return (
+    <div className={cn("flex w-full items-center gap-2 text-[11px] tabular-nums text-muted", className)}>
+      <span className="w-10 text-right">{formatDuration(shown * 1000)}</span>
+      <input
+        type="range"
+        aria-label="Seek"
+        min={0}
+        max={duration || 1}
+        step={0.1}
+        value={shown}
+        onChange={(e) => setScrub(Number(e.target.value))}
+        onPointerUp={() => { if (scrub != null) seek(scrub); setScrub(null); }}
+        onKeyUp={() => { if (scrub != null) seek(scrub); setScrub(null); }}
+        className="range h-4 flex-1"
+        style={{ ["--p" as string]: `${pct}%` }}
+      />
+      <span className="w-10">{formatDuration(duration * 1000)}</span>
+    </div>
+  );
+}
+
+export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
+  const s = usePlayer();
+  const playing = s.status === "playing";
+  const big = size === "lg";
+  return (
+    <div className={cn("flex items-center justify-center", big ? "gap-5" : "gap-2")}>
+      <IconButton label={s.shuffle ? "Disable shuffle" : "Enable shuffle"} active={s.shuffle} onClick={s.toggleShuffle} size={big ? "md" : "sm"}><Shuffle className="size-4" /></IconButton>
+      <IconButton label="Previous" onClick={s.previous} size={big ? "lg" : "sm"} className="text-fg"><SkipBack className={cn("fill-current", big ? "size-6" : "size-4")} /></IconButton>
+      <button
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={s.toggle}
+        disabled={!s.queue.length}
+        className={cn("grid place-items-center rounded-full bg-fg text-bg transition hover:scale-105 active:scale-95 disabled:opacity-40", big ? "size-16" : "size-9")}
+      >
+        {s.status === "loading" ? (
+          <span className={cn("animate-spin rounded-full border-2 border-bg/30 border-t-bg", big ? "size-6" : "size-4")} />
+        ) : playing ? <Pause className={cn("fill-current", big ? "size-7" : "size-4")} /> : <Play className={cn("translate-x-[1px] fill-current", big ? "size-7" : "size-4")} />}
+      </button>
+      <IconButton label="Next" onClick={() => s.next()} size={big ? "lg" : "sm"} className="text-fg"><SkipForward className={cn("fill-current", big ? "size-6" : "size-4")} /></IconButton>
+      <IconButton label={`Repeat: ${s.repeat}`} active={s.repeat !== "off"} onClick={s.cycleRepeat} size={big ? "md" : "sm"}>
+        {s.repeat === "one" ? <Repeat1 className="size-4" /> : <Repeat className="size-4" />}
+      </IconButton>
+    </div>
+  );
+}
+
+export function VolumeControl({ className }: { className?: string }) {
+  const volume = usePlayer((s) => s.volume);
+  const muted = usePlayer((s) => s.muted);
+  const setVolume = usePlayer((s) => s.setVolume);
+  const toggleMute = usePlayer((s) => s.toggleMute);
+  const v = muted ? 0 : volume;
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <IconButton label={muted ? "Unmute" : "Mute"} size="sm" onClick={toggleMute}>
+        {v === 0 ? <VolumeX className="size-4" /> : v < 0.5 ? <Volume1 className="size-4" /> : <Volume2 className="size-4" />}
+      </IconButton>
+      <input type="range" aria-label="Volume" min={0} max={1} step={0.01} value={v} onChange={(e) => setVolume(Number(e.target.value))} className="range h-4 w-24" style={{ ["--p" as string]: `${v * 100}%` }} />
+    </div>
+  );
+}
+
+export function SoundPanel() {
+  const s = usePlayer();
+  return (
+    <div className="space-y-5">
+      <Select label="Equalizer preset" value={s.eqPreset in EQ_PRESETS ? s.eqPreset : "custom"} onChange={(e) => e.target.value !== "custom" && s.setEq(e.target.value)}>
+        {Object.entries(EQ_PRESETS).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}
+        <option value="custom" disabled>Custom</option>
+      </Select>
+      <div className="flex h-40 items-end justify-between gap-1">
+        {EQ_BANDS.map((f, i) => (
+          <label key={f} className="flex h-full flex-1 flex-col items-center gap-1 text-[10px] text-muted">
+            <span className="tabular-nums">{(s.eqGains[i] ?? 0) > 0 ? "+" : ""}{s.eqGains[i] ?? 0}</span>
+            <input
+              type="range"
+              aria-label={`${f} Hz`}
+              min={-12}
+              max={12}
+              step={1}
+              value={s.eqGains[i] ?? 0}
+              onChange={(e) => { const g = [...s.eqGains]; g[i] = Number(e.target.value); s.setEq("custom", g); }}
+              className="h-full w-4 accent-[var(--ofy-accent)] [writing-mode:vertical-lr] [direction:rtl]"
+            />
+            <span>{f >= 1000 ? `${f / 1000}k` : f}</span>
+          </label>
+        ))}
+      </div>
+      <label className="block space-y-1.5">
+        <span className="flex justify-between text-xs font-medium text-muted"><span>Crossfade</span><span>{s.crossfade ? `${s.crossfade}s` : "Off"}</span></span>
+        <input type="range" min={0} max={12} step={1} value={s.crossfade} onChange={(e) => s.setCrossfade(Number(e.target.value))} className="w-full accent-[var(--ofy-accent)]" aria-label="Crossfade seconds" />
+      </label>
+      <label className="block space-y-1.5">
+        <span className="flex justify-between text-xs font-medium text-muted"><span>Playback speed</span><span>{s.rate.toFixed(2)}×</span></span>
+        <input type="range" min={0.5} max={2} step={0.05} value={s.rate} onChange={(e) => s.setRate(Number(e.target.value))} className="w-full accent-[var(--ofy-accent)]" aria-label="Playback speed" />
+      </label>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span><span className="block font-medium">Normalize volume</span><span className="text-xs text-muted">Dynamic compression for even loudness</span></span>
+        <Switch checked={s.normalize} onChange={s.setNormalize} label="Normalize volume" />
+      </div>
+      <p className="text-xs text-muted">Changes apply instantly. Save them as defaults in Settings → Playback.</p>
+    </div>
+  );
+}
+
+function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: React.ReactNode; className?: string }) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={onClose} />
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className={cn("hairline absolute bottom-full z-50 mb-3 rounded-2xl bg-elevated p-4 shadow-2xl", className)}>
+            {children}
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function PlayerBar() {
+  const track = usePlayer(currentTrack);
+  const panel = usePlayer((s) => s.panel);
+  const setPanel = usePlayer((s) => s.setPanel);
+  const rate = usePlayer((s) => s.rate);
+  const context = usePlayer((s) => s.context);
+  const [sound, setSound] = useState(false);
+  const router = useRouter();
+  const { position, duration } = useProgress();
+
+  return (
+    <>
+      {/* Mobile mini player */}
+      <div className="px-2 pb-1 lg:hidden">
+        {track && (
+          <div className="glass hairline relative overflow-hidden rounded-2xl">
+            <div className="flex items-center gap-3 p-2">
+              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => router.push("/now-playing")} aria-label="Open now playing">
+                <Cover src={track.coverUrl} alt="" className="size-11 shrink-0" rounded="rounded-lg" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{track.title}</span>
+                  <span className="block truncate text-xs text-muted">{track.artist}</span>
+                </span>
+              </button>
+              {track.source === "catalog" && <LikeButton track={{ id: track.id }} />}
+              <MiniPlay />
+            </div>
+            <div className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full bg-fg" style={{ width: `${duration ? (position / duration) * 100 : 0}%` }} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop bar */}
+      <div className="hidden h-[84px] grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-4 px-4 lg:grid">
+        <div className="flex min-w-0 items-center gap-3">
+          {track ? (
+            <>
+              <Link href="/now-playing" className="group relative shrink-0" aria-label="Open now playing">
+                <Cover src={track.coverUrl} alt="" className="size-14 shadow-lg" rounded="rounded-lg" />
+                <Maximize2 className="absolute right-1 top-1 size-3.5 opacity-0 drop-shadow transition group-hover:opacity-100" />
+              </Link>
+              <div className="min-w-0">
+                <Link href="/now-playing" className="block truncate text-sm font-semibold hover:underline">{track.title}</Link>
+                <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
+                  {track.artistId ? <Link href={`/artist/${track.artistId}`} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+                  {track.source === "local" && <Badge>Local</Badge>}
+                </div>
+                {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted/70">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
+              </div>
+              {track.source === "catalog" && <LikeButton track={{ id: track.id }} />}
+            </>
+          ) : (
+            <p className="text-sm text-muted">Pick something to play — your music will appear here.</p>
+          )}
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <TransportControls />
+          <Seekbar className="max-w-xl" />
+        </div>
+        <div className="flex items-center justify-end gap-1">
+          {rate !== 1 && <Badge tone="accent">{rate.toFixed(2)}×</Badge>}
+          <IconButton label="Lyrics" size="sm" active={panel === "lyrics"} onClick={() => setPanel("lyrics")}><MicVocal className="size-4" /></IconButton>
+          <IconButton label="Queue" size="sm" active={panel === "queue"} onClick={() => setPanel("queue")}><ListMusic className="size-4" /></IconButton>
+          <IconButton label="Track details" size="sm" active={panel === "details"} onClick={() => setPanel("details")}><Info className="size-4" /></IconButton>
+          <div className="relative">
+            <IconButton label="Sound: equalizer, crossfade, speed" size="sm" active={sound} onClick={() => setSound(!sound)}><SlidersHorizontal className="size-4" /></IconButton>
+            <Popover open={sound} onClose={() => setSound(false)} className="right-0 w-80"><SoundPanel /></Popover>
+          </div>
+          <VolumeControl />
+          <IconButton label="Full screen player" size="sm" onClick={() => router.push("/now-playing?fs=1")}><Maximize2 className="size-4" /></IconButton>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function MiniPlay() {
+  const playing = usePlayer((s) => s.status === "playing");
+  const toggle = usePlayer((s) => s.toggle);
+  return (
+    <button aria-label={playing ? "Pause" : "Play"} onClick={toggle} className="grid size-10 shrink-0 place-items-center rounded-full text-fg">
+      {playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 fill-current" />}
+    </button>
+  );
+}
+
+// ── Right panel ──────────────────────────────────────────────────
+export function RightPanel() {
+  const panel = usePlayer((s) => s.panel);
+  const setPanel = usePlayer((s) => s.setPanel);
+  if (!panel) return null;
+  return (
+    <aside className="glass hairline m-2 ml-0 hidden w-80 shrink-0 flex-col overflow-hidden rounded-2xl xl:flex">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="text-sm font-semibold capitalize">{panel === "details" ? "Track details" : panel}</h2>
+        <IconButton label="Close panel" size="sm" onClick={() => setPanel(null)}><X className="size-4" /></IconButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <LyricsView /> : <DetailsView />}</div>
+    </aside>
+  );
+}
+
+export function QueueList() {
+  const s = usePlayer();
+  const [drag, setDrag] = useState<number | null>(null);
+  const cur = s.queue[s.index];
+  const upcoming = s.queue.slice(s.index + 1);
+  return (
+    <div className="space-y-4">
+      {cur && (
+        <div>
+          <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted">Now playing</p>
+          <QueueRow t={cur} active />
+        </div>
+      )}
+      <div>
+        <div className="mb-2 flex items-center justify-between px-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{s.radio ? `Up next · ${s.radio.label}` : "Up next"}</p>
+          {!!upcoming.length && <button onClick={s.clearUpcoming} className="text-xs text-muted hover:text-fg">Clear</button>}
+        </div>
+        {!upcoming.length && <p className="px-1 text-sm text-muted">Nothing queued. {s.autoplayRadio ? "Radio will continue when this ends." : ""}</p>}
+        {upcoming.map((t, j) => {
+          const i = s.index + 1 + j;
+          return (
+            <div key={t.key} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag != null) s.move(drag, i); setDrag(null); }}>
+              <QueueRow t={t} onPlay={() => s.jumpTo(i)} onRemove={() => s.removeAt(i)} />
+            </div>
+          );
+        })}
+      </div>
+      {!!s.sessionHistory.length && (
+        <div>
+          <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted">Recently played (this session)</p>
+          {s.sessionHistory.slice(1, 11).map((t) => <QueueRow key={`h-${t.key}`} t={t} dim />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QueueRow({ t, active, onPlay, onRemove, dim }: { t: ReturnType<typeof currentTrack> & object; active?: boolean; onPlay?: () => void; onRemove?: () => void; dim?: boolean }) {
+  return (
+    <div className={cn("group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.05]", dim && "opacity-60")}>
+      <button onClick={onPlay} disabled={!onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Play ${t.title}`}>
+        <Cover src={t.coverUrl} alt="" className="size-10 shrink-0" rounded="rounded-md" />
+        <span className="min-w-0">
+          <span className={cn("block truncate text-sm font-medium", active && "text-accent")}>{t.title}</span>
+          <span className="block truncate text-xs text-muted">{t.artist}</span>
+        </span>
+      </button>
+      {onRemove && <IconButton label={`Remove ${t.title} from queue`} size="sm" className="opacity-0 group-hover:opacity-100" onClick={onRemove}><Trash2 className="size-3.5" /></IconButton>}
+    </div>
+  );
+}
+
+function LyricsView() {
+  const track = usePlayer(currentTrack);
+  const { data } = useApi<{ track: TrackDTO & { lyrics: string | null } }>(track?.source === "catalog" ? `tracks/${track.id}` : null);
+  if (!track) return <p className="p-2 text-sm text-muted">Nothing playing.</p>;
+  if (track.source === "local") return <p className="p-2 text-sm text-muted">Lyrics aren't available for local files yet.</p>;
+  const lyrics = data?.track.lyrics;
+  return lyrics ? (
+    <pre className="whitespace-pre-wrap p-2 font-sans text-lg font-semibold leading-relaxed text-fg/90">{lyrics}</pre>
+  ) : (
+    <div className="space-y-2 p-2 text-sm text-muted"><p className="text-base font-semibold text-fg">No lyrics for this track</p><p>It may be instrumental, or the artist hasn't added lyrics yet.</p></div>
+  );
+}
+
+export function DetailsView() {
+  const track = usePlayer(currentTrack);
+  const { data } = useApi<{ track: TrackDTO }>(track?.source === "catalog" ? `tracks/${track.id}` : null);
+  if (!track) return <p className="p-2 text-sm text-muted">Nothing playing.</p>;
+  const t = data?.track;
+  const row = (k: string, v: React.ReactNode) => v != null && v !== "" && <div className="flex justify-between gap-4 border-b border-line py-2 text-sm"><span className="text-muted">{k}</span><span className="text-right">{v}</span></div>;
+  return (
+    <div className="space-y-4 p-1">
+      <Cover src={track.coverUrl} alt="" className="aspect-square w-full" rounded="rounded-xl" />
+      <div>
+        <p className="text-lg font-bold">{track.title}</p>
+        <p className="text-sm text-muted">{track.artist}</p>
+      </div>
+      <div>
+        {row("Album", track.album)}
+        {row("BPM", t?.bpm ?? track.bpm)}
+        {row("Key", t?.musicalKey ? `${t.musicalKey} (${t.camelotKey})` : null)}
+        {row("Energy", t?.energy != null ? `${Math.round(t.energy * 100)}%` : null)}
+        {row("Mood", t?.moods.join(", "))}
+        {row("Genre", t?.genre?.name)}
+        {row("Duration", formatDuration(track.durationMs))}
+        {row("Source", track.source === "local" ? "Local file (on this device)" : "OpenFy catalog")}
+      </div>
+      {t && (
+        <div className="rounded-xl bg-white/[0.04] p-3 text-xs text-muted">
+          <p className="mb-1 font-semibold text-fg">License</p>
+          <p>{t.license.replace(/_/g, " ")} · {t.licenseHolder}</p>
+          {t.attribution && <p className="mt-1">{t.attribution}</p>}
+          {t.licenseUrl && <a className="mt-1 inline-block text-accent hover:underline" href={t.licenseUrl} target="_blank" rel="noreferrer">License text</a>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SpeedIcon() { return <Gauge className="size-4" />; }
+export function CollapseIcon() { return <ChevronDown className="size-5" />; }

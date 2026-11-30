@@ -1,0 +1,9 @@
+{
+  "id": "openfy.now-playing-toast",
+  "name": "Now Playing Toasts",
+  "version": "1.0.0",
+  "description": "Shows a small notification whenever the track changes, with BPM when known.",
+  "author": "OpenFy contributors",
+  "license": "AGPL-3.0-only",
+  "permissions": ["player:read", "ui:notify"]
+}

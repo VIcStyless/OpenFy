@@ -1,0 +1,6 @@
+{
+  "id": "sakura",
+  "name": "Sakura Night",
+  "author": "OpenFy contributors",
+  "tokens": { "bg": "#0C080B", "surface": "#160F14", "card": "#20161D", "elevated": "#2A1D26", "fg": "#FCF5F9", "muted": "#A9939F", "accent": "#F9A8D4", "accent-2": "#C4B5FD", "accent-fg": "#2A0718", "glow": "249 168 212" }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "openfy.sleep-timer",
+  "name": "Sleep Timer",
+  "version": "1.0.0",
+  "description": "Pause playback automatically after 15, 30 or 60 minutes.",
+  "author": "OpenFy contributors",
+  "license": "AGPL-3.0-only",
+  "permissions": ["player:control", "ui:notify", "ui:commands"]
+}

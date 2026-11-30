@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Global player state (zustand) bound to the AudioEngine singleton.
+"use client";
+
+import { AudioEngine, EQ_PRESETS, type EngineState } from "@openfy/audio-engine";
+import type { TrackDTO } from "@openfy/shared";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { api } from "./api";
+import { addHistory, getCover, getFile, type LocalTrack } from "./local-db";
+import { toast } from "./toast";
+
+export interface PlayerTrack {
+  key: string; // unique per queue entry
+  id: string;
+  title: string;
+  artist: string;
+  artistId?: string;
+  album?: string | null;
+  albumId?: string | null;
+  coverUrl: string;
+  durationMs: number;
+  source: "catalog" | "local";
+  streamUrl?: string;
+  bpm?: number | null;
+  camelotKey?: string | null;
+  explicit?: boolean;
+}
+
+export type Repeat = "off" | "all" | "one";
+export interface PlayContext { type: string; id?: string; label: string; href?: string }
+export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna"; id: string; label: string };
+
+let keySeq = 0;
+const newKey = () => `${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
+
+export const fromDTO = (t: TrackDTO): PlayerTrack => ({
+  key: newKey(), id: t.id, title: t.title, artist: t.artist.name, artistId: t.artist.id, album: t.album?.title ?? null, albumId: t.album?.id ?? null,
+  coverUrl: t.coverUrl, durationMs: t.durationMs, source: "catalog", streamUrl: t.streamUrl, bpm: t.bpm, camelotKey: t.camelotKey, explicit: t.explicit,
+});
+
+export const fromLocal = (t: LocalTrack): PlayerTrack => ({
+  key: newKey(), id: t.id, title: t.title, artist: t.artist, album: t.album, coverUrl: t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${t.id}`,
+  durationMs: t.durationMs, source: "local", bpm: t.bpm,
+});
+
+interface PlayerState {
+  queue: PlayerTrack[];
+  index: number;
+  unshuffled: PlayerTrack[] | null;
+  shuffle: boolean;
+  repeat: Repeat;
+  status: EngineState;
+  position: number; // seconds
+  duration: number;
+  buffered: number;
+  volume: number;
+  muted: boolean;
+  rate: number;
+  crossfade: number;
+  eqPreset: string;
+  eqGains: number[];
+  normalize: boolean;
+  autoplayRadio: boolean;
+  privateSession: boolean;
+  context: PlayContext | null;
+  radio: (RadioSeed & { round: number }) | null;
+  panel: "queue" | "lyrics" | "details" | null;
+  sessionHistory: PlayerTrack[];
+  error: string | null;
+  loggedIn: boolean;
+
+  playTracks: (tracks: PlayerTrack[], start?: number, context?: PlayContext | null) => void;
+  playDTOs: (tracks: TrackDTO[], start?: number, context?: PlayContext | null) => void;
+  toggle: () => void;
+  play: () => void;
+  pause: () => void;
+  next: (opts?: { auto?: boolean; crossfade?: boolean }) => void;
+  previous: () => void;
+  seek: (sec: number) => void;
+  jumpTo: (i: number) => void;
+  addToQueue: (tracks: PlayerTrack[], mode?: "next" | "end") => void;
+  removeAt: (i: number) => void;
+  move: (from: number, to: number) => void;
+  clearUpcoming: () => void;
+  setVolume: (v: number) => void;
+  toggleMute: () => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
+  setRate: (r: number) => void;
+  setCrossfade: (s: number) => void;
+  setEq: (preset: string, gains?: number[]) => void;
+  setNormalize: (on: boolean) => void;
+  setPanel: (p: PlayerState["panel"]) => void;
+  startRadio: (seed: RadioSeed) => Promise<void>;
+  applySettings: (s: Partial<{ crossfadeSec: number; eqPreset: string; eqGains: number[]; normalize: boolean; defaultSpeed: number; autoplayRadio: boolean; privateSession: boolean }>, loggedIn: boolean) => void;
+}
+
+// ── Engine singleton ─────────────────────────────────────────────
+let engine: AudioEngine | null = null;
+let currentObjectUrl: string | null = null;
+const listened = { key: "", ms: 0, lastPos: 0 };
+
+export function getEngine(): AudioEngine | null {
+  if (typeof window === "undefined") return null;
+  if (!engine) {
+    engine = new AudioEngine();
+    const s = usePlayer.getState();
+    engine.setVolume(s.volume);
+    engine.setMuted(s.muted);
+    engine.setRate(s.rate);
+    engine.setCrossfade(s.crossfade);
+    engine.setEq(s.eqGains);
+    engine.setNormalize(s.normalize);
+    engine.on("time", ({ current, duration, buffered }) => {
+      const delta = current - listened.lastPos;
+      if (delta > 0 && delta < 1.5 && usePlayer.getState().status === "playing") listened.ms += delta * 1000;
+      listened.lastPos = current;
+      usePlayer.setState({ position: current, duration: duration || (usePlayer.getState().queue[usePlayer.getState().index]?.durationMs ?? 0) / 1000, buffered });
+    });
+    engine.on("state", (status) => usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }));
+    engine.on("nearEnd", () => {
+      const s = usePlayer.getState();
+      if (s.repeat === "one") return;
+      if (s.index < s.queue.length - 1 || s.repeat === "all") s.next({ auto: true, crossfade: true });
+    });
+    engine.on("ended", () => {
+      const s = usePlayer.getState();
+      if (s.repeat === "one") { engine!.seek(0); void engine!.play(); flushListen(true); return; }
+      s.next({ auto: true });
+    });
+    engine.on("error", ({ message }) => {
+      usePlayer.setState({ error: message });
+      toast.error(message);
+    });
+  }
+  return engine;
+}
+
+async function resolveSrc(t: PlayerTrack): Promise<string | null> {
+  if (t.source === "catalog") return t.streamUrl ?? `/api/v1/tracks/${t.id}/stream`;
+  const blob = await getFile(t.id);
+  if (!blob) {
+    toast.error(`"${t.title}" is no longer in your local library.`);
+    return null;
+  }
+  if (currentObjectUrl) setTimeout(((u: string) => () => URL.revokeObjectURL(u))(currentObjectUrl), 15_000); // keep alive during crossfade
+  currentObjectUrl = URL.createObjectURL(blob);
+  return currentObjectUrl;
+}
+
+/** Reports the finished/skipped listen of the current queue entry. */
+function flushListen(completed = false) {
+  const s = usePlayer.getState();
+  const t = s.queue.find((q) => q.key === listened.key);
+  const ms = Math.round(listened.ms);
+  listened.ms = 0;
+  if (!t || ms < 5000) return;
+  if (t.source === "local") {
+    void addHistory({ trackId: t.id, title: t.title, artist: t.artist, playedAt: Date.now(), msPlayed: ms });
+    return;
+  }
+  if (!s.loggedIn || s.privateSession) return;
+  const done = completed || ms >= t.durationMs * 0.9;
+  void api("plays", { body: { trackId: t.id, msPlayed: ms, completed: done, skipped: !done && ms < 30_000, source: (s.radio ? "radio" : s.context?.type ?? "unknown").slice(0, 32) } }).catch(() => undefined);
+}
+
+async function loadCurrent(opts: { autoplay?: boolean; crossfade?: boolean; startAt?: number } = {}) {
+  const e = getEngine();
+  const s = usePlayer.getState();
+  const t = s.queue[s.index];
+  if (!e || !t) return;
+  listened.key = t.key;
+  listened.ms = 0;
+  listened.lastPos = opts.startAt ?? 0;
+  usePlayer.setState({ position: opts.startAt ?? 0, duration: t.durationMs / 1000, error: null, sessionHistory: [t, ...s.sessionHistory.filter((h) => h.id !== t.id)].slice(0, 50) });
+  const src = await resolveSrc(t);
+  if (!src) return;
+  await e.load(src, { autoplay: opts.autoplay ?? true, crossfade: opts.crossfade, startAt: opts.startAt });
+  void updateMediaSession(t);
+  window.dispatchEvent(new CustomEvent("openfy:trackchange", { detail: t }));
+  maybeExtendRadio();
+}
+
+async function updateMediaSession(t: PlayerTrack) {
+  if (!("mediaSession" in navigator)) return;
+  let art = t.coverUrl;
+  if (art.startsWith("local-cover:")) {
+    const blob = await getCover(t.id);
+    art = blob ? URL.createObjectURL(blob) : "";
+  }
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album ?? "", artwork: art ? [{ src: art, sizes: "512x512" }] : [] });
+}
+
+let radioLoading = false;
+function maybeExtendRadio() {
+  const s = usePlayer.getState();
+  if (!s.radio || radioLoading || s.queue.length - s.index > 3) return;
+  radioLoading = true;
+  const exclude = s.queue.slice(-60).map((q) => q.id).join(",");
+  api<{ items: TrackDTO[] }>(`recommendations/radio?type=${s.radio.type}&id=${encodeURIComponent(s.radio.id)}&round=${s.radio.round + 1}&exclude=${exclude}`)
+    .then(({ items }) => {
+      const cur = usePlayer.getState();
+      if (!cur.radio) return;
+      usePlayer.setState({ queue: [...cur.queue, ...items.map(fromDTO)], radio: { ...cur.radio, round: cur.radio.round + 1 } });
+    })
+    .catch(() => undefined)
+    .finally(() => (radioLoading = false));
+}
+
+function shuffled<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+export const usePlayer = create<PlayerState>()(
+  persist(
+    (set, get) => ({
+      queue: [], index: 0, unshuffled: null, shuffle: false, repeat: "off", status: "idle", position: 0, duration: 0, buffered: 0,
+      volume: 0.8, muted: false, rate: 1, crossfade: 0, eqPreset: "flat", eqGains: EQ_PRESETS.flat!.gains, normalize: false,
+      autoplayRadio: true, privateSession: false, context: null, radio: null, panel: null, sessionHistory: [], error: null, loggedIn: false,
+
+      playTracks: (tracks, start = 0, context = null) => {
+        if (!tracks.length) return;
+        flushListen();
+        let queue = tracks.map((t) => ({ ...t, key: newKey() }));
+        let index = Math.max(0, Math.min(start, queue.length - 1));
+        let unshuffled: PlayerTrack[] | null = null;
+        if (get().shuffle) {
+          const first = queue[index]!;
+          unshuffled = queue;
+          queue = [first, ...shuffled(queue.filter((_, i) => i !== index))];
+          index = 0;
+        }
+        set({ queue, index, unshuffled, context, radio: null });
+        void loadCurrent();
+      },
+      playDTOs: (tracks, start, context) => get().playTracks(tracks.map(fromDTO), start, context),
+
+      toggle: () => {
+        const e = getEngine();
+        if (!e) return;
+        const s = get();
+        if (!s.queue.length) return;
+        if (s.status === "idle" || (s.status === "error" && s.queue[s.index])) void loadCurrent({ startAt: s.position > 1 ? s.position : 0 });
+        else e.toggle();
+      },
+      play: () => { const s = get(); if (s.status === "playing") return; s.toggle(); },
+      pause: () => getEngine()?.pause(),
+
+      next: (opts = {}) => {
+        const s = get();
+        flushListen(opts.auto === true);
+        if (s.index < s.queue.length - 1) {
+          set({ index: s.index + 1 });
+          void loadCurrent({ crossfade: opts.crossfade });
+        } else if (s.repeat === "all" && s.queue.length) {
+          set({ index: 0 });
+          void loadCurrent({ crossfade: opts.crossfade });
+        } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "catalog") {
+          const last = s.queue[s.index]!;
+          void get().startRadio({ type: "track", id: last.id, label: `${last.title} Radio` }).then(() => undefined);
+        } else if (!opts.auto && s.queue.length) {
+          // Manual next at the end: stop at the end of the queue.
+          getEngine()?.pause();
+          getEngine()?.seek(0);
+        }
+      },
+
+      previous: () => {
+        const s = get();
+        if (s.position > 3 || s.index === 0) { getEngine()?.seek(0); return; }
+        flushListen();
+        set({ index: s.index - 1 });
+        void loadCurrent();
+      },
+
+      seek: (sec) => {
+        getEngine()?.seek(sec);
+        listened.lastPos = sec;
+        set({ position: sec });
+      },
+
+      jumpTo: (i) => {
+        if (i < 0 || i >= get().queue.length) return;
+        flushListen();
+        set({ index: i });
+        void loadCurrent();
+      },
+
+      addToQueue: (tracks, mode = "end") => {
+        const s = get();
+        const items = tracks.map((t) => ({ ...t, key: newKey() }));
+        if (!s.queue.length) { get().playTracks(items, 0, { type: "queue", label: "Queue" }); return; }
+        const queue = [...s.queue];
+        if (mode === "next") queue.splice(s.index + 1, 0, ...items);
+        else queue.push(...items);
+        set({ queue, unshuffled: s.unshuffled ? [...s.unshuffled, ...items] : null });
+      },
+
+      removeAt: (i) => {
+        const s = get();
+        if (i === s.index || i < 0 || i >= s.queue.length) return;
+        const removed = s.queue[i]!;
+        set({ queue: s.queue.filter((_, j) => j !== i), index: i < s.index ? s.index - 1 : s.index, unshuffled: s.unshuffled?.filter((t) => t.key !== removed.key) ?? null });
+      },
+
+      move: (from, to) => {
+        const s = get();
+        if (from === to || from < 0 || to < 0 || from >= s.queue.length || to >= s.queue.length) return;
+        const queue = [...s.queue];
+        const [item] = queue.splice(from, 1);
+        queue.splice(to, 0, item!);
+        const currentKey = s.queue[s.index]!.key;
+        set({ queue, index: queue.findIndex((q) => q.key === currentKey) });
+      },
+
+      clearUpcoming: () => {
+        const s = get();
+        set({ queue: s.queue.slice(0, s.index + 1), radio: null, unshuffled: null });
+      },
+
+      setVolume: (v) => { getEngine()?.setVolume(v); set({ volume: v, muted: v === 0 ? get().muted : false }); getEngine()?.setMuted(v === 0 ? get().muted : false); },
+      toggleMute: () => { const m = !get().muted; getEngine()?.setMuted(m); set({ muted: m }); },
+
+      toggleShuffle: () => {
+        const s = get();
+        const current = s.queue[s.index];
+        if (!current) { set({ shuffle: !s.shuffle }); return; }
+        if (!s.shuffle) {
+          const rest = shuffled(s.queue.filter((_, i) => i !== s.index));
+          set({ shuffle: true, unshuffled: s.queue, queue: [...s.queue.slice(0, 0), current, ...rest], index: 0 });
+        } else {
+          const base = s.unshuffled ?? s.queue;
+          const idx = base.findIndex((t) => t.key === current.key);
+          set({ shuffle: false, queue: base, index: idx >= 0 ? idx : 0, unshuffled: null });
+        }
+      },
+
+      cycleRepeat: () => set({ repeat: get().repeat === "off" ? "all" : get().repeat === "all" ? "one" : "off" }),
+      setRate: (r) => { getEngine()?.setRate(r); set({ rate: r }); },
+      setCrossfade: (sec) => { getEngine()?.setCrossfade(sec); set({ crossfade: sec }); },
+      setEq: (preset, gains) => {
+        const g = gains ?? EQ_PRESETS[preset]?.gains ?? EQ_PRESETS.flat!.gains;
+        getEngine()?.setEq(g);
+        set({ eqPreset: preset, eqGains: g });
+      },
+      setNormalize: (on) => { getEngine()?.setNormalize(on); set({ normalize: on }); },
+      setPanel: (panel) => set({ panel: get().panel === panel ? null : panel }),
+
+      startRadio: async (seed) => {
+        try {
+          const { items } = await api<{ items: TrackDTO[] }>(`recommendations/radio?type=${seed.type}&id=${encodeURIComponent(seed.id)}&round=0${seed.type === "track" ? `&exclude=${seed.id}` : ""}`);
+          if (!items.length) { toast.info("No tracks found for this station yet."); return; }
+          get().playTracks(items.map(fromDTO), 0, { type: "radio", id: seed.id, label: seed.label, href: "/radio" });
+          set({ radio: { ...seed, round: 0 } });
+        } catch (e) {
+          toast.error(e);
+        }
+      },
+
+      applySettings: (st, loggedIn) => {
+        const e = getEngine();
+        const patch: Partial<PlayerState> = { loggedIn };
+        if (st.crossfadeSec !== undefined) { patch.crossfade = st.crossfadeSec; e?.setCrossfade(st.crossfadeSec); }
+        if (st.eqGains) { patch.eqGains = st.eqGains; patch.eqPreset = st.eqPreset ?? "custom"; e?.setEq(st.eqGains); }
+        if (st.normalize !== undefined) { patch.normalize = st.normalize; e?.setNormalize(st.normalize); }
+        if (st.autoplayRadio !== undefined) patch.autoplayRadio = st.autoplayRadio;
+        if (st.privateSession !== undefined) patch.privateSession = st.privateSession;
+        if (st.defaultSpeed !== undefined && get().rate === 1) { patch.rate = st.defaultSpeed; e?.setRate(st.defaultSpeed); }
+        set(patch);
+      },
+    }),
+    {
+      name: "openfy-player",
+      version: 1,
+      partialize: (s) => ({
+        // Local files can't be restored (object URLs die with the page) — only persist catalog entries.
+        queue: s.queue.filter((t) => t.source === "catalog").slice(0, 500),
+        index: Math.max(0, s.queue.filter((t, i) => t.source === "catalog" && i <= s.index).length - 1),
+        position: s.position, volume: s.volume, muted: s.muted, shuffle: s.shuffle, repeat: s.repeat, rate: s.rate,
+        crossfade: s.crossfade, eqPreset: s.eqPreset, eqGains: s.eqGains, normalize: s.normalize, context: s.context, panel: s.panel,
+      }),
+    },
+  ),
+);
+
+export const currentTrack = (s: PlayerState) => s.queue[s.index] ?? null;
+
+/** Before unload: report the in-progress listen. */
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    const s = usePlayer.getState();
+    const t = s.queue.find((q) => q.key === listened.key);
+    if (!t || t.source !== "catalog" || !s.loggedIn || s.privateSession || listened.ms < 5000) return;
+    const body = JSON.stringify({ trackId: t.id, msPlayed: Math.round(listened.ms), completed: false, skipped: false, source: "unknown" });
+    navigator.sendBeacon?.("/api/v1/plays", new Blob([body], { type: "application/json" }));
+  });
+}

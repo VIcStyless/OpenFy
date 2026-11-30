@@ -1,0 +1,27 @@
+# Environment variables
+
+All services read the single **repository-root `.env`**. `pnpm bootstrap` creates it from `.env.example` with a random `REALTIME_SECRET` and never overwrites an existing file. Never commit `.env`.
+
+| Variable | Default | Used by | Description |
+|---|---|---|---|
+| `APP_URL` | `http://localhost:3000` | web, realtime | Public URL of the web app. Used for Origin (CSRF) checks and as the realtime CORS origin. |
+| `DATABASE_URL` | embedded dev DB on `127.0.0.1:54329` | web, database | PostgreSQL connection string. Add `connection_limit=` to tune the Prisma pool. |
+| `EMBEDDED_DB` | `1` | scripts | `1` = `pnpm dev`/`bootstrap`/`start` launch the embedded PGlite server. Set `0` with a real Postgres. |
+| `REALTIME_SECRET` | *(generated)* | web, realtime | HMAC secret for room tokens. ≥ 32 random bytes. Must match across web and realtime. |
+| `REALTIME_PORT` | `4001` | realtime | Port of the Socket.IO service. |
+| `NEXT_PUBLIC_REALTIME_URL` | `http://localhost:4001` | web (browser) | Public URL browsers use for Rooms. Also added to the CSP `connect-src`. Build-time for the client bundle. |
+| `REALTIME_API_URL` | `APP_URL` | realtime | Internal URL the realtime service uses to look up tracks (e.g. `http://web:3000` in Docker). |
+| `STORAGE_DRIVER` | `local` | web, seed | `local` or `s3`. |
+| `STORAGE_DIR` | `./storage` | web, seed | Root for the local driver (relative to the repo root). |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | web | S3-compatible storage (AWS S3, Cloudflare R2 `region=auto`, MinIO, B2). |
+| `MAX_UPLOAD_MB` | `100` | web | Maximum audio upload size. |
+| `ALLOW_REGISTRATION` | `1` | web | `0` closes self-service sign-up. |
+| `RATE_LIMIT_SCALE` | `1` in production, `10` in dev | web | Multiplies every rate limit (raise for CI/E2E). |
+| `PAYMENTS_PROVIDER` | `demo` | web | `demo` activates plans instantly without charging. Any other value makes plan changes return 501 until a provider integration is written. |
+| `SEED_ADMIN_PASSWORD` | dev: `openfy-admin-2026` | seed | **Required** when seeding with `NODE_ENV=production`. |
+| `SEED_DEMO_PASSWORD` | `openfy-demo-2026` | seed | Password for demo accounts. |
+| `PLUGINS_DIR`, `THEMES_DIR` | `/plugins`, `/themes` | web | Alternative locations for plugins/themes. |
+| `PRISMA_LOG` | — | web | `1` logs every SQL query. |
+| `OPENFY_NO_FFMPEG` | — | seed | `1` forces WAV output for the demo catalog. |
+
+Secrets (`REALTIME_SECRET`, `S3_*`, database credentials) are only read on the server and never shipped to the browser — only `NEXT_PUBLIC_*` variables reach client code.

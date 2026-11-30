@@ -1,0 +1,24 @@
+{
+  "name": "openfy",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "pnpm --filter @openfy/web build",
+    "start": "node scripts/start.mjs",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @openfy/web test:e2e",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "db:dev": "pnpm --filter @openfy/database db:dev",
+    "db:migrate": "pnpm --filter @openfy/database migrate:deploy",
+    "db:seed": "pnpm --filter @openfy/database seed",
+    "db:generate": "pnpm --filter @openfy/database generate",
+    "audio:generate": "pnpm --filter @openfy/database audio:generate"
+  }
+}
