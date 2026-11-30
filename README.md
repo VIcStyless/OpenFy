@@ -2,6 +2,8 @@
 
 **Music belongs to everyone.**
 
+🎧 **Live demo: [openfy.fly.dev](https://openfy.fly.dev)** — create a free account to try DNA, playlists and Rooms. (The demo server sleeps when idle; the first visit can take a few seconds.)
+
 OpenFy is a free, open-source, self-hostable music streaming platform — an independent alternative to the big proprietary services. It streams openly-licensed and rights-holder-uploaded music, plays your own local files privately in the browser, and adds social and discovery features that run entirely on your own server.
 
 > OpenFy never scrapes other services, never bypasses DRM, and never assumes commercial streaming rights. Every catalog track carries explicit license metadata.
