@@ -4,7 +4,7 @@
 // playing. It stays visible (provider terms forbid hidden players) and is never unmounted, so
 // the iframes survive navigation.
 
-import { PROVIDER_LABEL } from "@openfy/shared";
+import { PROVIDER_LABEL, type ExternalProvider } from "@openfy/shared";
 import { motion } from "framer-motion";
 import { ExternalLink, Maximize2, Minimize2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -12,8 +12,10 @@ import { embeds } from "@/lib/embeds";
 import { isExternal, usePlayer } from "@/lib/player";
 import { cn } from "./ui";
 
-export function ProviderDot({ provider, className }: { provider: "youtube" | "soundcloud"; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", provider === "youtube" ? "bg-[#ff3b30]" : "bg-[#ff7a1a]", className)} />;
+const DOT: Record<ExternalProvider, string> = { youtube: "bg-[#ff3b30]", soundcloud: "bg-[#ff7a1a]", audius: "bg-[#cc0fe0]" };
+
+export function ProviderDot({ provider, className }: { provider: ExternalProvider; className?: string }) {
+  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT[provider], className)} />;
 }
 
 export function EmbedDock() {

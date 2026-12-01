@@ -27,13 +27,14 @@
   <img src="docs/assets/screenshots/home.png" alt="OpenFy home screen" width="900">
 </p>
 
-OpenFy is an independent alternative to the big proprietary streaming services, built to run on your own server. It streams openly licensed music and music uploaded by rights holders, plays your own files privately in the browser, plays YouTube and SoundCloud tracks in the same queue through their official players, and adds discovery and social features that all run on your instance — no third-party analytics, no lock-in.
+OpenFy is an independent alternative to the big proprietary streaming services, built to run on your own server. It streams openly licensed music and music uploaded by rights holders, plays your own files privately in the browser, lets you browse millions of songs in a **world catalog** built on the Audius open music network and YouTube's music charts, plays YouTube and SoundCloud tracks in the same queue through their official players, and adds discovery and social features that all run on your instance — no third-party analytics, no lock-in.
 
 > 🎧 **Try it:** [openfy.fly.dev](https://openfy.fly.dev) — create a free account to get your Musical DNA, playlists and listening rooms. The demo server sleeps when idle, so the first visit can take a few seconds.
 
 ## Contents
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [World catalog](#world-catalog)
 - [YouTube & SoundCloud](#youtube--soundcloud)
 - [Quick start](#quick-start)
 - [Architecture](#architecture)
@@ -58,6 +59,7 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **Full player** — shuffle, repeat, an editable drag-and-drop queue, keyboard shortcuts, OS media keys (Media Session), mini, expanded and full-screen modes, and playback that keeps going while you browse.
 - **OpenFy Visualizer** — audio-reactive radial, bars and waveform modes.
 - **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
+- **World catalog** — millions of songs to browse like a big streaming service: charts by genre, search, artist pages, playlists and albums ([details below](#world-catalog)).
 - **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
 
 ### Discovery
@@ -79,6 +81,24 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **Public REST API** — at `/api/v1`, with scoped personal access tokens.
 - **Security** — scrypt password hashes, hashed session tokens, CSRF Origin checks, server-side RBAC on every endpoint, rate limits and a strict CSP.
 
+## World catalog
+
+Open **World catalog** in the sidebar for a large music database you can browse like YouTube Music:
+- **Charts** — trending this week, this month or all time, overall or for 30 genres, plus an underground chart for rising artists.
+- **Search** — songs, artists, playlists and albums. The main search page also shows world results.
+- **Artist pages** — popular and latest tracks, albums, playlists and bio.
+- **Playlists and albums** — play, shuffle or queue them.
+- **Save** any track to your library.
+
+Where the music comes from:
+- **[Audius](https://audius.co)** — an open music network where artists upload their own music. Its [public API](https://docs.audius.org) lets apps stream it, with no key needed.
+  - Tracks stream from Audius straight to your browser, so the equalizer, crossfade and visualizer all work.
+  - Paid and gated tracks are left out.
+  - Rights questions about a track go to Audius.
+- **YouTube** — when the server has a `YOUTUBE_API_KEY`, the catalog also shows the most popular music videos in your country and YouTube search results. They play in YouTube's official player.
+
+There is no official YouTube Music API, and OpenFy doesn't scrape services, so the YouTube Music catalog itself isn't included.
+
 ## YouTube & SoundCloud
 
 Open **YouTube & SoundCloud** in the sidebar and paste a link to a single track:
@@ -89,7 +109,7 @@ https://youtu.be/…                     https://soundcloud.com/<artist>/<track>
 https://on.soundcloud.com/…
 ```
 
-The track joins your queue next to catalog tracks and local files, and the play, pause, seek, next and volume controls all work. Save the tracks you like to your library. If the server has a `YOUTUBE_API_KEY`, signed-in users can also search YouTube from that page.
+Single-track Audius links (`https://audius.co/<artist>/<track>`) work too. The track joins your queue next to catalog tracks and local files, and the play, pause, seek, next and volume controls all work. Save the tracks you like to your library. If the server has a `YOUTUBE_API_KEY`, signed-in users can also search YouTube from that page.
 
 How it stays legitimate:
 - Playback happens in **YouTube's and SoundCloud's official embedded players**, shown in a small card while they play.
@@ -142,6 +162,8 @@ flowchart LR
   B[Browser<br/>Next.js UI · Web Audio engine<br/>IndexedDB local files] -->|REST /api/v1| W[Web app<br/>Next.js route handlers]
   B <-->|Socket.IO| R[Realtime<br/>Rooms service]
   B -.->|official embeds| E[YouTube / SoundCloud players]
+  B -.->|audio streams| AU[Audius network]
+  W -.->|catalog API| AU
   W --> D[(PostgreSQL<br/>Prisma)]
   W --> S[(Storage<br/>local disk or S3/R2)]
   R -->|track lookups| W
@@ -169,7 +191,7 @@ More: [Architecture](docs/ARCHITECTURE.md) · [Public API](docs/API.md) · [Plug
 | `pnpm dev` | Full stack in development mode (applies pending migrations first) |
 | `pnpm build` / `pnpm start` | Production build / run it |
 | `pnpm test` | Unit tests (Vitest): algorithms, RBAC, link parsing, plugin sandbox, room engine |
-| `pnpm test:e2e` | Playwright end-to-end tests against a running stack (`E2E_SKIP_EXTERNAL=1` skips the YouTube/SoundCloud test offline) |
+| `pnpm test:e2e` | Playwright end-to-end tests against a running stack (`E2E_SKIP_EXTERNAL=1` skips the Audius, YouTube and SoundCloud tests offline) |
 | `pnpm typecheck` | TypeScript across the monorepo |
 | `pnpm db:seed -- --reset` | **Wipe** and reseed the development database |
 | `pnpm audio:generate -- --force` | Re-render the demo catalog audio |

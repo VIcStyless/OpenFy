@@ -12,6 +12,12 @@ describe("parseExternalUrl", () => {
     expect(parseExternalUrl("https://soundcloud.com/artist-name/track_1?si=123")).toEqual({ provider: "soundcloud", url: "https://soundcloud.com/artist-name/track_1", short: false });
     expect(parseExternalUrl("https://on.soundcloud.com/AbC123")).toMatchObject({ short: true });
   });
+  it("parses Audius tracks and rejects playlists and app pages", () => {
+    expect(parseExternalUrl("https://audius.co/FerBronckers/fer-bronckers-drunken-banana")).toEqual({ provider: "audius", url: "https://audius.co/FerBronckers/fer-bronckers-drunken-banana" });
+    expect(parseExternalUrl("https://audius.co/Audius/playlist/hot-new")).toBeNull();
+    expect(parseExternalUrl("https://audius.co/trending/week")).toBeNull();
+    expect(parseExternalUrl("https://audius.co/deadmau5")).toBeNull();
+  });
   it("rejects everything else", () => {
     for (const bad of [
       "https://www.youtube.com/playlist?list=PL123", "https://www.youtube.com/@channel", "https://evil.com/watch?v=dQw4w9WgXcQ",

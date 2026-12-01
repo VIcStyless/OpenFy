@@ -6,7 +6,7 @@
 "use client";
 
 import type { EngineState } from "@openfy/audio-engine";
-import type { ExternalProvider } from "@openfy/shared";
+import type { EmbedProvider as ExternalProvider } from "@openfy/shared";
 
 interface Handlers {
   time: (current: number, duration: number) => void;

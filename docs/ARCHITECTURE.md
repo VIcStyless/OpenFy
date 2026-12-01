@@ -37,6 +37,7 @@
 | Input validation | zod schemas for every body; Prisma parameterizes all SQL (the only raw SQL uses tagged templates) |
 | Uploads | Size limit, magic-byte sniffing (never trust extension/MIME), metadata parsing to reject corrupt files, random storage keys, drafts until reviewed, explicit rights confirmation |
 | XSS | React escaping, strict CSP headers, SVG art is generated server-side with escaped labels and served with its own `default-src 'none'` CSP; uploaded SVGs are refused |
+| World catalog (Audius) | The server calls only `api.audius.co` (fixed host, ids validated, no redirects followed except the `/resolve` Location, which must be `/v1/tracks/<id>`). Gated/paid, private, deleted and unlisted tracks are filtered out. The browser streams audio from Audius content nodes, whose hostnames vary, so CSP `img-src` and `media-src` allow `https:` (neither can run code); `script-src`, `frame-src` and `connect-src` stay restricted |
 | External embeds | CSP allows scripts/frames only from `www.youtube.com`, `s.ytimg.com`, `www.youtube-nocookie.com` and `w.soundcloud.com`, images from `i.ytimg.com`/`*.sndcdn.com`; the server fetches metadata only from fixed oEmbed hosts (no user-controlled URLs → no SSRF; SoundCloud short links follow exactly one redirect, validated) |
 | Plugins | Opaque-origin sandboxed iframes + `default-src 'none'` CSP; postMessage RPC gated by user-granted permissions; storage quota |
 | Rate limiting | Fixed-window limiter per user/IP on auth, uploads, search, social actions (in-memory; see limitations) |

@@ -75,10 +75,15 @@ Metadata only (oEmbed / YouTube Data API); playback happens in the providers' of
 | Method | Path | |
 |---|---|---|
 | GET | `/external` | `{providers, youtubeSearch}` — what this server supports |
-| POST | `/external/resolve` | `{url}` → `{item}` for a single YouTube / YouTube Music / SoundCloud track (anonymous allowed, rate-limited) |
+| POST | `/external/resolve` | `{url}` → `{item}` for a single YouTube / YouTube Music / SoundCloud / Audius track (anonymous allowed, rate-limited) |
 | GET | `/external/search?q=` | YouTube search; requires sign-in and `YOUTUBE_API_KEY` on the server (501 otherwise) |
 | GET / POST | `/me/external` | List saved items · save `{url}` (re-resolved server-side) — library:write |
 | DELETE | `/me/external/:id` | library:write |
+| GET | `/world/home?region=XX` | World catalog home: Audius `trending`, `underground`, `playlists`, `artists`, and `youtubeChart` (most popular music videos in the region; `null` without `YOUTUBE_API_KEY`). Public, cached 15 min |
+| GET | `/world/search?q=&youtube=1` | Audius `tracks`, `artists`, `playlists`; `youtube` results only for signed-in users when the server has a key |
+| GET | `/world/genre/:slug?time=week\|month\|allTime` | Audius chart for a genre (`all` = overall) |
+| GET | `/world/artist/:id` | Audius artist with `popular`, `latest`, `albums`, `playlists` |
+| GET | `/world/playlist/:id` | Audius playlist or album with its streamable tracks |
 
 ### Social
 `GET /users`, `GET /users/:username`, `PUT|DELETE /users/:username/follow`, `GET /feed`, `GET|POST /rooms`, `GET|DELETE /rooms/:code`, `POST /rooms/:code/token`, `GET|POST /battles`, `POST /battles/:id/vote`, `GET|POST /notifications`, `POST /reports`, `GET|POST /subscription`.

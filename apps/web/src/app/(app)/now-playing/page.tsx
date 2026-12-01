@@ -11,7 +11,7 @@ import { LikeButton } from "@/components/music";
 import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeControl } from "@/components/player-bar";
 import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
 import { Visualizer, type VizMode } from "@/components/visualizer";
-import { currentTrack, isExternal, usePlayer } from "@/lib/player";
+import { artistHref, currentTrack, isExternal, usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 
 function NowPlayingInner() {
@@ -73,7 +73,7 @@ function NowPlayingInner() {
           <div className="flex w-full max-w-xl items-center gap-4">
             <motion.div key={track.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="min-w-0 flex-1">
               <h1 className="truncate text-2xl font-black sm:text-3xl">{track.title}</h1>
-              <p className="truncate text-muted">{track.artistId ? <Link href={`/artist/${track.artistId}`} className="hover:underline">{track.artist}</Link> : track.artist}{track.album ? ` · ${track.album}` : ""}</p>
+              <p className="truncate text-muted">{artistHref(track) ? <Link href={artistHref(track)!} className="hover:underline">{track.artist}</Link> : track.artist}{track.album ? ` · ${track.album}` : ""}</p>
             </motion.div>
             {track.source === "catalog" && <LikeButton track={{ id: track.id }} size="md" />}
           </div>

@@ -3,4 +3,4 @@
 import { env } from "@/server/env";
 import { route } from "@/server/http";
 
-export const GET = route({}, async () => ({ providers: ["youtube", "soundcloud"], youtubeSearch: !!env.youtubeApiKey }));
+export const GET = route({}, async () => ({ providers: ["youtube", "soundcloud", "audius"], youtubeSearch: !!env.youtubeApiKey }));

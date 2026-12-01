@@ -6,6 +6,7 @@
 import { PROVIDER_LABEL, type ExternalItemDTO } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, BookmarkCheck, ExternalLink, Info, Link2, ListEnd, Pause, Play, Search, Shuffle, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ProviderDot } from "@/components/embed-dock";
 import { EqBars } from "@/components/music";
@@ -143,7 +144,7 @@ export default function SourcesPage() {
   return (
     <div className="space-y-8 pt-2">
       <PageHeader eyebrow="Web sources" title="YouTube & SoundCloud">
-        Play tracks from YouTube, YouTube Music and SoundCloud next to the OpenFy catalog, in one queue.
+        Play tracks from YouTube, YouTube Music, SoundCloud and Audius next to the OpenFy catalog, in one queue. Looking for something to play? Browse the <Link href="/world" className="text-accent hover:underline">world catalog</Link>.
       </PageHeader>
 
       <form onSubmit={(e) => { e.preventDefault(); void resolve(url); }} className="glass hairline flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-end">
@@ -215,6 +216,9 @@ export default function SourcesPage() {
           <p className="font-medium text-fg">How this works</p>
           <p>
             Tracks play in YouTube&apos;s and SoundCloud&apos;s own embedded players, shown in the corner while they play. OpenFy never downloads, records or proxies their audio and doesn&apos;t remove their ads — it only stores the title, artist, thumbnail and link of what you save.
+          </p>
+          <p>
+            Audius tracks you save from the world catalog show up here too. Audius allows apps to stream its music, so those play through OpenFy&apos;s own player with the equalizer and visualizer.
           </p>
           <p>
             Because the audio stays inside the provider&apos;s player, OpenFy&apos;s equalizer, crossfade, speed control and visualizer don&apos;t apply to these tracks, plays don&apos;t count toward your stats, and they can&apos;t be added to OpenFy playlists yet. Videos whose owners turned off embedding can&apos;t be played here.

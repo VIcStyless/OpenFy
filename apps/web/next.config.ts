@@ -14,14 +14,17 @@ const dev = process.env.NODE_ENV !== "production";
 // Official embedded players for YouTube / SoundCloud items (audio never touches our servers).
 const embedScripts = "https://www.youtube.com https://s.ytimg.com https://w.soundcloud.com";
 const embedFrames = "https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com";
-const embedImages = "https://i.ytimg.com https://*.sndcdn.com";
+// Audius artwork and audio are served by its decentralized content nodes, whose hostnames vary
+// (operators run their own domains), so images and media allow any HTTPS origin. Neither can
+// execute code; scripts, frames and API calls stay restricted.
+const embedImages = "https:";
 
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${embedScripts}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${embedImages}`,
-  "media-src 'self' blob:",
+  "media-src 'self' blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' ${realtime} ${realtimeWs}${dev ? " ws: http://localhost:*" : ""}`,
   `frame-src 'self' about: ${embedFrames}`,

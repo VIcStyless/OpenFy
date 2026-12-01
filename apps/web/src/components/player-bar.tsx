@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useApi } from "@/lib/api";
-import { currentTrack, isExternal, usePlayer } from "@/lib/player";
+import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
 import { ProviderDot } from "./embed-dock";
 import { LikeButton } from "./music";
 import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
@@ -216,9 +216,9 @@ export function PlayerBar() {
               <motion.div key={track.key} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }} className="min-w-0">
                 <Link href="/now-playing" className="block truncate text-sm font-semibold hover:underline">{track.title}</Link>
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
-                  {track.artistId ? <Link href={`/artist/${track.artistId}`} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+                  {artistHref(track) ? <Link href={artistHref(track)!} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
                   {track.source === "local" && <Badge>Local</Badge>}
-                  {isExternal(track) && <Badge><ProviderDot provider={track.source} className="mr-1" />{PROVIDER_LABEL[track.source]}</Badge>}
+                  {isRemote(track) && <Badge><ProviderDot provider={track.source} className="mr-1" />{PROVIDER_LABEL[track.source]}</Badge>}
                 </div>
                 {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted/70">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
               </motion.div>
@@ -333,7 +333,7 @@ function LyricsView() {
   const { data } = useApi<{ track: TrackDTO & { lyrics: string | null } }>(track?.source === "catalog" ? `tracks/${track.id}` : null);
   if (!track) return <p className="p-2 text-sm text-muted">Nothing playing.</p>;
   if (track.source === "local") return <p className="p-2 text-sm text-muted">Lyrics aren't available for local files yet.</p>;
-  if (isExternal(track)) return <p className="p-2 text-sm text-muted">Lyrics aren&apos;t available for {PROVIDER_LABEL[track.source]} items.</p>;
+  if (isRemote(track)) return <p className="p-2 text-sm text-muted">Lyrics aren&apos;t available for {PROVIDER_LABEL[track.source]} items.</p>;
   const lyrics = data?.track.lyrics;
   return lyrics ? (
     <pre className="whitespace-pre-wrap p-2 font-sans text-lg font-semibold leading-relaxed text-fg/90">{lyrics}</pre>
@@ -365,6 +365,8 @@ export function DetailsView() {
         {row("Duration", track.durationMs ? formatDuration(track.durationMs) : null)}
         {row("Source", track.source === "local" ? "Local file (on this device)" : isExternal(track) ? (
           <a href={track.externalUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{PROVIDER_LABEL[track.source]} (official player)</a>
+        ) : track.source === "audius" ? (
+          <a href={track.externalUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Audius (streamed from the Audius network)</a>
         ) : "OpenFy catalog")}
       </div>
       {t && (

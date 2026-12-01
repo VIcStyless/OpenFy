@@ -1,12 +1,13 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { AlbumDTO, ArtistDTO, PlaylistDTO, PublicUserDTO, TrackDTO } from "@openfy/shared";
+import type { AlbumDTO, ArtistDTO, PlaylistDTO, PublicUserDTO, TrackDTO, WorldTrackDTO } from "@openfy/shared";
 import { Search as SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AlbumCard, ArtistCard, MediaCard, PlaylistCard, TrackList } from "@/components/music";
 import { Cover, Empty, Section, Shelf, Skeleton, Tabs } from "@/components/ui";
+import { WorldTrackList } from "@/components/world";
 import { playAlbum, playPlaylist } from "@/lib/actions";
 import { useApi } from "@/lib/api";
 import { usePlayer } from "@/lib/player";
@@ -46,6 +47,9 @@ function SearchResults() {
   const [tab, setTab] = useState<Tab>("all");
   const { data, isLoading } = useApi<Results>(q ? `search?q=${encodeURIComponent(q)}&type=${tab}` : null);
   const playDTOs = usePlayer((s) => s.playDTOs);
+  // The world catalog (Audius) is searched alongside, on the "All" tab.
+  const world = useApi<{ tracks: WorldTrackDTO[] }>(q.length >= 2 && tab === "all" ? `world/search?q=${encodeURIComponent(q)}` : null);
+  const worldTracks = world.data?.tracks.slice(0, 6) ?? [];
 
   return (
     <div className="space-y-6 pt-2">
@@ -64,7 +68,7 @@ function SearchResults() {
         <>
           <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "all", label: "All" }, { id: "tracks", label: "Songs" }, { id: "artists", label: "Artists" }, { id: "albums", label: "Albums" }, { id: "playlists", label: "Playlists" }, { id: "users", label: "People" }]} />
           {isLoading && !data && <Skeleton className="h-64" />}
-          {data && Object.values(data).every((v) => !v.length) && <Empty icon={<SearchIcon className="size-5" />} title={`No results for “${q}”`}>Check the spelling, or try a genre or mood like “synthwave” or “focus”.</Empty>}
+          {data && Object.values(data).every((v) => !v.length) && !worldTracks.length && !world.isLoading && <Empty icon={<SearchIcon className="size-5" />} title={`No results for “${q}”`}>Check the spelling, or try a genre or mood like “synthwave” or “focus”.</Empty>}
           {data && (
             <div className="space-y-10">
               {!!data.tracks.length && (tab === "all" || tab === "tracks") && (
@@ -84,6 +88,11 @@ function SearchResults() {
               {!!data.artists.length && (tab === "all" || tab === "artists") && <Section title="Artists"><Shelf>{data.artists.map((a) => <ArtistCard key={a.id} artist={a} />)}</Shelf></Section>}
               {!!data.albums.length && (tab === "all" || tab === "albums") && <Section title="Albums"><Shelf>{data.albums.map((a) => <AlbumCard key={a.id} album={a} onPlay={() => void playAlbum(a.id, a.title, a.slug)} />)}</Shelf></Section>}
               {!!data.playlists.length && (tab === "all" || tab === "playlists") && <Section title="Playlists"><Shelf>{data.playlists.map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p.id, p.title)} />)}</Shelf></Section>}
+              {worldTracks.length > 0 && (
+                <Section title="From the world catalog" subtitle="Audius" action={<Link href={`/world?q=${encodeURIComponent(q)}`} className="shrink-0 text-xs font-semibold text-muted hover:text-fg">Show all</Link>}>
+                  <WorldTrackList tracks={worldTracks} context={{ type: "world-search", id: q, label: `“${q}”`, href: `/world?q=${encodeURIComponent(q)}` }} />
+                </Section>
+              )}
               {!!data.users.length && (tab === "all" || tab === "users") && <Section title="People"><Shelf>{data.users.map((u) => <MediaCard key={u.id} href={`/u/${u.username}`} cover={u.avatarUrl} title={u.displayName} subtitle={`@${u.username}`} round />)}</Shelf></Section>}
             </div>
           )}

@@ -7,6 +7,7 @@ import type { ExternalTrack } from "@openfy/database";
 import { cleanSoundCloudTitle, parseExternalUrl, soundCloudTrackFromEmbed, type ExternalItemDTO, type ExternalProvider } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, badRequest } from "../http";
+import { resolveAudius } from "./world";
 
 export const toExternal = (r: ExternalTrack): ExternalItemDTO => ({
   id: r.id, provider: r.provider as ExternalProvider, externalId: r.externalId, url: r.url, title: r.title, author: r.author, thumbnailUrl: r.thumbnailUrl, savedAt: r.createdAt.toISOString(),
@@ -33,7 +34,7 @@ interface OEmbed { title?: string; author_name?: string; thumbnail_url?: string;
 
 export async function resolveExternal(input: string): Promise<ExternalItemDTO> {
   const parsed = parseExternalUrl(input);
-  if (!parsed) throw badRequest("Paste a link to a single YouTube, YouTube Music or SoundCloud track. Playlists, channels and profiles aren't supported.");
+  if (!parsed) throw badRequest("Paste a link to a single YouTube, YouTube Music, SoundCloud or Audius track. Playlists, channels and profiles aren't supported.");
   try {
     if (parsed.provider === "youtube") {
       const { status, data } = await getJson<OEmbed>(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${parsed.videoId}`)}`);
@@ -44,6 +45,10 @@ export async function resolveExternal(input: string): Promise<ExternalItemDTO> {
         title: (data.title ?? "Untitled").slice(0, 300), author: (data.author_name ?? "YouTube").slice(0, 200),
         thumbnailUrl: `https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg`,
       };
+    }
+    if (parsed.provider === "audius") {
+      const t = await resolveAudius(parsed.url);
+      return { id: null, provider: "audius", externalId: t.id, url: t.url, title: t.title, author: t.artist, thumbnailUrl: t.artworkUrl };
     }
     const page = parsed.short ? await expandSoundCloudShortLink(parsed.url) : parsed.url;
     const { status, data } = await getJson<OEmbed>(`https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(page)}`);

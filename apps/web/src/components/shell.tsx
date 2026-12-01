@@ -3,7 +3,7 @@
 
 import { TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
+  BarChart3, Bell, Globe2, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/search", label: "Search", icon: Search },
   { href: "/explore", label: "Explore", icon: Compass },
+  { href: "/world", label: "World catalog", icon: Globe2 },
   { href: "/radio", label: "Radio", icon: Radio },
   { href: "/ai", label: "AI Music", icon: Sparkles },
   { href: "/community", label: "Community", icon: Users },
@@ -239,7 +240,7 @@ export function TopBar() {
 }
 
 export function MobileNav() {
-  const items = [NAV[0]!, NAV[1]!, { href: "/library", label: "Library", icon: Library }, NAV[4]!, { href: "/community", label: "Social", icon: Users }];
+  const items = [NAV[0]!, NAV[1]!, { href: "/world", label: "World", icon: Globe2 }, { href: "/library", label: "Library", icon: Library }, { href: "/community", label: "Social", icon: Users }];
   const path = usePathname();
   return (
     <nav aria-label="Mobile" className="glass grid grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">

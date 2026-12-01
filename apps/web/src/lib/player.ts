@@ -3,7 +3,7 @@
 "use client";
 
 import { AudioEngine, EQ_PRESETS, type EngineState } from "@openfy/audio-engine";
-import type { ExternalItemDTO, TrackDTO } from "@openfy/shared";
+import { audiusStreamUrl, type ExternalItemDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
@@ -21,9 +21,10 @@ export interface PlayerTrack {
   albumId?: string | null;
   coverUrl: string;
   durationMs: number;
-  source: "catalog" | "local" | "youtube" | "soundcloud";
+  /** "audius" streams through the OpenFy engine; "youtube"/"soundcloud" play in official embeds. */
+  source: "catalog" | "local" | "youtube" | "soundcloud" | "audius";
   streamUrl?: string;
-  /** YouTube video id / SoundCloud API track URL for external items. */
+  /** YouTube video id / SoundCloud API track URL / Audius track id for external items. */
   externalId?: string;
   externalUrl?: string;
   bpm?: number | null;
@@ -46,9 +47,25 @@ export const fromDTO = (t: TrackDTO): PlayerTrack => ({
 export const isExternal = (t: { source: PlayerTrack["source"] } | null | undefined): t is PlayerTrack & { source: "youtube" | "soundcloud" } =>
   t?.source === "youtube" || t?.source === "soundcloud";
 
+/** Any third-party source (embedded or streamed from Audius). */
+export const isRemote = (t: { source: PlayerTrack["source"] } | null | undefined): t is PlayerTrack & { source: "youtube" | "soundcloud" | "audius" } =>
+  isExternal(t) || t?.source === "audius";
+
 export const fromExternal = (e: ExternalItemDTO): PlayerTrack => ({
   key: newKey(), id: `${e.provider}:${e.externalId}`, title: e.title, artist: e.author, album: null,
   coverUrl: e.thumbnailUrl || `/api/v1/art/album/${encodeURIComponent(e.externalId)}`, durationMs: 0, source: e.provider, externalId: e.externalId, externalUrl: e.url,
+  streamUrl: e.provider === "audius" ? audiusStreamUrl(e.externalId) : undefined,
+});
+
+/** Link to the track's artist page, if it has one. */
+export const artistHref = (t: Pick<PlayerTrack, "artistId" | "source">) =>
+  !t.artistId ? null : t.source === "audius" ? `/world/artist/${encodeURIComponent(t.artistId)}` : `/artist/${t.artistId}`;
+
+/** World catalog item (Audius or YouTube) → queue entry. */
+export const fromWorld = (t: WorldTrackDTO): PlayerTrack => ({
+  key: newKey(), id: `${t.provider}:${t.id}`, title: t.title, artist: t.artist, artistId: t.artistId ?? undefined, album: null,
+  coverUrl: t.artworkUrl, durationMs: t.durationMs, source: t.provider, externalId: t.id, externalUrl: t.url, bpm: t.bpm,
+  streamUrl: t.provider === "audius" ? audiusStreamUrl(t.id) : undefined,
 });
 
 export const fromLocal = (t: LocalTrack): PlayerTrack => ({
@@ -180,6 +197,7 @@ if (typeof window !== "undefined") {
 async function resolveSrc(t: PlayerTrack): Promise<string | null> {
   if (isExternal(t)) return null;
   if (t.source === "catalog") return t.streamUrl ?? `/api/v1/tracks/${t.id}/stream`;
+  if (t.source === "audius") return t.streamUrl ?? audiusStreamUrl(t.externalId ?? "");
   const blob = await getFile(t.id);
   if (!blob) {
     toast.error(`"${t.title}" is no longer in your local library.`);
@@ -196,7 +214,8 @@ function flushListen(completed = false) {
   const t = s.queue.find((q) => q.key === listened.key);
   const ms = Math.round(listened.ms);
   listened.ms = 0;
-  if (!t || ms < 5000 || isExternal(t)) return;
+  // Plays of external items aren't recorded: they aren't OpenFy catalog tracks.
+  if (!t || ms < 5000 || isExternal(t) || t.source === "audius") return;
   if (t.source === "local") {
     void addHistory({ trackId: t.id, title: t.title, artist: t.artist, playedAt: Date.now(), msPlayed: ms });
     return;
