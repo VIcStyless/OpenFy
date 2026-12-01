@@ -24,10 +24,12 @@ const portOpen = (port) => new Promise((res) => {
   s.on("error", () => res(false));
 });
 
-// One-off launch cleanup (see docs/SELF_HOSTING.md): OPENFY_REMOVE_DEMO=dry-run lists what would be
-// removed; =confirm first copies the database directory, then deletes. Runs before the app connects.
+// One-off cleanups (see docs/SELF_HOSTING.md): OPENFY_REMOVE_DEMO (demo content) and
+// OPENFY_REMOVE_TEST_DATA (leftovers of browser tests run against this instance). =dry-run lists what
+// would be removed; =confirm first copies the database directory, then deletes. Runs before the app connects.
 const removeDemo = process.env.OPENFY_REMOVE_DEMO;
-if (removeDemo === "confirm" && process.env.EMBEDDED_DB === "1" && process.env.OPENFY_PGLITE_DIR && existsSync(process.env.OPENFY_PGLITE_DIR)) {
+const removeTests = process.env.OPENFY_REMOVE_TEST_DATA;
+if ((removeDemo === "confirm" || removeTests === "confirm") && process.env.EMBEDDED_DB === "1" && process.env.OPENFY_PGLITE_DIR && existsSync(process.env.OPENFY_PGLITE_DIR)) {
   const backup = `/data/backup-pglite-${new Date().toISOString().replace(/[:.]/g, "-")}`;
   cpSync(process.env.OPENFY_PGLITE_DIR, backup, { recursive: true });
   console.log(`[fly-start] database copied to ${backup}`);
@@ -40,6 +42,7 @@ if (process.env.EMBEDDED_DB === "1") {
 }
 run(["--filter", "@openfy/database", "migrate:deploy"]);
 if (removeDemo === "dry-run" || removeDemo === "confirm") run(["--filter", "@openfy/database", "prod:remove-demo", ...(removeDemo === "confirm" ? ["--", "--confirm"] : [])]);
+if (removeTests === "dry-run" || removeTests === "confirm") run(["--filter", "@openfy/database", "prod:remove-test-data", ...(removeTests === "confirm" ? ["--", "--confirm"] : [])]);
 if (demo) run(["--filter", "@openfy/database", "seed"]); // no-op when already seeded
 else run(["--filter", "@openfy/database", "prod:init"]);
 if (process.env.EDGE_PORT) await import("./edge-proxy.mjs");

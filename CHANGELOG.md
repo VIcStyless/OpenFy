@@ -11,6 +11,7 @@
 
 ### Changed
 - YouTube searches are budgeted per day (`YOUTUBE_SEARCHES_PER_DAY`) and cached for 6 hours, and now work without signing in.
+- New one-off cleanup for browser-test leftovers on a live instance: `prod:remove-test-data`, or `OPENFY_REMOVE_TEST_DATA` at boot on the embedded database.
 
 ### Database
 - Migration `0004_world_battles`: battle sides reference an OpenFy track or a world-catalog song.

@@ -13,6 +13,13 @@
 //     and every seeded *@openfy.local account except the administrator, which is kept so the
 //     instance stays manageable. With ADMIN_EMAIL / ADMIN_USERNAME / ADMIN_PASSWORD set, the
 //     administrator's sign-in details are replaced too. Irreversible: back up first.
+//
+//   pnpm --filter @openfy/database prod:remove-test-data            → dry run
+//   pnpm --filter @openfy/database prod:remove-test-data -- --confirm
+//     Removes what the browser tests leave behind when run against a live instance
+//     (E2E_BASE_URL): accounts registered by e2e/account.spec.ts (e2e_<id>@example.com, never
+//     administrators — deleting an account removes its playlists, likes and votes) and battles
+//     created by e2e/world-social.spec.ts (titled "World battle <id>"). Irreversible: back up first.
 
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -91,9 +98,27 @@ async function removeDemo() {
   console.log(`\nRemoved the demo content.${newAdmin ? ` Administrator is now @${newAdmin.username}; its old sessions were signed out.` : ""}`);
 }
 
-const main = cmd === "init" ? init : cmd === "remove-demo" ? removeDemo : null;
+async function removeTestData() {
+  const users = (await prisma.user.findMany({ where: { email: { startsWith: "e2e_", endsWith: "@example.com" }, role: { not: "ADMIN" } }, select: { id: true, username: true, email: true } }))
+    .filter((u) => /^e2e_[a-z0-9]+@example\.com$/.test(u.email));
+  const battles = (await prisma.battle.findMany({ where: { title: { startsWith: "World battle " } }, select: { id: true, title: true } }))
+    .filter((b) => /^World battle [a-z0-9]+$/.test(b.title));
+  console.log(`Test accounts: ${users.length} (${users.map((u) => `@${u.username}`).join(", ")})`);
+  console.log(`Test battles: ${battles.length} (${battles.map((b) => `"${b.title}"`).join(", ")})`);
+  if (!confirm) {
+    console.log("\nDry run. Re-run with --confirm to delete.");
+    return;
+  }
+  await prisma.$transaction([
+    prisma.battle.deleteMany({ where: { id: { in: battles.map((b) => b.id) } } }),
+    prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } }),
+  ]);
+  console.log("\nRemoved the test data.");
+}
+
+const main = cmd === "init" ? init : cmd === "remove-demo" ? removeDemo : cmd === "remove-test-data" ? removeTestData : null;
 if (!main) {
-  console.error("Usage: production.ts init | remove-demo [--confirm]");
+  console.error("Usage: production.ts init | remove-demo [--confirm] | remove-test-data [--confirm]");
   process.exit(2);
 }
 main()

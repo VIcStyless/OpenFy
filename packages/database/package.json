@@ -32,6 +32,7 @@
     "audio:generate": "tsx scripts/generate-audio.ts",
     "typecheck": "tsc --noEmit",
     "prod:init": "tsx scripts/production.ts init",
-    "prod:remove-demo": "tsx scripts/production.ts remove-demo"
+    "prod:remove-demo": "tsx scripts/production.ts remove-demo",
+    "prod:remove-test-data": "tsx scripts/production.ts remove-test-data"
   }
 }
