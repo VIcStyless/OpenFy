@@ -2,6 +2,7 @@
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
+import { EARLY_APPEARANCE_SCRIPT } from "@/lib/appearance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,7 +16,11 @@ export const viewport: Viewport = { themeColor: "#09090D", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved theme, accent and interface size before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_APPEARANCE_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

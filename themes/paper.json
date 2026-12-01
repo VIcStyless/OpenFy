@@ -1,0 +1,7 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "author": "OpenFy contributors",
+  "scheme": "light",
+  "tokens": { "bg": "#EFE9DE", "surface": "#FBF8F2", "card": "#F3EEE4", "elevated": "#FFFFFF", "line": "#2A21151C", "fg": "#221C14", "muted": "#6E6556", "accent": "#C2410C", "accent-2": "#2F7D4F", "accent-fg": "#FFFFFF", "danger": "#B91C1C", "success": "#2F7D4F", "glow": "194 65 12", "ink": "42 33 21" }
+}

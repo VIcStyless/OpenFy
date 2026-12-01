@@ -199,8 +199,8 @@ export function TopBar() {
   return (
     <header className={cn("sticky top-0 z-30 flex h-16 items-center gap-2 px-4 transition-[background-color,box-shadow,backdrop-filter] duration-300 sm:px-6", scrolled && "bg-surface/80 shadow-[0_1px_0_var(--ofy-line)] backdrop-blur-xl")}>
       <div className="hidden gap-1 md:flex">
-        <IconButton label="Back" size="sm" className="bg-black/30" onClick={() => router.back()}><ChevronLeft className="size-4" /></IconButton>
-        <IconButton label="Forward" size="sm" className="bg-black/30" onClick={() => router.forward()}><ChevronRight className="size-4" /></IconButton>
+        <IconButton label="Back" size="sm" className="bg-white/[0.07]" onClick={() => router.back()}><ChevronLeft className="size-4" /></IconButton>
+        <IconButton label="Forward" size="sm" className="bg-white/[0.07]" onClick={() => router.forward()}><ChevronRight className="size-4" /></IconButton>
       </div>
       <Logo className="lg:hidden" />
       <form

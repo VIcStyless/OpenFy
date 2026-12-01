@@ -9,6 +9,8 @@
 - **OpenFy DNA includes YouTube Music and Audius listening**: genres, top artists (linked to their pages), sound profile and listening patterns now reflect everything you play.
 - **Describe a vibe searches the world catalog**: words like "reggaeton para el gym" or "música tranquila para estudiar" find YouTube Music and Audius songs (matching words, plus the charts of the genres that fit the mood), ranked by how well they fit, at most two per artist, songs rather than hour-long mixes. Save the result as a playlist.
 - YouTube songs get a genre from YouTube's own music topics (Latin, Hip-Hop/Rap, Pop…), used in DNA, Vibe and recommendations.
+- **Light themes**: Daylight and Paper join the four dark themes. Every surface, overlay, scrollbar and slider adapts (themes can now set `ink`, `line`, `danger`, `success` and `scheme`).
+- **Personal appearance** in Settings: theme previews, a custom accent colour (presets or any colour, with a warning when it's hard to read), interface size (compact, default, large), and theme **import/export** as JSON files. The saved look is applied before the page paints, so there's no flash of the default theme, and the mobile browser bar follows the theme.
 
 ### Changed
 - Now Playing no longer opens the global side panel next to its own queue/sound/details panel.

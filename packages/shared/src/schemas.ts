@@ -36,6 +36,22 @@ export const profileSchema = z.object({
   showActivity: z.boolean().optional(),
 });
 
+const themeColor = z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, "Colors must be #RRGGBB or #RRGGBBAA");
+const themeTriplet = z.string().regex(/^\d{1,3} \d{1,3} \d{1,3}$/, "glow and ink are \"R G B\" triplets");
+
+/** A theme file (themes/*.json, or imported by a user). */
+export const themeSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{2,32}$/),
+  name: z.string().trim().min(1).max(60),
+  author: z.string().max(80).default(""),
+  scheme: z.enum(["dark", "light"]).optional(),
+  tokens: z.object({
+    bg: themeColor, surface: themeColor, card: themeColor, elevated: themeColor, fg: themeColor, muted: themeColor,
+    accent: themeColor, "accent-2": themeColor, "accent-fg": themeColor, glow: themeTriplet,
+    line: themeColor.optional(), danger: themeColor.optional(), success: themeColor.optional(), ink: themeTriplet.optional(),
+  }).strict(),
+});
+
 export const settingsSchema = z
   .object({
     crossfadeSec: z.number().min(0).max(12),
@@ -51,6 +67,9 @@ export const settingsSchema = z
     notifyFollows: z.boolean(),
     notifyRooms: z.boolean(),
     visualizer: z.enum(["bars", "radial", "wave"]),
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+    density: z.enum(["compact", "default", "large"]),
+    customTheme: themeSchema.nullable(),
   })
   .partial();
 

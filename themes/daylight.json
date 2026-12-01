@@ -1,0 +1,7 @@
+{
+  "id": "daylight",
+  "name": "Daylight",
+  "author": "OpenFy contributors",
+  "scheme": "light",
+  "tokens": { "bg": "#ECEEF4", "surface": "#FFFFFF", "card": "#F4F5F9", "elevated": "#FFFFFF", "line": "#14142B1A", "fg": "#14141C", "muted": "#5E6070", "accent": "#6D4AE8", "accent-2": "#0E8FB0", "accent-fg": "#FFFFFF", "danger": "#DC2626", "success": "#15803D", "glow": "109 74 232", "ink": "20 20 43" }
+}

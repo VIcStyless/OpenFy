@@ -23,9 +23,9 @@ function Browse() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {!data && Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-28" />)}
           {data?.genres.map((g) => (
-            <Link key={g.slug} href={`/explore/genre/${g.slug}`} className="group relative h-28 overflow-hidden rounded-2xl p-4 transition hover:scale-[1.02]" style={{ background: `linear-gradient(135deg, hsl(${g.hue} 70% 45%), hsl(${(g.hue + 40) % 360} 70% 22%))` }}>
+            <Link key={g.slug} href={`/explore/genre/${g.slug}`} className="group relative h-28 overflow-hidden rounded-2xl p-4 text-snow transition hover:scale-[1.02]" style={{ background: `linear-gradient(135deg, hsl(${g.hue} 70% 45%), hsl(${(g.hue + 40) % 360} 70% 22%))` }}>
               <span className="text-lg font-bold">{g.name}</span>
-              <span className="absolute bottom-3 left-4 text-xs text-white/70">{g.trackCount} tracks</span>
+              <span className="absolute bottom-3 left-4 text-xs text-snow/70">{g.trackCount} tracks</span>
               <Cover src={`/api/v1/art/genre/${g.slug}?hue=${g.hue}`} alt="" className="absolute -bottom-3 -right-3 size-20 rotate-[20deg] shadow-xl transition group-hover:rotate-[10deg]" rounded="rounded-lg" />
             </Link>
           ))}
@@ -34,7 +34,7 @@ function Browse() {
       <Section title="Moods">
         <div className="flex flex-wrap gap-2">
           {data?.moods.map((m) => (
-            <Link key={m.slug} href={`/explore/mood/${m.slug}`} className="h-10 rounded-full px-5 text-sm font-semibold leading-10 transition hover:brightness-125" style={{ background: `hsl(${m.hue} 60% 30% / .6)` }}>{m.name}</Link>
+            <Link key={m.slug} href={`/explore/mood/${m.slug}`} className="h-10 rounded-full px-5 text-sm font-semibold leading-10 text-snow transition hover:brightness-125" style={{ background: `hsl(${m.hue} 60% 30% / .6)` }}>{m.name}</Link>
           ))}
         </div>
       </Section>

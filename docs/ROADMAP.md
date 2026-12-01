@@ -27,8 +27,8 @@ Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-en
 - Transcoding pipeline (normalize uploads to Opus/AAC ladders, loudness analysis for true ReplayGain)
 - Automatic BPM/key/energy analysis for uploads (currently entered by the uploader)
 - Desktop app (`apps/desktop`, Tauri) with OS-level local library access
-- Light themes; plugin UI panels; signed plugin registry
-- Synced (timestamped) lyrics; podcasts/long-form
+- Plugin UI panels; signed plugin registry
+- Podcasts/long-form
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
 - Offline mode (service worker caching)

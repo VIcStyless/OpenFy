@@ -50,10 +50,10 @@ export default function WrappedPage() {
       </div>
       {!w ? <Skeleton className="h-[32rem]" /> : !w.plays ? <Empty title="Not enough listening yet">Come back after a few more songs.</Empty> : (
         <div className="mx-auto max-w-lg">
-          <div className="mb-3 flex gap-1">{slides.map((_, k) => <button key={k} aria-label={`Slide ${k + 1}`} onClick={() => setI(k)} className={`h-1 flex-1 rounded-full ${k <= i ? "bg-fg" : "bg-white/20"}`} />)}</div>
+          <div className="mb-3 flex gap-1">{slides.map((_, k) => <button key={k} aria-label={`Slide ${k + 1}`} onClick={() => setI(k)} className={`h-1 flex-1 rounded-full ${k <= i ? "bg-fg" : "bg-snow/20"}`} />)}</div>
           <div className="relative aspect-[9/14] overflow-hidden rounded-[2rem] shadow-2xl">
             <AnimatePresence mode="wait">
-              <motion.div key={`${period}-${i}`} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }} className={`absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br p-8 text-center text-white ${slides[i]!.bg}`}>
+              <motion.div key={`${period}-${i}`} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }} className={`absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br p-8 text-center text-snow ${slides[i]!.bg}`}>
                 {slides[i]!.body}
               </motion.div>
             </AnimatePresence>

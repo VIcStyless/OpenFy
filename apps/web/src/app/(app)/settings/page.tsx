@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { EQ_PRESETS } from "@openfy/audio-engine";
 import { PLUGIN_PERMISSIONS, type PluginManifest, type PluginPermission } from "@openfy/plugins";
-import { timeAgo, type UserSettings } from "@openfy/shared";
-import { Code2, Download, KeyRound, Keyboard, Puzzle, ShieldAlert, Trash2 } from "lucide-react";
+import { REPO_URL, themeSchema, timeAgo, type ThemeDef, type UserSettings } from "@openfy/shared";
+import { Code2, Download, KeyRound, Keyboard, Puzzle, ShieldAlert, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Select, Switch, Textarea } from "@/components/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Select, Switch, Textarea, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
+import { contrast, exportTheme, selectedTheme } from "@/lib/appearance";
 import { usePlayer } from "@/lib/player";
 import { usePlugins } from "@/lib/plugins";
 import { useMe } from "@/lib/session";
@@ -102,12 +103,106 @@ function DeveloperCard() {
   );
 }
 
+const ACCENTS = ["#a78bfa", "#818cf8", "#60a5fa", "#22d3ee", "#2dd4bf", "#4ade80", "#facc15", "#fb923c", "#fb7185", "#f472b6"];
+
+function ThemePreview({ t }: { t: ThemeDef }) {
+  return (
+    <div className="h-20 overflow-hidden rounded-xl ring-1 ring-black/10" style={{ background: t.tokens.bg }} aria-hidden>
+      <div className="m-2 h-16 rounded-lg p-2.5" style={{ background: t.tokens.surface }}>
+        <div className="h-2 w-14 rounded-full" style={{ background: t.tokens.fg }} />
+        <div className="mt-1.5 h-2 w-9 rounded-full" style={{ background: t.tokens.muted }} />
+        <div className="mt-2.5 flex gap-1"><span className="size-3.5 rounded-full" style={{ background: t.tokens.accent }} /><span className="size-3.5 rounded-full" style={{ background: t.tokens["accent-2"] }} /></div>
+      </div>
+    </div>
+  );
+}
+
+function AppearanceSettings({ settings: st, themes, save }: { settings: UserSettings; themes: ThemeDef[]; save: (p: Partial<UserSettings>) => Promise<void> }) {
+  const file = useRef<HTMLInputElement>(null);
+  const current = selectedTheme(st, themes);
+  const all = st.customTheme ? [...themes, { ...st.customTheme, id: "custom" }] : themes;
+  const pick = (id: string) => {
+    try { localStorage.setItem("openfy:theme", id); } catch { /* storage unavailable */ }
+    void save({ theme: id });
+  };
+  const lowContrast = !!st.accent && !!current && contrast(st.accent, current.tokens.surface) < 2.6;
+  const importTheme = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      if (f.size > 20_000) throw new Error("That file is too large to be a theme.");
+      const parsed = themeSchema.safeParse(JSON.parse(await f.text()));
+      if (!parsed.success) throw new Error(`Not a valid OpenFy theme: ${parsed.error.issues[0]?.path.join(".") || "format"} — ${parsed.error.issues[0]?.message}`);
+      await save({ customTheme: parsed.data, theme: "custom" });
+      toast.success(`Imported "${parsed.data.name}"`);
+    } catch (e) {
+      toast.error(e instanceof SyntaxError ? "That file isn't valid JSON." : e);
+    } finally {
+      if (file.current) file.current.value = "";
+    }
+  };
+  const exportCurrent = () => {
+    const def = exportTheme(current, st.accent);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(def, null, 2)], { type: "application/json" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `openfy-theme-${def.id}.json` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <div className="space-y-6">
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {all.map((t) => (
+          <button key={t.id} role="radio" aria-checked={st.theme === t.id} onClick={() => pick(t.id)}
+            className={cn("rounded-2xl p-2 text-left ring-2 transition", st.theme === t.id ? "ring-accent" : "ring-transparent hover:bg-white/[0.04] hover:ring-line")}>
+            <ThemePreview t={t} />
+            <p className="mt-2 px-1 text-sm font-semibold">{t.name}</p>
+            <p className="px-1 text-[11px] text-muted">{t.scheme === "light" ? "Light" : "Dark"}{t.id === "custom" ? " · imported" : ""}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Accent color</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => void save({ accent: null })} aria-pressed={!st.accent} className={cn("h-8 rounded-full px-3 text-xs font-medium ring-1 ring-line transition", !st.accent ? "bg-fg text-bg" : "hover:bg-white/[0.06]")}>Theme default</button>
+          {ACCENTS.map((c) => (
+            <button key={c} onClick={() => void save({ accent: c })} aria-label={`Accent ${c}`} aria-pressed={st.accent === c}
+              className={cn("size-8 rounded-full ring-offset-2 ring-offset-surface transition hover:scale-110", st.accent === c && "ring-2 ring-fg")} style={{ background: c }} />
+          ))}
+          <label className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-medium ring-1 ring-line hover:bg-white/[0.06]">
+            <span className="size-4 rounded-full" style={{ background: st.accent ?? current?.tokens.accent ?? "#a78bfa" }} />Custom
+            <input type="color" aria-label="Custom accent color" className="absolute inset-0 cursor-pointer opacity-0" value={st.accent ?? current?.tokens.accent ?? "#a78bfa"} onChange={(e) => void save({ accent: e.target.value })} />
+          </label>
+        </div>
+        {lowContrast && <p className="text-xs text-amber-500">This accent is hard to read on the {current?.name} theme; try a {current?.scheme === "light" ? "darker" : "lighter"} one.</p>}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Interface size</p>
+        <div role="radiogroup" aria-label="Interface size" className="inline-flex rounded-full bg-white/[0.06] p-1">
+          {(["compact", "default", "large"] as const).map((d) => (
+            <button key={d} role="radio" aria-checked={st.density === d} onClick={() => void save({ density: d })}
+              className={cn("h-8 rounded-full px-4 text-xs font-semibold capitalize transition", st.density === d ? "bg-fg text-bg" : "text-muted hover:text-fg")}>{d}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" icon={<Upload className="size-4" />} onClick={() => file.current?.click()}>Import theme</Button>
+        <Button size="sm" variant="outline" icon={<Download className="size-4" />} onClick={exportCurrent}>Export current theme</Button>
+        {st.customTheme && <Button size="sm" variant="ghost" onClick={() => void save({ customTheme: null, ...(st.theme === "custom" ? { theme: "midnight" } : {}) })}>Remove imported theme</Button>}
+        <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void importTheme(e.target.files?.[0])} />
+      </div>
+      <p className="text-xs text-muted">Themes are small JSON files. Share yours, or add it to the <a className="underline-offset-2 hover:text-fg hover:underline" href={`${REPO_URL}/tree/main/themes`} target="_blank" rel="noopener noreferrer">themes folder</a> so it ships with OpenFy.</p>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { me, loading, mutate } = useMe();
   const router = useRouter();
   const player = usePlayer();
   const openDialog = useDialogs((d) => d.open);
-  const { data: themes } = useApi<{ items: { id: string; name: string; tokens: Record<string, string> }[] }>("themes");
+  const { data: themes } = useApi<{ items: ThemeDef[] }>("themes");
   const { data: sessions, mutate: mutateSessions } = useApi<{ sessions: { id: string; userAgent: string; lastUsedAt: string }[] }>(me ? "me/sessions" : null);
   const [profile, setProfile] = useState({ displayName: "", bio: "", avatarHue: 262 });
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
@@ -156,15 +251,8 @@ export default function SettingsPage() {
         <Row title="Autoplay" hint="Keep playing similar music when your queue ends"><Switch label="Autoplay" checked={st.autoplayRadio} onChange={(v) => { usePlayer.setState({ autoplayRadio: v }); void saveSettings({ autoplayRadio: v }); }} /></Row>
       </Card>
 
-      <Card id="appearance" title="Appearance">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {themes?.items.map((t) => (
-            <button key={t.id} onClick={() => { localStorage.setItem("openfy:theme", t.id); void saveSettings({ theme: t.id }); }} className={`rounded-2xl p-3 text-left ring-2 transition ${st.theme === t.id ? "ring-accent" : "ring-transparent hover:ring-line"}`} style={{ background: t.tokens.surface }}>
-              <div className="flex gap-1.5"><span className="size-5 rounded-full" style={{ background: t.tokens.accent }} /><span className="size-5 rounded-full" style={{ background: t.tokens["accent-2"] }} /><span className="size-5 rounded-full" style={{ background: t.tokens.card }} /></div>
-              <p className="mt-3 text-sm font-semibold" style={{ color: t.tokens.fg }}>{t.name}</p>
-            </button>
-          ))}
-        </div>
+      <Card id="appearance" title="Appearance" description="Saved to your account and applied on every device.">
+        <AppearanceSettings settings={st} themes={themes?.items ?? []} save={saveSettings} />
         <Row title="Reduce motion" hint="Minimise animations across OpenFy"><Switch label="Reduce motion" checked={st.reduceMotion} onChange={(v) => void saveSettings({ reduceMotion: v })} /></Row>
         <Row title="Default visualizer">
           <Select aria-label="Visualizer" value={st.visualizer} onChange={(e) => void saveSettings({ visualizer: e.target.value as UserSettings["visualizer"] })}><option value="radial">Radial</option><option value="bars">Bars</option><option value="wave">Wave</option></Select>

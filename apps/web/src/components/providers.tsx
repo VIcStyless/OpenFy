@@ -1,12 +1,13 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { PlaylistDTO } from "@openfy/shared";
+import type { PlaylistDTO, ThemeDef } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Info, Plus, Puzzle, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api";
+import { applyAppearance, resolveAppearance, selectedTheme } from "@/lib/appearance";
 import { getEngine, usePlayer } from "@/lib/player";
 import { startPlugins, usePlugins } from "@/lib/plugins";
 import { useMe } from "@/lib/session";
@@ -221,18 +222,19 @@ function KeyboardShortcuts() {
 /** Applies the signed-in user's saved settings (playback defaults, theme, motion) and media keys. */
 function SettingsSync() {
   const { me, loading } = useMe();
-  const { data: themes } = useApi<{ items: { id: string; tokens: Record<string, string> }[] }>("themes");
+  const { data: themes } = useApi<{ items: ThemeDef[] }>("themes");
   useEffect(() => {
     if (loading) return;
     usePlayer.getState().applySettings(me?.settings ?? {}, !!me);
   }, [me, loading]);
   useEffect(() => {
-    const id = me?.settings.theme ?? localStorage.getItem("openfy:theme") ?? "midnight";
-    const theme = themes?.items.find((t) => t.id === id);
-    const root = document.documentElement;
-    if (theme) for (const [k, v] of Object.entries(theme.tokens)) root.style.setProperty(`--ofy-${k}`, v);
-    root.classList.toggle("reduce-motion", !!me?.settings.reduceMotion);
-  }, [me, themes]);
+    if (loading || !themes) return;
+    let guestTheme = "midnight";
+    try { guestTheme = localStorage.getItem("openfy:theme") ?? guestTheme; } catch { /* storage unavailable */ }
+    const s = me?.settings ?? { theme: guestTheme, customTheme: null, accent: null, density: "default" as const };
+    applyAppearance(resolveAppearance(selectedTheme(s, themes.items), s.accent, s.density));
+    document.documentElement.classList.toggle("reduce-motion", !!me?.settings.reduceMotion);
+  }, [me, loading, themes]);
   useEffect(() => {
     startPlugins();
     if (!("mediaSession" in navigator)) return;

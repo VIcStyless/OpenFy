@@ -2,16 +2,9 @@
 // Themes are plain JSON token files in /themes — easy for the community to contribute.
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { z } from "zod";
+import { themeSchema } from "@openfy/shared";
 import { route } from "@/server/http";
 
-const color = z.string().regex(/^(#[0-9a-fA-F]{6}|\d{1,3} \d{1,3} \d{1,3})$/);
-const themeSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]{2,32}$/),
-  name: z.string().max(60),
-  author: z.string().max(80),
-  tokens: z.object({ bg: color, surface: color, card: color, elevated: color, fg: color, muted: color, accent: color, "accent-2": color, "accent-fg": color, glow: color }),
-});
 const dir = process.env.THEMES_DIR ? resolve(process.env.THEMES_DIR) : resolve(process.cwd(), "../../themes");
 
 export const GET = route({ auth: "optional" }, async () => {

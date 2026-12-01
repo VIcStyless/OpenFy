@@ -51,7 +51,7 @@ listening is YouTube Music and Audius):
 |---|---|---|
 | A | Synced lyrics for every source (LRCLIB, server-side, cached, can be disabled); lyrics view with follow-along and tap-to-seek; lyrics on Now Playing | **done** |
 | B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | **done** |
-| C | Personalization: light themes, custom accent, compact density, theme import/export | planned |
+| C | Personalization: light themes, custom accent, compact density, theme import/export | **done** |
 | D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | planned |
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | planned |
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | planned |
@@ -79,3 +79,10 @@ listening is YouTube Music and Audius):
 - UI: Daily Mix card + "Discover something new" + "Because you listen to…" on Home; Discover tab and Vibe results with world songs and "Save as playlist"; top bar backdrop on scroll.
 - Verified: typecheck, shared unit tests, new `e2e/intelligence.spec.ts`, screenshots (desktop + phone), full browser suite 21/21 (plugin test needed one rerun: known flake on the first compile after a dev restart), production build.
 - Security fix found while testing: per-account sign-in lockout counted successful sign-ins too; now counts wrong passwords only (new test in `e2e/api-security.spec.ts`).
+
+### C — Personalization (done)
+- Tailwind `white` now maps to the theme's `ink` (`--color-white: rgb(var(--ofy-ink))`), so ~110 overlay/hover utilities work on light themes; `snow` is always-white for text on artwork/gradients (genre tiles, mood pills, Wrapped slides). Scrollbars, sliders and skeleton shimmer use `ink` too.
+- Shared `themeSchema` (optional `ink`/`line`/`danger`/`success`/`scheme`, `#RRGGBBAA`), new themes Daylight and Paper.
+- `lib/appearance.ts`: resolve theme + accent (auto `accent-fg` by WCAG contrast) + interface size; applied on `<html>`, cached, re-applied by an inline pre-paint script; mobile `theme-color` follows the theme.
+- Settings → Appearance: previews with light/dark labels, accent presets + color picker + contrast warning, interface size, theme import (validated) / export, remove imported theme. Settings schema gains `accent`, `density`, `customTheme`.
+- Verified: typecheck, new `e2e/appearance.spec.ts` (switch, persistence before hydration, accent, size, export download, import valid/invalid), screenshots of Home/World/Album/Now Playing/Settings in Daylight and Paper.

@@ -134,6 +134,24 @@ export interface UserSettings {
   notifyFollows: boolean;
   notifyRooms: boolean;
   visualizer: "bars" | "radial" | "wave";
+  /** Custom accent color (#RRGGBB) on top of the theme, or null for the theme's own. */
+  accent: string | null;
+  /** Interface size: scales text and spacing (respects the browser's font size). */
+  density: "compact" | "default" | "large";
+  /** A theme imported by the user (used when `theme` is "custom"). */
+  customTheme: ThemeDef | null;
+}
+
+export const THEME_TOKENS = ["bg", "surface", "card", "elevated", "line", "fg", "muted", "accent", "accent-2", "accent-fg", "danger", "success", "glow", "ink"] as const;
+export type ThemeToken = (typeof THEME_TOKENS)[number];
+
+/** A color theme (themes/*.json). `glow` and `ink` are "R G B" triplets; the rest are hex colors. */
+export interface ThemeDef {
+  id: string;
+  name: string;
+  author: string;
+  scheme?: "dark" | "light";
+  tokens: Partial<Record<ThemeToken, string>> & Pick<Record<ThemeToken, string>, "bg" | "surface" | "card" | "elevated" | "fg" | "muted" | "accent" | "accent-2" | "accent-fg" | "glow">;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -150,6 +168,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   notifyFollows: true,
   notifyRooms: true,
   visualizer: "bars",
+  accent: null,
+  density: "default",
+  customTheme: null,
 };
 
 // ── Smart playlists ─────────────────────────────────────────────
