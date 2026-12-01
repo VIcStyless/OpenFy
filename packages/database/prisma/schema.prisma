@@ -71,6 +71,8 @@ model User {
   auditLogs     AuditLog[]
   playlistAdds  PlaylistTrack[]
   externalTracks ExternalTrack[]
+  worldPlays     WorldPlay[]
+  worldFollows   WorldFollow[]
 
   @@index([createdAt])
 }
@@ -269,11 +271,14 @@ model Playlist {
 }
 
 model PlaylistTrack {
-  id         String   @id @default(cuid())
-  playlistId String
-  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
-  trackId    String
-  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  id           String      @id @default(cuid())
+  playlistId   String
+  playlist     Playlist    @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  /// Exactly one of trackId (OpenFy catalog) and worldTrackId (world catalog) is set.
+  trackId      String?
+  track        Track?      @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  worldTrackId String?
+  worldTrack   WorldTrack? @relation(fields: [worldTrackId], references: [id], onDelete: Cascade)
   position   Float
   addedById  String?
   addedBy    User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
@@ -281,6 +286,7 @@ model PlaylistTrack {
 
   @@index([playlistId, position])
   @@index([trackId])
+  @@index([worldTrackId])
 }
 
 model LikedTrack {
@@ -512,5 +518,57 @@ model ExternalTrack {
   createdAt    DateTime @default(now())
 
   @@unique([userId, provider, externalId])
+  @@index([userId, createdAt])
+}
+
+/// Shared metadata for a world-catalog item (Audius track or YouTube video), as verified by the
+/// server against the provider's API. Referenced by playlists and plays; never holds audio.
+model WorldTrack {
+  id         String          @id @default(cuid())
+  provider   String // "audius" | "youtube"
+  externalId String
+  title      String
+  artist     String
+  artistId   String? // Audius user id
+  artworkUrl String
+  durationMs Int             @default(0)
+  genre      String?
+  url        String
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  playlists  PlaylistTrack[]
+  plays      WorldPlay[]
+
+  @@unique([provider, externalId])
+}
+
+/// A listen of a world-catalog item (counts toward stats and Wrapped).
+model WorldPlay {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  worldTrackId String
+  worldTrack   WorldTrack @relation(fields: [worldTrackId], references: [id], onDelete: Cascade)
+  playedAt     DateTime   @default(now())
+  msPlayed     Int
+  completed    Boolean    @default(false)
+  skipped      Boolean    @default(false)
+  source       String     @default("unknown")
+
+  @@index([userId, playedAt])
+}
+
+/// A followed world-catalog artist (Audius user).
+model WorldFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  String // "audius"
+  artistId  String
+  name      String
+  avatarUrl String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, provider, artistId])
   @@index([userId, createdAt])
 }

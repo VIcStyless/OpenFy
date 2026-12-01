@@ -73,6 +73,8 @@ export const playlistCreateSchema = z.object({
   isPublic: z.boolean().default(true),
   isCollaborative: z.boolean().default(false),
   trackIds: z.array(z.string().max(40)).max(500).default([]),
+  /** Copy every entry (OpenFy and world catalog) of a playlist the user can see. */
+  copyFrom: z.string().max(40).optional(),
   smartRules: smartRulesSchema.nullable().optional(),
 });
 
@@ -84,7 +86,16 @@ export const playlistUpdateSchema = z.object({
   smartRules: smartRulesSchema.nullable().optional(),
 });
 
-export const playlistAddTracksSchema = z.object({ trackIds: z.array(z.string().max(40)).min(1).max(200) });
+export const worldRefSchema = z.object({ provider: z.enum(["audius", "youtube"]), id: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/) });
+export const playlistAddTracksSchema = z
+  .object({ trackIds: z.array(z.string().max(40)).max(200).default([]), world: z.array(worldRefSchema).max(50).default([]) })
+  .refine((v) => v.trackIds.length + v.world.length > 0, "Add at least one track");
+export const worldPlaySchema = worldRefSchema.extend({
+  msPlayed: z.number().int().min(0).max(6 * 3600_000),
+  completed: z.boolean().default(false),
+  skipped: z.boolean().default(false),
+  source: z.string().max(32).default("unknown"),
+});
 export const playlistReorderSchema = z.object({ entryId: z.string().max(40), toIndex: z.number().int().min(0) });
 
 export const playEventSchema = z.object({

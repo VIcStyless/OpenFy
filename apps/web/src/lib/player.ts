@@ -34,7 +34,18 @@ export interface PlayerTrack {
 
 export type Repeat = "off" | "all" | "one";
 export interface PlayContext { type: string; id?: string; label: string; href?: string }
-export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna"; id: string; label: string };
+export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna" | "world-track" | "world-artist" | "world-genre"; id: string; label: string };
+
+/** Fetches a round of a radio station (OpenFy catalog or world catalog). */
+async function radioRound(seed: RadioSeed, round: number, exclude: string[]): Promise<PlayerTrack[]> {
+  if (seed.type.startsWith("world-")) {
+    const ex = exclude.filter((id) => id.startsWith("audius:")).map((id) => id.slice(7)).slice(-80).join(",");
+    const { items } = await api<{ items: WorldTrackDTO[] }>(`world/radio?type=${seed.type.slice(6)}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${ex}`);
+    return items.map(fromWorld);
+  }
+  const { items } = await api<{ items: TrackDTO[] }>(`recommendations/radio?type=${seed.type}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${exclude.join(",")}`);
+  return items.map(fromDTO);
+}
 
 let keySeq = 0;
 const newKey = () => `${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
@@ -74,6 +85,9 @@ export const fromLocal = (t: LocalTrack): PlayerTrack => ({
 });
 
 interface PlayerState {
+  /** Sleep timer: pause at a time, or when the current track ends. */
+  sleep: { until: number | null; endOfTrack: boolean };
+  setSleep: (v: number | "track" | null) => void;
   queue: PlayerTrack[];
   index: number;
   unshuffled: PlayerTrack[] | null;
@@ -129,6 +143,7 @@ interface PlayerState {
 let engine: AudioEngine | null = null;
 let currentObjectUrl: string | null = null;
 const listened = { key: "", ms: 0, lastPos: 0 };
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function getEngine(): AudioEngine | null {
   if (typeof window === "undefined") return null;
@@ -151,7 +166,7 @@ export function getEngine(): AudioEngine | null {
     });
     engine.on("state", (status) => !ext() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }));
     engine.on("nearEnd", () => {
-      if (ext()) return;
+      if (ext() || usePlayer.getState().sleep.endOfTrack) return;
       const s = usePlayer.getState();
       if (s.repeat === "one") return;
       if (s.index < s.queue.length - 1 || s.repeat === "all") s.next({ auto: true, crossfade: true });
@@ -175,7 +190,13 @@ export function getEngine(): AudioEngine | null {
 if (typeof window !== "undefined") {
   const active = () => isExternal(usePlayer.getState().queue[usePlayer.getState().index]);
   embeds.on({
-    time: (current, duration) => active() && usePlayer.setState({ position: current, duration, buffered: 0 }),
+    time: (current, duration) => {
+      if (!active()) return;
+      const delta = current - listened.lastPos;
+      if (delta > 0 && delta < 1.5 && usePlayer.getState().status === "playing") listened.ms += delta * 1000;
+      listened.lastPos = current;
+      usePlayer.setState({ position: current, duration, buffered: 0 });
+    },
     state: (status) => active() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }),
     ended: () => {
       if (!active()) return;
@@ -214,8 +235,15 @@ function flushListen(completed = false) {
   const t = s.queue.find((q) => q.key === listened.key);
   const ms = Math.round(listened.ms);
   listened.ms = 0;
-  // Plays of external items aren't recorded: they aren't OpenFy catalog tracks.
-  if (!t || ms < 5000 || isExternal(t) || t.source === "audius") return;
+  if (!t || ms < 5000 || t.source === "soundcloud") return;
+  if (t.source === "audius" || t.source === "youtube") {
+    // World-catalog listens count toward stats too (the server verifies the item).
+    if (!s.loggedIn || s.privateSession || !t.externalId) return;
+    const dur = t.durationMs || usePlayer.getState().duration * 1000;
+    const done = completed || (dur > 0 && ms >= dur * 0.9);
+    void api("world/plays", { body: { provider: t.source, id: t.externalId, msPlayed: Math.min(ms, 6 * 3600_000), completed: done, skipped: !done && ms < 30_000, source: (s.context?.type ?? "unknown").slice(0, 32) } }).catch(() => undefined);
+    return;
+  }
   if (t.source === "local") {
     void addHistory({ trackId: t.id, title: t.title, artist: t.artist, playedAt: Date.now(), msPlayed: ms });
     return;
@@ -265,12 +293,12 @@ function maybeExtendRadio() {
   const s = usePlayer.getState();
   if (!s.radio || radioLoading || s.queue.length - s.index > 3) return;
   radioLoading = true;
-  const exclude = s.queue.slice(-60).map((q) => q.id).join(",");
-  api<{ items: TrackDTO[] }>(`recommendations/radio?type=${s.radio.type}&id=${encodeURIComponent(s.radio.id)}&round=${s.radio.round + 1}&exclude=${exclude}`)
-    .then(({ items }) => {
+  const exclude = s.queue.slice(-60).map((q) => q.id);
+  radioRound(s.radio, s.radio.round + 1, exclude)
+    .then((items) => {
       const cur = usePlayer.getState();
       if (!cur.radio) return;
-      usePlayer.setState({ queue: [...cur.queue, ...items.map(fromDTO)], radio: { ...cur.radio, round: cur.radio.round + 1 } });
+      usePlayer.setState({ queue: [...cur.queue, ...items], radio: { ...cur.radio, round: cur.radio.round + 1 } });
     })
     .catch(() => undefined)
     .finally(() => (radioLoading = false));
@@ -288,6 +316,21 @@ function shuffled<T>(arr: T[]): T[] {
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => ({
+      sleep: { until: null, endOfTrack: false },
+      setSleep: (v) => {
+        if (sleepTimer) clearTimeout(sleepTimer);
+        sleepTimer = null;
+        if (v === null) return set({ sleep: { until: null, endOfTrack: false } });
+        if (v === "track") return set({ sleep: { until: null, endOfTrack: true } });
+        const until = Date.now() + v * 60_000;
+        sleepTimer = setTimeout(() => {
+          sleepTimer = null;
+          get().pause();
+          set({ sleep: { until: null, endOfTrack: false } });
+          toast.info("Sleep timer: playback paused. Good night!");
+        }, v * 60_000);
+        set({ sleep: { until, endOfTrack: false } });
+      },
       queue: [], index: 0, unshuffled: null, shuffle: false, repeat: "off", status: "idle", position: 0, duration: 0, buffered: 0,
       volume: 0.8, muted: false, rate: 1, crossfade: 0, eqPreset: "flat", eqGains: EQ_PRESETS.flat!.gains, normalize: false,
       autoplayRadio: true, privateSession: false, context: null, radio: null, panel: null, sessionHistory: [], error: null, loggedIn: false,
@@ -328,6 +371,12 @@ export const usePlayer = create<PlayerState>()(
       next: (opts = {}) => {
         const s = get();
         flushListen(opts.auto === true);
+        if (opts.auto && s.sleep.endOfTrack) {
+          get().setSleep(null);
+          get().pause();
+          toast.info("Sleep timer: paused at the end of the track. Good night!");
+          return;
+        }
         if (s.index < s.queue.length - 1) {
           set({ index: s.index + 1 });
           void loadCurrent({ crossfade: opts.crossfade });
@@ -337,6 +386,10 @@ export const usePlayer = create<PlayerState>()(
         } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "catalog") {
           const last = s.queue[s.index]!;
           void get().startRadio({ type: "track", id: last.id, label: `${last.title} Radio` }).then(() => undefined);
+        } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "audius" && s.queue[s.index]?.externalId) {
+          // Keep the music going with similar tracks from the world catalog.
+          const last = s.queue[s.index]!;
+          void get().startRadio({ type: "world-track", id: last.externalId!, label: `${last.title} Radio` }).then(() => undefined);
         } else if (!opts.auto && s.queue.length) {
           // Manual next at the end: stop at the end of the queue.
           get().pause();
@@ -428,9 +481,9 @@ export const usePlayer = create<PlayerState>()(
 
       startRadio: async (seed) => {
         try {
-          const { items } = await api<{ items: TrackDTO[] }>(`recommendations/radio?type=${seed.type}&id=${encodeURIComponent(seed.id)}&round=0${seed.type === "track" ? `&exclude=${seed.id}` : ""}`);
+          const items = await radioRound(seed, 0, seed.type === "track" ? [seed.id] : seed.type === "world-track" ? [`audius:${seed.id}`] : []);
           if (!items.length) { toast.info("No tracks found for this station yet."); return; }
-          get().playTracks(items.map(fromDTO), 0, { type: "radio", id: seed.id, label: seed.label, href: "/radio" });
+          get().playTracks(items, 0, { type: "radio", id: seed.id, label: seed.label, href: seed.type.startsWith("world-") ? "/world" : "/radio" });
           set({ radio: { ...seed, round: 0 } });
         } catch (e) {
           toast.error(e);
@@ -470,7 +523,13 @@ if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => {
     const s = usePlayer.getState();
     const t = s.queue.find((q) => q.key === listened.key);
-    if (!t || t.source !== "catalog" || !s.loggedIn || s.privateSession || listened.ms < 5000) return;
+    if (!t || !s.loggedIn || s.privateSession || listened.ms < 5000) return;
+    if ((t.source === "audius" || t.source === "youtube") && t.externalId) {
+      const body = JSON.stringify({ provider: t.source, id: t.externalId, msPlayed: Math.round(listened.ms), completed: false, skipped: false, source: "unknown" });
+      navigator.sendBeacon?.("/api/v1/world/plays", new Blob([body], { type: "application/json" }));
+      return;
+    }
+    if (t.source !== "catalog") return;
     const body = JSON.stringify({ trackId: t.id, msPlayed: Math.round(listened.ms), completed: false, skipped: false, source: "unknown" });
     navigator.sendBeacon?.("/api/v1/plays", new Blob([body], { type: "application/json" }));
   });

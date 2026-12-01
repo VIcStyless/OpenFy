@@ -1,6 +1,6 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArtistDTO } from "@openfy/shared";
+import { genreSlug, hashString, WORLD_GENRES, type ArtistDTO } from "@openfy/shared";
 import { Dna, Radio as RadioIcon } from "lucide-react";
 import { Cover, PageHeader, Section, Skeleton, cn } from "@/components/ui";
 import { EqBars } from "@/components/music";
@@ -10,7 +10,8 @@ import { useMe } from "@/lib/session";
 
 export default function RadioPage() {
   const { me } = useMe();
-  const { data } = useApi<{ genres: { slug: string; name: string; hue: number }[]; moods: { slug: string; name: string; hue: number }[]; artists: ArtistDTO[] }>("explore");
+  const { data } = useApi<{ genres: { slug: string; name: string; hue: number; trackCount: number }[]; moods: { slug: string; name: string; hue: number; trackCount: number }[]; artists: ArtistDTO[] }>("explore");
+  const hasCatalog = !!data?.genres.some((g) => g.trackCount > 0);
   const radio = usePlayer((s) => s.radio);
   const playing = usePlayer((s) => s.status === "playing");
   const start = usePlayer((s) => s.startRadio);
@@ -38,12 +39,17 @@ export default function RadioPage() {
           <p className="mt-1 max-w-md text-sm opacity-80">Built from your taste profile — familiar favourites mixed with new discoveries.</p>
         </button>
       )}
+      <Section title="World stations" subtitle="World catalog">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {WORLD_GENRES.map((g) => <Station key={g} seed={{ type: "world-genre", id: genreSlug(g), label: `${g} Radio` }} cover={`/api/v1/art/genre/${genreSlug(g)}?hue=${hashString(g) % 360}`} hue={hashString(g) % 360} />)}
+        </div>
+      </Section>
       {!data && <Skeleton className="h-64" />}
-      {data && (
+      {data && hasCatalog && (
         <>
-          <Section title="Genre stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.genres.map((g) => <Station key={g.slug} seed={{ type: "genre", id: g.slug, label: `${g.name} Radio` }} cover={`/api/v1/art/genre/${g.slug}?hue=${g.hue}`} hue={g.hue} />)}</div></Section>
-          <Section title="Mood stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.moods.map((m) => <Station key={m.slug} seed={{ type: "mood", id: m.slug, label: `${m.name} Radio` }} cover={`/api/v1/art/mood/${m.slug}?hue=${m.hue}`} hue={m.hue} />)}</div></Section>
-          <Section title="Artist stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.artists.map((a) => <Station key={a.id} seed={{ type: "artist", id: a.id, label: `${a.name} Radio` }} cover={a.imageUrl} />)}</div></Section>
+          <Section title="OpenFy genre stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.genres.map((g) => <Station key={g.slug} seed={{ type: "genre", id: g.slug, label: `${g.name} Radio` }} cover={`/api/v1/art/genre/${g.slug}?hue=${g.hue}`} hue={g.hue} />)}</div></Section>
+          <Section title="OpenFy mood stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.moods.map((m) => <Station key={m.slug} seed={{ type: "mood", id: m.slug, label: `${m.name} Radio` }} cover={`/api/v1/art/mood/${m.slug}?hue=${m.hue}`} hue={m.hue} />)}</div></Section>
+          <Section title="OpenFy artist stations"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data.artists.map((a) => <Station key={a.id} seed={{ type: "artist", id: a.id, label: `${a.name} Radio` }} cover={a.imageUrl} />)}</div></Section>
         </>
       )}
     </div>

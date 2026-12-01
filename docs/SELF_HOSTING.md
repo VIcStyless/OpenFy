@@ -12,23 +12,23 @@ The compose file runs PostgreSQL 16, the web app on `:3000` and realtime on `:40
 
 > The Docker files are provided and reviewed but were **not executed** in the environment where this release was built (no Docker available). Please report issues.
 
-## Option A2 — Fly.io (single machine, used for the public demo)
-`fly.toml` + `infrastructure/fly/Dockerfile` run web + realtime + the embedded Postgres on one machine with a 1 GB volume at `/data` (database in `/data/pglite`, media in `/data/storage`). The demo catalog is rendered at build time and copied onto the volume on first boot; `scripts/fly-start.mjs` applies migrations and seeds an empty database.
+## Option A2 — Fly.io (single machine, how openfy.fly.dev runs)
+`fly.toml` + `infrastructure/fly/Dockerfile` run web + realtime + the embedded Postgres on one machine with a 1 GB volume at `/data` (database in `/data/pglite`, media in `/data/storage`). On every boot `scripts/fly-start.mjs` applies migrations and runs `prod:init`: it creates the genre/mood taxonomy and, if the database has no administrator, one from the `ADMIN_EMAIL`, `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets. No demo content is created. For a demo instance instead, build with `--build-arg DEMO_CONTENT=1` and set `SEED_DEMO_CONTENT=1` (plus `SEED_ADMIN_PASSWORD`/`SEED_DEMO_PASSWORD`).
 ```bash
 fly apps create <name>
 fly volumes create openfy_data --app <name> --region cdg --size 1
 fly ips allocate-v4 --shared --app <name> && fly ips allocate-v6 --app <name>
-fly secrets set --app <name> REALTIME_SECRET=$(openssl rand -hex 32) SEED_ADMIN_PASSWORD=… SEED_DEMO_PASSWORD=…
+fly secrets set --app <name> REALTIME_SECRET=$(openssl rand -hex 32) ADMIN_EMAIL=… ADMIN_USERNAME=… ADMIN_PASSWORD=…
 fly deploy --remote-only
 ```
-Update `app`, `APP_URL` and both `NEXT_PUBLIC_REALTIME_URL` entries in `fly.toml` for your app name. Fly's free shared IPv4 only serves ports 80/443, so `scripts/edge-proxy.mjs` exposes everything on one port: `/socket.io/*` (including WebSocket upgrades) goes to the realtime service and everything else to Next.js — Rooms work over plain HTTPS on the same domain. The `DATABASE_URL` for the embedded database must include `pgbouncer=true`. The machine auto-stops when idle (first request after idle takes a few seconds). The embedded database is single-machine only — for real traffic, use a managed Postgres (`EMBEDDED_DB=0`, `DATABASE_URL` as a secret). Back up with `fly ssh console` + `pg_dump` against `127.0.0.1:54329`, or snapshot the volume (`fly volumes snapshots`).
+Update `app`, `APP_URL` and both `NEXT_PUBLIC_REALTIME_URL` entries in `fly.toml` for your app name. Fly's free shared IPv4 only serves ports 80/443, so `scripts/edge-proxy.mjs` exposes everything on one port: `/socket.io/*` (including WebSocket upgrades) goes to the realtime service and everything else to Next.js — Rooms work over plain HTTPS on the same domain. The `DATABASE_URL` for the embedded database must include `pgbouncer=true`. To turn an instance that was seeded with demo content into a production one, back up first, then run `pnpm --filter @openfy/database prod:remove-demo` (a dry run that lists what would be deleted) and again with `-- --confirm`. It deletes the synthetic demo catalog and the seeded `*@openfy.local` accounts, keeps the administrator, and with `ADMIN_*` set replaces the administrator's email, username and password. The machine auto-stops when idle (first request after idle takes a few seconds). The embedded database is single-machine only — for real traffic, use a managed Postgres (`EMBEDDED_DB=0`, `DATABASE_URL` as a secret). Back up with `fly ssh console` + `pg_dump` against `127.0.0.1:54329`, or snapshot the volume (`fly volumes snapshots`).
 
 ## Option B — bare metal / VM
 1. Node.js ≥ 20.11, pnpm 9, PostgreSQL ≥ 14, optional ffmpeg.
 2. `pnpm install --frozen-lockfile`
 3. Create `.env` (see [ENVIRONMENT.md](ENVIRONMENT.md)); set `EMBEDDED_DB=0`, `DATABASE_URL=postgresql://…`.
 4. `pnpm db:generate && pnpm db:migrate`
-5. Optional demo data: `SEED_ADMIN_PASSWORD=… pnpm db:seed`
+5. `ADMIN_EMAIL=… ADMIN_USERNAME=… ADMIN_PASSWORD=… pnpm --filter @openfy/database prod:init` (taxonomy + first administrator), or for a demo instance `SEED_ADMIN_PASSWORD=… pnpm db:seed`
 6. `pnpm build`, then run two services (systemd, pm2…):
    - `pnpm --filter @openfy/web start` (port 3000)
    - `pnpm --filter @openfy/realtime start` (port `REALTIME_PORT`)

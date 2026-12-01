@@ -7,9 +7,9 @@ import { appendTracks, loadPlaylistForEdit, moveEntry } from "@/server/services/
 export const POST = route<{ id: string }>({ auth: "required", scope: "playlists:write", limit: { name: "playlist-add", max: 300, windowSec: 3600 } }, async ({ req, params, user }) => {
   const p = await loadPlaylistForEdit(params.id, user.id);
   if (p.smartRules) throw badRequest("Smart playlists are generated from rules; edit the rules instead");
-  const { trackIds } = await body(req, playlistAddTracksSchema);
-  if ((await prisma.playlistTrack.count({ where: { playlistId: p.id } })) + trackIds.length > 5000) throw badRequest("Playlists are limited to 5000 tracks");
-  return { added: await appendTracks(p.id, trackIds, user.id) };
+  const { trackIds, world } = await body(req, playlistAddTracksSchema);
+  if ((await prisma.playlistTrack.count({ where: { playlistId: p.id } })) + trackIds.length + world.length > 5000) throw badRequest("Playlists are limited to 5000 tracks");
+  return { added: await appendTracks(p.id, trackIds, user.id, world) };
 });
 
 export const PATCH = route<{ id: string }>({ auth: "required", scope: "playlists:write" }, async ({ req, params, user }) => {

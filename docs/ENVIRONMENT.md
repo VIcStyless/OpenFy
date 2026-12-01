@@ -17,8 +17,10 @@ All services read the single **repository-root `.env`**. `pnpm bootstrap` create
 | `MAX_UPLOAD_MB` | `100` | web | Maximum audio upload size. |
 | `ALLOW_REGISTRATION` | `1` | web | `0` closes self-service sign-up. |
 | `RATE_LIMIT_SCALE` | `1` in production, `10` in dev | web | Multiplies every rate limit (raise for CI/E2E). |
-| `PAYMENTS_PROVIDER` | `demo` | web | `demo` activates plans instantly without charging. Any other value makes plan changes return 501 until a provider integration is written. |
+| `PAYMENTS_PROVIDER` | `demo` | web | `demo` activates plans instantly without charging (development and demo instances). Any other value (production uses `none`) shows paid plans as "coming soon": only switching to Free is allowed until a provider integration is written. |
 | `YOUTUBE_API_KEY` | — | web | Optional YouTube Data API v3 key. Enables YouTube search (signed-in users, results cached 30 min) and the YouTube music-videos chart in the world catalog (cached 1 h). Pasting links works without it. Server-side only. |
+| `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` | — | prod:init, prod:remove-demo | First administrator of a production instance (created only when none exists), or the new sign-in details for the kept administrator in `prod:remove-demo`. Password ≥ 12 characters. |
+| `SEED_DEMO_CONTENT` | — | fly-start | `1` seeds the demo catalog and demo accounts on an empty database (demo deployments only). |
 | `SEED_ADMIN_PASSWORD` | dev: `openfy-admin-2026` | seed | **Required** when seeding with `NODE_ENV=production`. |
 | `SEED_DEMO_PASSWORD` | `openfy-demo-2026` | seed | Password for demo accounts. |
 | `PLUGINS_DIR`, `THEMES_DIR` | `/plugins`, `/themes` | web | Alternative locations for plugins/themes. |

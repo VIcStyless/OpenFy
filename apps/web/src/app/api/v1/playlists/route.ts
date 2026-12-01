@@ -3,7 +3,7 @@ import { prisma } from "@openfy/database";
 import { hashString, playlistCreateSchema } from "@openfy/shared";
 import { playlistInclude, toPlaylist } from "@/server/dto";
 import { body, route } from "@/server/http";
-import { appendTracks } from "@/server/services/playlists";
+import { appendTracks, copyEntries } from "@/server/services/playlists";
 
 export const GET = route({ auth: "required" }, async ({ user }) => {
   const rows = await prisma.playlist.findMany({ where: { ownerId: user.id }, include: playlistInclude, orderBy: { updatedAt: "desc" } });
@@ -18,7 +18,14 @@ export const POST = route({ auth: "required", scope: "playlists:write", limit: {
       hue: hashString(input.title + Date.now()) % 360, smartRules: input.smartRules ?? undefined,
     },
   });
-  if (!input.smartRules && input.trackIds.length) await appendTracks(p.id, input.trackIds, user.id);
+  if (!input.smartRules && input.copyFrom) {
+    try {
+      await copyEntries(input.copyFrom, p.id, user.id);
+    } catch (e) {
+      await prisma.playlist.delete({ where: { id: p.id } });
+      throw e;
+    }
+  } else if (!input.smartRules && input.trackIds.length) await appendTracks(p.id, input.trackIds, user.id);
   const full = await prisma.playlist.findUniqueOrThrow({ where: { id: p.id }, include: playlistInclude });
   return { playlist: toPlaylist(full, user.id) };
 });

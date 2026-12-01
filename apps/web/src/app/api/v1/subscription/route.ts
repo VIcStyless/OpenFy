@@ -15,12 +15,13 @@ export const GET = route({ auth: "optional" }, async ({ user }) => {
 
 export const POST = route({ auth: "required", sessionOnly: true, limit: { name: "sub", max: 10, windowSec: 3600 } }, async ({ req, user }) => {
   const { plan } = await body(req, z.object({ plan: z.enum(["FREE", "PLUS", "FAMILY", "ARTIST_PRO"]) }));
-  if (env.paymentsProvider !== "demo") throw new ApiError(501, "Payment provider integration is not implemented yet.", "not_implemented");
+  // Without a payment provider only switching back to Free is possible.
+  if (env.paymentsProvider !== "demo" && plan !== "FREE") throw new ApiError(501, "Paid plans aren't available yet — every feature is free.", "not_implemented");
   await prisma.subscription.updateMany({ where: { userId: user.id, status: "active" }, data: { status: "canceled", canceledAt: new Date() } });
   if (plan !== "FREE") {
     await prisma.subscription.create({ data: { userId: user.id, plan, status: "active", provider: "demo", currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000) } });
   }
   await prisma.user.update({ where: { id: user.id }, data: { plan } });
-  await audit(user.id, "subscription.change", `user:${user.id}`, { plan, provider: "demo" });
-  return { plan, provider: "demo" };
+  await audit(user.id, "subscription.change", `user:${user.id}`, { plan, provider: env.paymentsProvider });
+  return { plan, provider: env.paymentsProvider };
 });

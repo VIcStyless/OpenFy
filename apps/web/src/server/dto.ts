@@ -106,14 +106,16 @@ export function toPublicUser(u: { id: string; username: string; displayName: str
 
 export const playlistInclude = {
   owner: { select: { id: true, username: true, displayName: true } },
-  tracks: { select: { track: { select: { durationMs: true, status: true } } } },
+  tracks: { select: { track: { select: { durationMs: true, status: true } }, worldTrack: { select: { durationMs: true } } } },
 } satisfies Prisma.PlaylistInclude;
 
 export function toPlaylist(p: Prisma.PlaylistGetPayload<{ include: typeof playlistInclude }>, viewerId?: string): PlaylistDTO {
-  const visible = p.tracks.filter((t) => t.track.status === "PUBLISHED");
+  const visible = p.tracks
+    .map((t) => (t.track ? (t.track.status === "PUBLISHED" ? t.track : null) : t.worldTrack))
+    .filter((t): t is { durationMs: number } => !!t);
   return {
     id: p.id, title: p.title, description: p.description, isPublic: p.isPublic, isCollaborative: p.isCollaborative, isSmart: p.smartRules != null,
-    coverUrl: playlistCover(p), owner: p.owner, trackCount: visible.length, durationMs: visible.reduce((s, t) => s + t.track.durationMs, 0),
+    coverUrl: playlistCover(p), owner: p.owner, trackCount: visible.length, durationMs: visible.reduce((s, t) => s + t.durationMs, 0),
     updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
     canEdit: viewerId ? p.ownerId === viewerId || p.isCollaborative : false,
     smartRules: (p.smartRules as PlaylistDTO["smartRules"]) ?? null,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { WorldTrackDTO } from "./world";
 // Data-transfer objects returned by the public API (/api/v1). Stable contract for clients & plugins.
 
 import type { LicenseCode, PlanId } from "./constants";
@@ -104,8 +105,15 @@ export interface PlaylistDTO {
   saved?: boolean;
   canEdit?: boolean;
   smartRules?: SmartPlaylistRules | null;
+  /** OpenFy catalog entries only (kept for API compatibility). */
   tracks?: (TrackDTO & { entryId: string; addedAt: string })[];
+  /** Every entry in order, OpenFy catalog and world catalog alike. */
+  items?: PlaylistItemDTO[];
 }
+
+export type PlaylistItemDTO =
+  | { kind: "catalog"; entryId: string; addedAt: string; track: TrackDTO }
+  | { kind: "world"; entryId: string; addedAt: string; track: WorldTrackDTO };
 
 export interface Page<T> { items: T[]; nextCursor: string | null; total?: number }
 

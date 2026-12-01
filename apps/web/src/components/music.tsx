@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Track lists, cards and music actions.
 
-import { formatDuration, type AlbumDTO, type ArtistDTO, type PlaylistDTO, type TrackDTO } from "@openfy/shared";
+import { formatDuration, PROVIDER_LABEL, type AlbumDTO, type ArtistDTO, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { motion } from "framer-motion";
 import { BadgeCheck, Disc3, Flag, GripVertical, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Pause, Play, Radio, Trash2, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { fromDTO, usePlayer, type PlayContext } from "@/lib/player";
+import { fromDTO, fromWorld, usePlayer, type PlayContext } from "@/lib/player";
 import { useRequireAuth } from "@/lib/session";
 import { useDialogs, useIsLiked, useLikes } from "@/lib/stores";
 import { toast } from "@/lib/toast";
 import { Badge, Cover, IconButton, cn } from "./ui";
+import { useWorldTrackMenu } from "./world-menu";
 
 export function EqBars({ className }: { className?: string }) {
   return (
@@ -114,7 +115,13 @@ export function useTrackMenu(track: TrackDTO, extra: MenuItem[] = []): MenuItem[
 }
 
 // ── Track list ───────────────────────────────────────────────────
-type Row = TrackDTO & { entryId?: string };
+type CatalogRow = TrackDTO & { entryId?: string; kind?: "catalog" };
+/** A world-catalog item inside an OpenFy list (e.g. a mixed playlist). */
+export type WorldRow = WorldTrackDTO & { entryId?: string; kind: "world" };
+export type Row = CatalogRow | WorldRow;
+const isWorldRow = (r: Row): r is WorldRow => r.kind === "world";
+const rowToPlayer = (r: Row) => (isWorldRow(r) ? fromWorld(r) : fromDTO(r));
+const rowKey = (r: Row) => (isWorldRow(r) ? `${r.provider}:${r.id}` : r.id);
 
 export function TrackList({
   tracks, context, numbered = false, showAlbum = true, showCover = true, onRemove, onMove, extraMeta, compact,
@@ -126,7 +133,7 @@ export function TrackList({
   showCover?: boolean;
   onRemove?: (row: Row) => void;
   onMove?: (row: Row, toIndex: number) => void;
-  extraMeta?: (t: Row) => ReactNode;
+  extraMeta?: (t: CatalogRow) => ReactNode;
   compact?: boolean;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
@@ -150,7 +157,9 @@ export function TrackList({
             onDrop={() => { if (drag != null && drag !== i && onMove) onMove(tracks[drag]!, i); setDrag(null); setOver(null); }}
             className={cn(over === i && drag !== i && "border-t-2 border-accent")}
           >
-            <TrackRow track={t} index={i} all={tracks} context={context} numbered={numbered} showAlbum={showAlbum} showCover={showCover} onRemove={onRemove} draggable={!!onMove} extraMeta={extraMeta} compact={compact} />
+            {isWorldRow(t)
+              ? <WorldTrackRow track={t} index={i} all={tracks} context={context} showAlbum={showAlbum} onRemove={onRemove} draggable={!!onMove} compact={compact} />
+              : <TrackRow track={t} index={i} all={tracks} context={context} numbered={numbered} showAlbum={showAlbum} showCover={showCover} onRemove={onRemove} draggable={!!onMove} extraMeta={extraMeta} compact={compact} />}
           </div>
         ))}
       </div>
@@ -158,17 +167,65 @@ export function TrackList({
   );
 }
 
-function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, onRemove, draggable, extraMeta, compact }: {
-  track: Row; index: number; all: Row[]; context: PlayContext; numbered: boolean; showAlbum: boolean; showCover: boolean; onRemove?: (r: Row) => void; draggable: boolean; extraMeta?: (t: Row) => ReactNode; compact?: boolean;
-}) {
+function usePlayRow(track: Row, index: number, all: Row[], context: PlayContext) {
   const current = usePlayer((s) => s.queue[s.index]);
   const status = usePlayer((s) => s.status);
-  const playDTOs = usePlayer((s) => s.playDTOs);
+  const playTracks = usePlayer((s) => s.playTracks);
   const toggle = usePlayer((s) => s.toggle);
-  const isCurrent = current?.id === track.id && current.source === "catalog";
+  const isCurrent = current?.id === rowKey(track) && (isWorldRow(track) ? current.source === track.provider : current.source === "catalog");
   const playing = isCurrent && status === "playing";
+  const play = () => (isCurrent ? toggle() : playTracks(all.map(rowToPlayer), index, context));
+  return { isCurrent, playing, play };
+}
+
+function WorldTrackRow({ track, index, all, context, showAlbum, onRemove, draggable, compact }: {
+  track: WorldRow; index: number; all: Row[]; context: PlayContext; showAlbum: boolean; onRemove?: (r: Row) => void; draggable: boolean; compact?: boolean;
+}) {
+  const { isCurrent, playing, play } = usePlayRow(track, index, all, context);
+  const menu = useWorldTrackMenu(track, onRemove ? [{ label: "Remove from this playlist", icon: <Trash2 />, onClick: () => onRemove(track), danger: true }] : []);
+  return (
+    <div
+      role="row"
+      onDoubleClick={play}
+      style={{ animationDelay: `${Math.min(index, 14) * 22}ms` }}
+      className={cn(
+        "group grid animate-rise items-center gap-3 rounded-xl px-2 transition hover:bg-white/[0.05] md:gap-4 md:px-3",
+        compact ? "h-12" : "h-14",
+        showAlbum ? "grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,0.7fr)_6rem]" : "grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,1fr)_6rem]",
+        isCurrent && "bg-white/[0.04]",
+      )}
+    >
+      <div role="cell" className="relative grid h-full place-items-center text-sm tabular-nums text-muted">
+        {draggable && <GripVertical className="absolute -left-2.5 size-3.5 cursor-grab opacity-0 group-hover:opacity-60" />}
+        <span className={cn("group-hover:hidden", isCurrent && "text-accent")}>{playing ? <EqBars /> : index + 1}</span>
+        <button aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} onClick={play} className="hidden text-fg group-hover:block">
+          {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
+        </button>
+      </div>
+      <div role="cell" className="flex min-w-0 items-center gap-3">
+        <Cover src={track.artworkUrl} alt="" className={cn("shrink-0", compact ? "size-9" : "size-10")} rounded="rounded-md" />
+        <div className="min-w-0">
+          <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{track.title}</button>
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+            <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", track.provider === "youtube" ? "bg-[#ff3b30]" : "bg-[#cc0fe0]")} />
+            {track.artistId ? <Link href={`/world/artist/${track.artistId}`} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+          </div>
+        </div>
+      </div>
+      {showAlbum && <div role="cell" className="hidden min-w-0 truncate text-sm text-muted md:block">{PROVIDER_LABEL[track.provider]}{track.genre ? ` · ${track.genre}` : ""}</div>}
+      <div role="cell" className="flex items-center justify-end gap-0.5">
+        <span className="hidden w-10 text-right text-sm tabular-nums text-muted sm:inline">{track.durationMs ? formatDuration(track.durationMs) : ""}</span>
+        <Menu items={menu} />
+      </div>
+    </div>
+  );
+}
+
+function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, onRemove, draggable, extraMeta, compact }: {
+  track: CatalogRow; index: number; all: Row[]; context: PlayContext; numbered: boolean; showAlbum: boolean; showCover: boolean; onRemove?: (r: Row) => void; draggable: boolean; extraMeta?: (t: CatalogRow) => ReactNode; compact?: boolean;
+}) {
+  const { isCurrent, playing, play } = usePlayRow(track, index, all, context);
   const menu = useTrackMenu(track, onRemove ? [{ label: "Remove from this playlist", icon: <Trash2 />, onClick: () => onRemove(track), danger: true }] : []);
-  const play = () => (isCurrent ? toggle() : playDTOs(all, index, context));
 
   return (
     <div

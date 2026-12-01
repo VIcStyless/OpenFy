@@ -8,7 +8,7 @@
 <p align="center"><strong>Music belongs to everyone.</strong><br>A free, open-source, self-hostable music streaming platform.</p>
 
 <p align="center">
-  <a href="https://openfy.fly.dev"><b>Live demo</b></a> ·
+  <a href="https://openfy.fly.dev"><b>Open OpenFy</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/SELF_HOSTING.md">Self-hosting</a> ·
   <a href="docs/API.md">API</a> ·
@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.0.0"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-A973FC"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-A78BFA"></a>
   <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-12121A">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6">
@@ -29,7 +30,7 @@
 
 OpenFy is an independent alternative to the big proprietary streaming services, built to run on your own server. It streams openly licensed music and music uploaded by rights holders, plays your own files privately in the browser, lets you browse millions of songs in a **world catalog** built on the Audius open music network and YouTube's music charts, plays YouTube and SoundCloud tracks in the same queue through their official players, and adds discovery and social features that all run on your instance — no third-party analytics, no lock-in.
 
-> 🎧 **Try it:** [openfy.fly.dev](https://openfy.fly.dev) — create a free account to get your Musical DNA, playlists and listening rooms. The demo server sleeps when idle, so the first visit can take a few seconds.
+> 🎧 **Listen now:** [openfy.fly.dev](https://openfy.fly.dev) is the official OpenFy 1.0 instance. Create a free account for playlists, stats, followed artists and listening rooms. The server sleeps when idle, so the first visit can take a few seconds.
 
 ## Contents
 - [Screenshots](#screenshots)
@@ -60,6 +61,7 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **OpenFy Visualizer** — audio-reactive radial, bars and waveform modes.
 - **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
 - **World catalog** — millions of songs to browse like a big streaming service: charts by genre, search, artist pages, playlists and albums ([details below](#world-catalog)).
+- **Sleep timer** — pause after 15–90 minutes or at the end of the current track.
 - **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
 
 ### Discovery
@@ -88,7 +90,10 @@ Open **World catalog** in the sidebar for a large music database you can browse 
 - **Search** — songs, artists, playlists and albums. The main search page also shows world results.
 - **Artist pages** — popular and latest tracks, albums, playlists and bio.
 - **Playlists and albums** — play, shuffle or queue them.
-- **Save** any track to your library.
+- **Save** any track to your library, or **add it to your playlists** next to OpenFy tracks.
+- **Follow artists** and get their new tracks on your home page.
+- **World radio** — an endless station from any track, artist or genre.
+- Your world-catalog listens count in **Stats and Wrapped**.
 
 Where the music comes from:
 - **[Audius](https://audius.co)** — an open music network where artists upload their own music. Its [public API](https://docs.audius.org) lets apps stream it, with no key needed.
@@ -135,7 +140,7 @@ pnpm dev         # embedded Postgres + realtime + web → http://localhost:3000
 
 There's nothing else to install: `pnpm dev` runs an **embedded PostgreSQL** (PGlite over the Postgres wire protocol) and applies pending migrations on start.
 
-The seed creates these accounts, for local development only:
+For local development the seed adds a demo catalog and these accounts. They don't exist on the official instance:
 
 | Role | Login | Password |
 |---|---|---|
@@ -144,7 +149,7 @@ The seed creates these accounts, for local development only:
 | Artist | `mirela@openfy.local` | `openfy-demo-2026` |
 
 <details>
-<summary><b>About the demo music</b></summary>
+<summary><b>About the demo music (development only)</b></summary>
 
 All 33 demo tracks by 9 **fictional** artists are composed on your machine by a small deterministic synthesizer (`packages/database/scripts/synth.ts`): drums, bass, chords, melodies and effects, arranged per genre. They are dedicated to the public domain (CC0).
 
@@ -197,7 +202,7 @@ More: [Architecture](docs/ARCHITECTURE.md) · [Public API](docs/API.md) · [Plug
 | `pnpm audio:generate -- --force` | Re-render the demo catalog audio |
 
 ## Deploying
-- **Fly.io** — a single machine running web, realtime and the embedded database. This is how [the demo](https://openfy.fly.dev) runs.
+- **Fly.io** — a single machine running web, realtime and the embedded database. This is how [openfy.fly.dev](https://openfy.fly.dev) runs.
 - **Docker Compose** — PostgreSQL, web and realtime.
 - **Bare metal** — Node and PostgreSQL directly.
 
@@ -210,7 +215,7 @@ All three, plus backups, scaling and a hardening checklist, are in **[docs/SELF_
 - **Honest software.** No dark patterns, no fake buttons. [docs/ROADMAP.md](docs/ROADMAP.md) says plainly what isn't built yet.
 
 ## Status
-OpenFy is young and moving fast. These are not implemented yet: real payments (the demo plan switch charges nothing), a desktop app, multi-instance realtime (Redis), email verification, automatic BPM and key analysis for uploads, and light themes. The Docker Compose and S3 setups haven't been tested end to end. See the [roadmap](docs/ROADMAP.md).
+OpenFy is young and moving fast. Version 1.0.0 is the first official release. These are not implemented yet: payments (every feature is free, paid plans show as "coming soon"), a desktop app, multi-instance realtime (Redis), email verification, automatic BPM and key analysis for uploads, and light themes. The Docker Compose and S3 setups haven't been tested end to end. See the [roadmap](docs/ROADMAP.md).
 
 ## Contributing
 Issues and pull requests are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).

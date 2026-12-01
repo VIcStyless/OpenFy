@@ -29,6 +29,7 @@ export function useIsLiked(trackId: string | undefined, fallback?: boolean) {
 }
 
 interface DialogState {
+  /** Catalog track ids, or "world:<provider>:<id>" for world-catalog items. */
   addToPlaylist: string[] | null;
   report: { targetType: "track" | "playlist" | "user" | "artist" | "album"; targetId: string; label: string } | null;
   shortcuts: boolean;

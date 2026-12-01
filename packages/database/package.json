@@ -1,6 +1,6 @@
 {
   "name": "@openfy/database",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -30,6 +30,8 @@
     "push": "prisma db push --skip-generate",
     "seed": "tsx scripts/seed.ts",
     "audio:generate": "tsx scripts/generate-audio.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prod:init": "tsx scripts/production.ts init",
+    "prod:remove-demo": "tsx scripts/production.ts remove-demo"
   }
 }

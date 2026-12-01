@@ -5,10 +5,11 @@
 //   • YouTube Data API v3 — only with YOUTUBE_API_KEY; videos play in YouTube's official player.
 // Only metadata passes through this server, and responses are cached to be gentle on both APIs.
 import "server-only";
+import { prisma, type WorldTrack } from "@openfy/database";
 import { type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, notFound } from "../http";
-import { searchYouTube } from "./external";
+import { resolveExternal, searchYouTube } from "./external";
 
 const AUDIUS = "https://api.audius.co/v1";
 const APP = "OpenFy";
@@ -217,3 +218,103 @@ export async function youtubeSearch(q: string): Promise<WorldTrackDTO[]> {
   }));
 }
 
+
+// ── persistence: verified metadata shared by playlists, plays and follows ──
+
+export const worldRowToDTO = (r: WorldTrack): WorldTrackDTO => ({
+  provider: r.provider as WorldTrackDTO["provider"], id: r.externalId, title: r.title, artist: r.artist, artistId: r.artistId,
+  artworkUrl: r.artworkUrl, durationMs: r.durationMs, genre: r.genre, mood: null, bpm: null, musicalKey: null, plays: null, url: r.url,
+});
+
+/** Fetches an item's metadata from the provider itself, so clients can't store arbitrary titles or URLs. */
+export async function verifyWorld(provider: "audius" | "youtube", id: string): Promise<WorldTrackDTO> {
+  if (provider === "audius") {
+    checkId(id);
+    return cached(`track:${id}`, 3600, async () => {
+      const t = await audius<ATrack>(`/tracks/${id}`);
+      if (!t || !playable(t)) throw new ApiError(400, "That Audius track can't be streamed (it may be private, removed or paid).", "unplayable");
+      return toTrack(t);
+    });
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw notFound("Video");
+  return cached(`yt:${id}`, 3600, async () => {
+    const item = await resolveExternal(`https://www.youtube.com/watch?v=${id}`);
+    return { provider: "youtube", id, title: item.title, artist: item.author, artistId: null, artworkUrl: item.thumbnailUrl, durationMs: 0, genre: null, mood: null, bpm: null, musicalKey: null, plays: null, url: item.url } satisfies WorldTrackDTO;
+  });
+}
+
+/** Verifies and stores (or refreshes) world items; returns their row ids in input order. */
+export async function upsertWorld(refs: { provider: "audius" | "youtube"; id: string }[]): Promise<string[]> {
+  const unique = [...new Map(refs.map((r) => [`${r.provider}:${r.id}`, r])).values()];
+  const verified = new Map<string, string>();
+  for (let i = 0; i < unique.length; i += 8) {
+    await Promise.all(unique.slice(i, i + 8).map(async (r) => {
+      const t = await verifyWorld(r.provider, r.id);
+      const data = { title: t.title, artist: t.artist, artistId: t.artistId, artworkUrl: t.artworkUrl, durationMs: t.durationMs, genre: t.genre, url: t.url };
+      const row = await prisma.worldTrack.upsert({ where: { provider_externalId: { provider: r.provider, externalId: r.id } }, create: { provider: r.provider, externalId: r.id, ...data }, update: data });
+      verified.set(`${r.provider}:${r.id}`, row.id);
+    }));
+  }
+  return refs.map((r) => verified.get(`${r.provider}:${r.id}`)!);
+}
+
+// ── world radio ──────────────────────────────────────────────────
+const TIMES: TrendingTime[] = ["week", "month", "allTime"];
+function seededShuffle<T>(arr: T[], seed: number): T[] {
+  const a = [...arr];
+  let x = seed || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    const j = x % (i + 1);
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
+
+/**
+ * An endless station from an Audius track, artist or genre. Each round mixes the seed's genre
+ * charts (rotating week → month → all time) with the artist's own tracks, minus `exclude`.
+ */
+export async function radio(type: "track" | "artist" | "genre", id: string, round: number, exclude: Set<string>): Promise<WorldTrackDTO[]> {
+  let genre: string | null = null;
+  let artistId: string | null = null;
+  let seed: WorldTrackDTO | null = null;
+  if (type === "track") {
+    seed = await verifyWorld("audius", id);
+    genre = seed.genre;
+    artistId = seed.artistId;
+  } else if (type === "artist") {
+    const a = await artist(id);
+    artistId = id;
+    const counts = new Map<string, number>();
+    for (const t of a.popular) if (t.genre) counts.set(t.genre, (counts.get(t.genre) ?? 0) + 1);
+    genre = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+  } else {
+    genre = id;
+  }
+  const time = TIMES[round % TIMES.length]!;
+  const [chart, own] = await Promise.all([
+    trending(genre, time).catch(() => [] as WorldTrackDTO[]),
+    artistId ? artist(artistId).then((a) => a.popular).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+  ]);
+  const pool = seededShuffle(chart, hash(`${type}:${id}:${round}`)).filter((t) => !exclude.has(t.id) && t.id !== seed?.id);
+  const mine = seededShuffle(own, hash(`own:${id}:${round}`)).filter((t) => !exclude.has(t.id) && t.id !== seed?.id);
+  // Roughly one track by the seed artist for every three from the genre.
+  const out: WorldTrackDTO[] = seed && round === 0 ? [seed] : [];
+  while (out.length < 25 && (pool.length || mine.length)) {
+    const next = (out.length % 4 === 1 && mine.length) || !pool.length ? mine.shift() : pool.shift();
+    if (next && !out.some((t) => t.id === next.id)) out.push(next);
+  }
+  return out;
+}
+
+/** Latest tracks from the Audius artists a user follows (newest artists first). */
+export async function newFromFollowed(userId: string): Promise<WorldTrackDTO[]> {
+  const follows = await prisma.worldFollow.findMany({ where: { userId, provider: "audius" }, orderBy: { createdAt: "desc" }, take: 30 });
+  const lists = await Promise.all(follows.map((f) => artist(f.artistId).then((a) => a.latest.slice(0, 4)).catch(() => [] as WorldTrackDTO[])));
+  // Interleave so one prolific artist doesn't fill the shelf.
+  const out: WorldTrackDTO[] = [];
+  for (let i = 0; i < 4; i++) for (const l of lists) if (l[i]) out.push(l[i]!);
+  return out.slice(0, 40);
+}

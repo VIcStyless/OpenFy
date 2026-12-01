@@ -219,7 +219,13 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
 
 export function Section({ title, subtitle, href, children, action, className }: { title: string; subtitle?: string; href?: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <section className={cn("space-y-4", className)}>
+    <motion.section
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+      transition={{ type: "spring", bounce: 0.15, duration: 0.6 }}
+      className={cn("space-y-4", className)}
+    >
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           {subtitle && <p className="text-xs font-medium uppercase tracking-wider text-muted">{subtitle}</p>}
@@ -228,7 +234,7 @@ export function Section({ title, subtitle, href, children, action, className }: 
         {action ?? (href && <Link href={href} className="shrink-0 text-xs font-semibold text-muted hover:text-fg">Show all</Link>)}
       </div>
       {children}
-    </section>
+    </motion.section>
   );
 }
 

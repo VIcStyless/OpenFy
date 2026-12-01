@@ -6,6 +6,7 @@ import {
   BarChart3, Bell, Globe2, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -70,9 +71,10 @@ function NavItem({ href, label, icon: Icon, collapsed }: { href: string; label: 
     <Link
       href={href}
       title={label}
-      className={cn("group flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition", active ? "bg-white/[0.08] text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}
+      className={cn("group relative isolate flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors", active ? "text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}
     >
-      <Icon className={cn("size-[18px] shrink-0", active && "text-accent")} />
+      {active && <motion.span layoutId="nav-active" aria-hidden className="absolute inset-0 -z-10 rounded-xl bg-white/[0.08]" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}><span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-accent" /></motion.span>}
+      <Icon className={cn("size-[18px] shrink-0 transition-transform duration-300 group-hover:scale-110", active && "text-accent")} />
       {!collapsed && <span className="truncate">{label}</span>}
     </Link>
   );
@@ -247,8 +249,9 @@ export function MobileNav() {
       {items.map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
-          <Link key={href} href={href} className={cn("flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium", active ? "text-fg" : "text-muted")}>
-            <Icon className={cn("size-5", active && "text-accent")} />
+          <Link key={href} href={href} className={cn("relative flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium", active ? "text-fg" : "text-muted")}>
+            {active && <motion.span layoutId="mobile-nav-active" aria-hidden className="absolute top-1.5 h-8 w-12 rounded-full bg-accent/15" transition={{ type: "spring", bounce: 0.3, duration: 0.45 }} />}
+            <Icon className={cn("relative size-5", active && "text-accent")} />
             {label}
           </Link>
         );
@@ -261,8 +264,9 @@ export function Footer() {
   return (
     <footer className="mt-16 border-t border-line pt-8 pb-4 text-xs text-muted">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p>OpenFy — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
+        <p>OpenFy 1.0 — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
         <div className="flex gap-4">
+          <a href="https://github.com/VIcStyless/OpenFy" target="_blank" rel="noreferrer" className="hover:text-fg">Source code</a>
           <Link href="/premium" className="hover:text-fg">Premium</Link>
           <Link href="/settings#developer" className="hover:text-fg">API</Link>
           <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer" className="hover:text-fg">License</a>

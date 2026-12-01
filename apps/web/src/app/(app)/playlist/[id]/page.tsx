@@ -5,11 +5,11 @@ import { Copy, Flag, Globe, Heart, Lock, Pencil, Search, Shuffle, Trash2, Users,
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
-import { Menu, PlayFab, TrackList } from "@/components/music";
+import { Menu, PlayFab, TrackList, type Row } from "@/components/music";
 import { SmartRulesEditor } from "@/components/smart-rules";
 import { Badge, Button, Cover, Dialog, Empty, ErrorState, IconButton, Input, Skeleton, Switch, Textarea, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
-import { usePlayer } from "@/lib/player";
+import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
 import { useMe, useRequireAuth } from "@/lib/session";
 import { useDialogs } from "@/lib/stores";
 import { toast } from "@/lib/toast";
@@ -56,7 +56,12 @@ function PlaylistInner({ id }: { id: string }) {
   if (error) return <div className="pt-6"><ErrorState error={error} /></div>;
   if (!data) return <div className="space-y-6 pt-6"><Skeleton className="h-60" /><Skeleton className="h-96" /></div>;
   const p = data.playlist;
-  const tracks = p.tracks ?? [];
+  // Every entry in order: OpenFy catalog and world catalog.
+  const tracks: Row[] = p.items
+    ? p.items.map((i) => (i.kind === "world" ? { ...i.track, kind: "world" as const, entryId: i.entryId } : { ...i.track, entryId: i.entryId }))
+    : (p.tracks ?? []);
+  const toPlayer = (r: Row) => (r.kind === "world" ? fromWorld(r) : fromDTO(r));
+  const playAll = (start: number) => s.playTracks(tracks.map(toPlayer), start, ctx);
   const isOwner = me?.id === p.owner.id;
   const canEditTracks = !!me && p.canEdit && !p.isSmart;
   const ctx = { type: "playlist", id: p.id, label: p.title, href: `/playlist/${p.id}` };
@@ -68,15 +73,15 @@ function PlaylistInner({ id }: { id: string }) {
   const saveRules = async () => {
     try { await api(`playlists/${p.id}`, { method: "PATCH", body: { smartRules: rules } }); await mutate(); setRulesOpen(false); toast.success("Rules updated"); } catch (e) { toast.error(e); }
   };
-  const remove = async (row: TrackDTO & { entryId?: string }) => {
+  const remove = async (row: Row) => {
     try { await api(`playlists/${p.id}/tracks?entryId=${row.entryId}`, { method: "DELETE" }); await mutate(); toast.info(`Removed “${row.title}”`); } catch (e) { toast.error(e); }
   };
-  const move = async (row: TrackDTO & { entryId?: string }, toIndex: number) => {
-    const optimistic = [...tracks];
+  const move = async (row: Row, toIndex: number) => {
+    const optimistic = [...(p.items ?? [])];
     const from = optimistic.findIndex((t) => t.entryId === row.entryId);
     const [m] = optimistic.splice(from, 1);
     optimistic.splice(toIndex, 0, m!);
-    await mutate({ playlist: { ...p, tracks: optimistic } }, { revalidate: false });
+    await mutate({ playlist: { ...p, items: optimistic } }, { revalidate: false });
     try { await api(`playlists/${p.id}/tracks`, { method: "PATCH", body: { entryId: row.entryId, toIndex } }); } catch (e) { toast.error(e); }
     await mutate();
   };
@@ -89,7 +94,7 @@ function PlaylistInner({ id }: { id: string }) {
   }, "Sign in to save playlists");
   const copyLink = async () => { await navigator.clipboard.writeText(`${location.origin}/playlist/${p.id}`); toast.success("Link copied"); };
   const duplicate = guard(async () => {
-    try { const r = await api<{ playlist: PlaylistDTO }>("playlists", { body: { title: `${p.title} (copy)`, description: p.description, trackIds: tracks.map((t) => t.id) } }); router.push(`/playlist/${r.playlist.id}`); toast.success("Copied to your playlists"); } catch (e) { toast.error(e); }
+    try { const r = await api<{ playlist: PlaylistDTO }>("playlists", { body: { title: `${p.title} (copy)`, description: p.description, copyFrom: p.id } }); router.push(`/playlist/${r.playlist.id}`); toast.success("Copied to your playlists"); } catch (e) { toast.error(e); }
   });
 
   return (
@@ -112,8 +117,8 @@ function PlaylistInner({ id }: { id: string }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <PlayFab size="lg" playing={playingThis && s.status === "playing"} onClick={() => (playingThis ? s.toggle() : tracks.length ? s.playDTOs(tracks, 0, ctx) : toast.info("This playlist is empty"))} />
-        <IconButton label="Shuffle play" size="lg" onClick={() => { if (!tracks.length) return; if (!s.shuffle) s.toggleShuffle(); s.playDTOs(tracks, Math.floor(Math.random() * tracks.length), ctx); }}><Shuffle className="size-5" /></IconButton>
+        <PlayFab size="lg" playing={playingThis && s.status === "playing"} onClick={() => (playingThis ? s.toggle() : tracks.length ? playAll(0) : toast.info("This playlist is empty"))} />
+        <IconButton label="Shuffle play" size="lg" onClick={() => { if (!tracks.length) return; if (!s.shuffle) s.toggleShuffle(); playAll(Math.floor(Math.random() * tracks.length)); }}><Shuffle className="size-5" /></IconButton>
         {!isOwner && <IconButton label={p.saved ? "Remove from library" : "Save to library"} size="lg" className={cn(p.saved && "!text-accent")} onClick={toggleSave}><Heart className={cn("size-6", p.saved && "fill-current")} /></IconButton>}
         {isOwner && <Button variant="outline" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit details</Button>}
         {isOwner && p.isSmart && <Button variant="outline" icon={<Wand2 className="size-4" />} onClick={() => setRulesOpen(true)}>Edit rules</Button>}
@@ -130,7 +135,7 @@ function PlaylistInner({ id }: { id: string }) {
       ) : (
         <Empty title={p.isSmart ? "No tracks match these rules yet" : "This playlist is empty"}>{p.isSmart ? "Try loosening a rule." : canEditTracks ? "Search for songs below to add them." : "Check back later."}</Empty>
       )}
-      {canEditTracks && <AddSongs playlistId={p.id} existing={new Set(tracks.map((t) => t.id))} onAdded={() => void mutate()} />}
+      {canEditTracks && <AddSongs playlistId={p.id} existing={new Set(tracks.filter((t) => t.kind !== "world").map((t) => t.id))} onAdded={() => void mutate()} />}
 
       <Dialog open={editing} onClose={() => setEditing(false)} title="Edit details">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveMeta(); }}>

@@ -7,14 +7,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 WORKDIR /app
 
 FROM base AS build
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+ARG DEMO_CONTENT=0
+RUN if [ "$DEMO_CONTENT" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; fi
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm db:generate
 ARG NEXT_PUBLIC_REALTIME_URL
 ENV NEXT_PUBLIC_REALTIME_URL=$NEXT_PUBLIC_REALTIME_URL NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
-# Render the original CC0 demo catalog once, at build time.
-RUN STORAGE_DIR=/app/storage-seed pnpm audio:generate
+# The CC0 demo catalog is only rendered for demo deployments (DEMO_CONTENT=1 with
+# SEED_DEMO_CONTENT=1 at runtime); production images ship without it.
+ARG DEMO_CONTENT=0
+RUN if [ "$DEMO_CONTENT" = "1" ]; then STORAGE_DIR=/app/storage-seed pnpm audio:generate; fi
 # Trim what the runtime doesn't need: Next's build cache and the musl SWC binary (image is glibc).
 RUN rm -rf apps/web/.next/cache node_modules/.pnpm/@next+swc-linux-x64-musl*
 

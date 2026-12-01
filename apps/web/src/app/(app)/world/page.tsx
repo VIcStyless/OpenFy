@@ -32,6 +32,17 @@ function GenreChips() {
   );
 }
 
+function FromFollowed() {
+  const { me } = useMe();
+  const { data } = useApi<{ items: WorldTrackDTO[] }>(me ? "world/new" : null);
+  if (!data?.items.length) return null;
+  return (
+    <Section title="New from artists you follow">
+      <Shelf>{data.items.map((t, i) => <WorldTrackCard key={t.id} list={data.items} index={i} context={{ type: "world-new", id: "follows", label: "New from artists you follow", href: "/world" }} />)}</Shelf>
+    </Section>
+  );
+}
+
 function HomeView() {
   const [r, setR] = useState<string | null>(null);
   useEffect(() => setR(region()), []);
@@ -41,6 +52,7 @@ function HomeView() {
   const top = data.trending.slice(0, 20);
   return (
     <div className="space-y-10">
+      <FromFollowed />
       {data.youtubeChart && data.youtubeChart.length > 0 && (
         <Section title="Music videos chart" subtitle={`YouTube · top in ${r}`}>
           <Shelf>{data.youtubeChart.map((t, i) => <WorldTrackCard key={t.id} list={data.youtubeChart!} index={i} context={{ type: "world-chart", id: "youtube", label: "YouTube music chart", href: "/world" }} />)}</Shelf>

@@ -3,10 +3,12 @@
 // An Audius artist: popular and latest tracks, albums and playlists.
 
 import type { WorldArtistDTO, WorldPlaylistDTO, WorldTrackDTO } from "@openfy/shared";
-import { BadgeCheck, ExternalLink } from "lucide-react";
+import { BadgeCheck, ExternalLink, Radio } from "lucide-react";
+import { motion } from "framer-motion";
 import { use, useState } from "react";
-import { formatCount, PlayAll, WorldPlaylistCard, WorldTrackList } from "@/components/world";
-import { Cover, ErrorState, Section, Shelf, Skeleton, Tabs } from "@/components/ui";
+import { formatCount, PlayAll, useWorldFollow, WorldPlaylistCard, WorldTrackList } from "@/components/world";
+import { Button, Cover, ErrorState, Section, Shelf, Skeleton, Tabs } from "@/components/ui";
+import { usePlayer } from "@/lib/player";
 import { useApi } from "@/lib/api";
 
 interface Data { artist: WorldArtistDTO; popular: WorldTrackDTO[]; latest: WorldTrackDTO[]; albums: WorldPlaylistDTO[]; playlists: WorldPlaylistDTO[] }
@@ -16,6 +18,8 @@ export default function WorldArtistPage({ params }: { params: Promise<{ id: stri
   const { data, error, mutate } = useApi<Data>(`world/artist/${encodeURIComponent(id)}`);
   const [tab, setTab] = useState<"popular" | "latest">("popular");
   const [more, setMore] = useState(false);
+  const follow = useWorldFollow(id);
+  const startRadio = usePlayer((s) => s.startRadio);
   if (error) return <div className="pt-6"><ErrorState error={error} retry={() => void mutate()} /></div>;
   if (!data) return <div className="space-y-6 pt-6"><Skeleton className="h-72" /><Skeleton className="h-96" /></div>;
   const a = data.artist;
@@ -38,6 +42,10 @@ export default function WorldArtistPage({ params }: { params: Promise<{ id: stri
       </header>
       <div className="flex flex-wrap items-center gap-3">
         <PlayAll tracks={list} context={ctx} />
+        <motion.div whileTap={{ scale: 0.94 }}>
+          <Button variant={follow.following ? "outline" : "primary"} onClick={follow.toggle}>{follow.following ? "Following" : "Follow"}</Button>
+        </motion.div>
+        <Button variant="ghost" icon={<Radio className="size-4" />} onClick={() => void startRadio({ type: "world-artist", id: a.id, label: `${a.name} Radio` })}>Artist radio</Button>
         <a href={a.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted ring-1 ring-white/15 transition hover:text-fg hover:ring-white/30">
           Open on Audius <ExternalLink className="size-3.5" />
         </a>

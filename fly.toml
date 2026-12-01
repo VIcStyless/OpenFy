@@ -22,7 +22,8 @@ primary_region = "cdg"
   STORAGE_DRIVER = "local"
   STORAGE_DIR = "/data/storage"
   MAX_UPLOAD_MB = "30"
-  PAYMENTS_PROVIDER = "demo"
+  # No payment provider is integrated yet: paid plans show as "coming soon".
+  PAYMENTS_PROVIDER = "none"
   ALLOW_REGISTRATION = "1"
 
 [mounts]

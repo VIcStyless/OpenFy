@@ -48,10 +48,20 @@ function AddToPlaylistDialog() {
   const { data, mutate } = useApi<{ items: PlaylistDTO[] }>(ids ? "playlists" : null);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const split = () => {
+    const trackIds: string[] = [];
+    const world: { provider: string; id: string }[] = [];
+    for (const id of ids ?? []) {
+      const m = /^world:(audius|youtube):(.+)$/.exec(id);
+      if (m) world.push({ provider: m[1]!, id: m[2]! });
+      else trackIds.push(id);
+    }
+    return { trackIds, world };
+  };
   const add = async (p: PlaylistDTO) => {
     setBusy(true);
     try {
-      const r = await api<{ added: number }>(`playlists/${p.id}/tracks`, { body: { trackIds: ids } });
+      const r = await api<{ added: number }>(`playlists/${p.id}/tracks`, { body: split() });
       toast.success(r.added ? `Added to ${p.title}` : "Nothing added");
       close("addToPlaylist");
     } catch (e) { toast.error(e); } finally { setBusy(false); }
@@ -60,7 +70,9 @@ function AddToPlaylistDialog() {
     if (!title.trim()) return;
     setBusy(true);
     try {
-      await api("playlists", { body: { title: title.trim(), trackIds: ids } });
+      const { trackIds, world } = split();
+      const { playlist } = await api<{ playlist: PlaylistDTO }>("playlists", { body: { title: title.trim(), trackIds } });
+      if (world.length) await api(`playlists/${playlist.id}/tracks`, { body: { world } });
       toast.success(`Created "${title.trim()}"`);
       setTitle("");
       void mutate();

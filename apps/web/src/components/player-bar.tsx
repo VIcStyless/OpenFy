@@ -5,16 +5,17 @@ import { EQ_BANDS, EQ_PRESETS } from "@openfy/audio-engine";
 import { PROVIDER_LABEL, formatDuration, type TrackDTO } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ChevronDown, Gauge, Info, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Trash2, Volume1, Volume2, VolumeX, X,
+  ChevronDown, Gauge, Info, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Moon, Trash2, Volume1, Volume2, VolumeX, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useApi } from "@/lib/api";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
 import { ProviderDot } from "./embed-dock";
-import { LikeButton } from "./music";
+import { LikeButton, Menu } from "./music";
+import { toast } from "@/lib/toast";
 import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
 
 function useProgress() {
@@ -98,6 +99,34 @@ export function VolumeControl({ className }: { className?: string }) {
         {v === 0 ? <VolumeX className="size-4" /> : v < 0.5 ? <Volume1 className="size-4" /> : <Volume2 className="size-4" />}
       </IconButton>
       <input type="range" aria-label="Volume" min={0} max={1} step={0.01} value={v} onChange={(e) => setVolume(Number(e.target.value))} className="range h-4 w-24" style={{ ["--p" as string]: `${v * 100}%` }} />
+    </div>
+  );
+}
+
+/** Sleep timer: pause after N minutes or at the end of the current track. */
+export function SleepTimer() {
+  const sleep = usePlayer((s) => s.sleep);
+  const setSleep = usePlayer((s) => s.setSleep);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!sleep.until) return;
+    const t = setInterval(() => tick((n) => n + 1), 15_000);
+    return () => clearInterval(t);
+  }, [sleep.until]);
+  const left = sleep.until ? Math.max(1, Math.ceil((sleep.until - Date.now()) / 60_000)) : null;
+  const active = !!sleep.until || sleep.endOfTrack;
+  const set = (v: number | "track" | null, msg: string) => { setSleep(v); toast.info(msg); };
+  return (
+    <div className="relative">
+      <Menu
+        label={active ? `Sleep timer on${left ? ` (${left} min left)` : " (end of track)"}` : "Sleep timer"}
+        trigger={<span className={cn("relative grid place-items-center", active && "text-accent")}><Moon className="size-4" />{left && <span className="absolute -right-2.5 -top-2 rounded-full bg-accent px-1 text-[9px] font-bold tabular-nums text-accent-fg">{left}</span>}</span>}
+        items={[
+          ...[15, 30, 45, 60, 90].map((m) => ({ label: `In ${m} minutes`, icon: <Moon />, onClick: () => set(m, `Sleep timer: pausing in ${m} minutes`) })),
+          { label: "At the end of this track", icon: <Moon />, onClick: () => set("track", "Sleep timer: pausing when this track ends") },
+          { label: "Turn off sleep timer", icon: <X />, onClick: () => set(null, "Sleep timer off"), hidden: !active, danger: true },
+        ]}
+      />
     </div>
   );
 }
@@ -241,6 +270,7 @@ export function PlayerBar() {
             <IconButton label="Sound: equalizer, crossfade, speed" size="sm" active={sound} onClick={() => setSound(!sound)}><SlidersHorizontal className="size-4" /></IconButton>
             <Popover open={sound} onClose={() => setSound(false)} className="right-0 w-80"><SoundPanel /></Popover>
           </div>
+          <SleepTimer />
           <VolumeControl />
           <IconButton label="Full screen player" size="sm" onClick={() => router.push("/now-playing?fs=1")}><Maximize2 className="size-4" /></IconButton>
         </div>
