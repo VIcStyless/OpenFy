@@ -8,7 +8,7 @@ test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
 const YT = "https://www.youtube.com/watch?v=jNQXAC9IVRw"; // "Me at the zoo"
 const SC = "https://soundcloud.com/forss/flickermood"; // SoundCloud's long-standing demo track
 
-test("play YouTube and SoundCloud links in the queue, save them, switch back to the catalog", async ({ page }) => {
+test("play YouTube and SoundCloud links in the queue, save them, switch back to the audio engine", async ({ page }) => {
   await login(page);
   await page.goto("/sources");
   await expect(page.getByRole("heading", { name: "YouTube & SoundCloud" })).toBeVisible();
@@ -46,9 +46,9 @@ test("play YouTube and SoundCloud links in the queue, save them, switch back to 
   await page.getByRole("button", { name: "Remove Flickermood" }).click();
   await expect(page.getByRole("button", { name: "Remove Flickermood" })).toHaveCount(0);
 
-  // Back to OpenFy audio: the dock hides and the catalog plays through the audio engine.
-  await page.goto("/explore/genre/ambient");
-  await page.getByRole("button", { name: "Play", exact: true }).first().click();
+  // Back to the OpenFy audio engine (an Audius track from the world catalog): the dock hides.
+  await page.goto("/world/genre/all");
+  await page.locator("[role=listitem] button[aria-label^='Play ']").first().click();
   await expect(page.getByRole("complementary", { name: /player$/ })).toHaveCount(0);
   await expectPlaying(page);
 });
