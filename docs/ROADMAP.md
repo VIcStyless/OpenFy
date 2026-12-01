@@ -31,6 +31,6 @@ Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-en
 - Podcasts/long-form
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
-- Offline mode (service worker caching)
+- Offline playback of streamed music (only local files play offline today; the app itself is installable and opens offline)
 - World catalog: smart-playlist rules for world tracks; YouTube Music albums and playlists (needs playlist ids from the Data API)
 - External items: SoundCloud search (needs an approved SoundCloud API app), YouTube/SoundCloud playlists and sets, mixing external items into OpenFy playlists

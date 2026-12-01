@@ -53,7 +53,7 @@ listening is YouTube Music and Audius):
 | B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | **done** |
 | C | Personalization: light themes, custom accent, compact density, theme import/export | **done** |
 | D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | **done** |
-| E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | planned |
+| E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | **done** |
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | planned |
 | G | Rooms: reactions, host moderation | planned |
 | H | Search: recent searches, suggestions, filters | planned |
@@ -95,3 +95,7 @@ listening is YouTube Music and Audius):
 - Bug fixed (found by a failing world test): `cached()` stored partially failed Audius/YouTube answers for the full TTL (up to 1 h); now 1 minute.
 - Full browser suite: 23/23 (two failures on the first run were my EQ label rename — reverted — and the caching bug above).
 - Verified: typecheck, 42 shared unit tests, new `e2e/player-audio.spec.ts` (next stream requested before the end, next song starts, settings persist after reload), screenshots of Spectrum, Particles and the Sound panel.
+
+### E — Installable app (done)
+- `app/manifest.ts` (standalone, icons 192/512 + maskable 512 generated from the logo, shortcuts), `public/sw.js` (cache-first for hashed build assets, icons and cover art; network-first pages with last-copy offline fallback; API and audio never cached; versioned caches with trimming), `/offline` page, `components/pwa.tsx` (production-only registration, install prompt button in the sidebar, offline/online notices).
+- Verified: `e2e/pwa.spec.ts` (manifest, icons, sw, offline page) on dev; against a production build (`next start`): service worker registered and controlling, visited page served offline, unvisited page → offline screen.

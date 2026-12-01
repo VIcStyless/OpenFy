@@ -16,6 +16,7 @@
 - **New visualizers**: Spectrum (smooth log-frequency curve with falling peaks) and Particles, plus a Now Playing background that breathes with the bass.
 - New shortcuts: **0–9** jump to 0–90% of the song, **Y** toggles lyrics, **N** opens Now Playing. Lock-screen controls get ±10 s seeking and a live position bar.
 - The sleep timer fades the music out over its last 15 seconds instead of cutting it off.
+- **Install OpenFy as an app** (desktop and mobile): web app manifest with regular and maskable icons, launcher shortcuts (Search, World catalog, Local files, Now playing), an "Install app" button where the browser supports it, and a service worker so the app opens offline — pages you've visited load from the device, others show an offline screen that points to your local files. API responses and audio are never cached by the service worker. You're told when you go offline and when you're back.
 - **Personal appearance** in Settings: theme previews, a custom accent colour (presets or any colour, with a warning when it's hard to read), interface size (compact, default, large), and theme **import/export** as JSON files. The saved look is applied before the page paints, so there's no flash of the default theme, and the mobile browser bar follows the theme.
 
 ### Changed

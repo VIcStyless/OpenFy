@@ -13,6 +13,7 @@ import { startPlugins, usePlugins } from "@/lib/plugins";
 import { useMe } from "@/lib/session";
 import { useDialogs, useLikes } from "@/lib/stores";
 import { toast, useToasts } from "@/lib/toast";
+import { PwaSupport } from "./pwa";
 import { Button, Cover, Dialog, Empty, Input, Select, Textarea, cn } from "./ui";
 
 export function Toaster() {
@@ -270,6 +271,7 @@ export function GlobalProviders() {
       <PluginPalette />
       <KeyboardShortcuts />
       <SettingsSync />
+      <PwaSupport />
     </>
   );
 }

@@ -15,6 +15,7 @@ import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Menu } from "./music";
+import { InstallAppButton } from "./pwa";
 import { Cover, IconButton, cn } from "./ui";
 
 const NAV = [
@@ -125,6 +126,7 @@ export function Sidebar() {
           )}
         </div>
         <div className="mt-2 border-t border-line pt-2">
+          <InstallAppButton />
           <NavItem href="/premium" label="Premium" icon={Crown} />
         </div>
       </div>
