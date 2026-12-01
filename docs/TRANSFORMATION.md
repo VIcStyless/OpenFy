@@ -57,7 +57,7 @@ listening is YouTube Music and Audius):
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | **done** |
 | G | Rooms: reactions, host moderation | **done** |
 | H | Search: recent searches, suggestions, filters | **done** (filters already existed; live results serve as suggestions) |
-| I | Performance (virtualized long lists) and a second security pass | planned |
+| I | Performance (virtualized long lists) and a second security pass | **done** |
 | J | Docs, API reference, CHANGELOG, tests | ongoing |
 
 ## 4. Progress log
@@ -121,3 +121,9 @@ listening is YouTube Music and Audius):
 - Found while auditing: the top-bar search updated the URL 250 ms after each keystroke and the results page then ran a YouTube search (100 quota units) for every partial query; the Rooms/Battles song picker did the same. Now Audius/OpenFy results stay live and YouTube runs only when the query settles. `world/search` accepts `audius=0` / `youtube=0`.
 - Recent searches (device-only, max 12, remove/clear) on the empty Search page. Type filters (All/Songs/Artists/Albums/Playlists/People) already existed; live results while typing act as suggestions.
 - Verified: new `e2e/search.spec.ts` (one YouTube request for a query typed letter by letter; recent search shown and removed).
+
+### I — Performance and security pass (done)
+- `lib/use-window.ts`: windowed rendering inside the main scroll area for fixed-height rows (threshold 150, overscan 20), used by `TrackList` (playlists, Liked Songs…) and the Local Files list. `e2e/long-lists.spec.ts`: 198-row playlist renders < 150 rows, scrolling reaches row 198.
+- Security review of everything added in this branch: lyrics (fixed upstream host, input caps, rate limit, server-side so listener IPs aren't sent), for-you/vibe (auth, rate limits, YouTube budget), playlist import (auth, 10/h, 300 KB, budgeted YouTube, provider verification of every reference), export (visibility check, sanitized filename, CSV formula-injection protection), revisions (editors view, owner restores), themes (regex-validated tokens, server schema), rooms (server-side host checks, fixed reaction set), service worker (never caches API/audio; pages hold no personal data).
+- New hardening: JSON bodies capped at 1 MB (`413 too_large`), streamed with the cap enforced (`e2e/api-security.spec.ts`).
+- `pnpm audit --prod`: 8 → 3. Overrides for postcss (≥8.5.23) and ws (≥8.23.0). Remaining: deepmerge-ts and effect (Prisma CLI tooling only), zod 3 memory issue (mitigated by the body cap; needs a zod 4 migration — see "Next").

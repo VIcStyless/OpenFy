@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fromDTO, fromWorld, usePlayer, type PlayContext } from "@/lib/player";
 import { useRequireAuth } from "@/lib/session";
+import { useWindowedList } from "@/lib/use-window";
 import { useDialogs, useIsLiked, useLikes } from "@/lib/stores";
 import { toast } from "@/lib/toast";
 import { Badge, Cover, IconButton, cn } from "./ui";
@@ -145,16 +146,19 @@ export function TrackList({
 }) {
   const [drag, setDrag] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  // Long lists (big playlists, Liked Songs) render only the rows near the viewport.
+  const win = useWindowedList(tracks.length, compact ? 48 : 56);
   return (
-    <div role="table" aria-label={context.label} className="w-full">
+    <div role="table" aria-label={context.label} aria-rowcount={tracks.length + 1} className="w-full">
       <div role="row" className={cn("hidden items-center gap-4 border-b border-line px-3 pb-2 text-xs font-medium uppercase tracking-wider text-muted md:grid", showAlbum ? "grid-cols-[2rem_minmax(0,1fr)_minmax(0,0.7fr)_6rem]" : "grid-cols-[2rem_minmax(0,1fr)_6rem]")}>
         <span role="columnheader" className="text-center">#</span>
         <span role="columnheader">Title</span>
         {showAlbum && <span role="columnheader">Album</span>}
         <span role="columnheader" className="text-right">Time</span>
       </div>
-      <div className="mt-1">
-        {tracks.map((t, i) => (
+      <div ref={win.ref} className={cn("mt-1", win.enabled && "[&_.animate-rise]:animate-none")}>
+        {win.before > 0 && <div aria-hidden style={{ height: win.before }} />}
+        {tracks.slice(win.start, win.end).map((t, k) => { const i = win.start + k; return (
           <div
             key={t.entryId ?? `${t.id}-${i}`}
             draggable={!!onMove}
@@ -168,7 +172,8 @@ export function TrackList({
               ? <WorldTrackRow track={t} index={i} all={tracks} context={context} showAlbum={showAlbum} onRemove={onRemove} draggable={!!onMove} compact={compact} />
               : <TrackRow track={t} index={i} all={tracks} context={context} numbered={numbered} showAlbum={showAlbum} showCover={showCover} onRemove={onRemove} draggable={!!onMove} extraMeta={extraMeta} compact={compact} />}
           </div>
-        ))}
+        ); })}
+        {win.after > 0 && <div aria-hidden style={{ height: win.after }} />}
       </div>
     </div>
   );

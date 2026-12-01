@@ -102,10 +102,35 @@ export function route<P>(opts: Options, fn: (ctx: AuthedCtx<P>) => Promise<unkno
   };
 }
 
-export async function body<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<z.infer<S>> {
+/** Largest JSON body accepted (playlist imports are the biggest legitimate requests, ≤300 KB). */
+const MAX_JSON_BYTES = 1024 * 1024;
+
+/** Reads the body without ever holding more than `max` bytes in memory. */
+async function readLimited(req: NextRequest, max: number): Promise<string> {
+  const declared = Number(req.headers.get("content-length"));
+  if (declared > max) throw new ApiError(413, "Request body is too large", "too_large");
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new ApiError(413, "Request body is too large", "too_large");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+export async function body<S extends ZodTypeAny>(req: NextRequest, schema: S, maxBytes = MAX_JSON_BYTES): Promise<z.infer<S>> {
   let json: unknown;
+  const text = await readLimited(req, maxBytes);
   try {
-    json = await req.json();
+    json = JSON.parse(text);
   } catch {
     throw badRequest("Request body must be JSON");
   }

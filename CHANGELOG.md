@@ -39,7 +39,11 @@
 ### Performance
 - Searching as you type no longer spends YouTube quota on every partial query: OpenFy and Audius results stay live while typing, and YouTube Music is searched once the query settles (1.2 s on Search, 1 s in the Rooms/Battles song picker). Before, typing one song title could use a large part of the server's daily search budget.
 
+- Long lists (big playlists, Liked Songs, local libraries with thousands of files) render only the rows near the screen, so they open and scroll smoothly at any size.
+
 ### Security
+- API requests with JSON bodies over 1 MB are rejected with `413` before being read into memory (also mitigates oversized-input attacks on validation).
+- Dependency audit: patched PostCSS (bundled with Next.js) and `ws` through version overrides. Remaining advisories are in Prisma's command-line tooling (not used while serving requests) and in zod 3 (mitigated by the body limit; the fix needs zod 4).
 - The per-account sign-in lockout (8 attempts per 15 minutes) now counts only wrong passwords and resets after a successful sign-in, so signing in on several devices can't lock you out; password guessing is throttled exactly as before.
 
 ## 1.1.1 — 2026-12-01

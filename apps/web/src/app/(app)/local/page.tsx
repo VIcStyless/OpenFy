@@ -10,6 +10,7 @@ import {
   browserCanPlay, clearLibrary, deletePlaylist, deleteTracks, findLikelyDuplicates, importFiles, listPlaylists, listTracks, savePlaylist,
   type ImportResult, type LocalPlaylist, type LocalTrack,
 } from "@/lib/local-db";
+import { useWindowedList } from "@/lib/use-window";
 import { fromLocal, usePlayer } from "@/lib/player";
 import { toast } from "@/lib/toast";
 
@@ -90,7 +91,7 @@ export default function LocalPage() {
     const supported = browserCanPlay(t.mime);
     const isCur = cur?.source === "local" && cur.id === t.id;
     return (
-      <div key={t.id} className={cn("group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/[0.05] md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_auto]", isCur && "bg-white/[0.04]")} onDoubleClick={() => play(list, i, label)}>
+      <div key={t.id} className={cn("group grid h-13 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 hover:bg-white/[0.05] md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_auto]", isCur && "bg-white/[0.04]")} onDoubleClick={() => play(list, i, label)}>
         <button aria-label={`Play ${t.title}`} onClick={() => (isCur ? player.toggle() : play(list, i, label))} className="relative">
           <Cover src={t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${encodeURIComponent(t.album)}`} alt="" className="size-10" rounded="rounded-md" />
           <span className="absolute inset-0 hidden place-items-center rounded-md bg-black/50 group-hover:grid">{isCur && player.status === "playing" ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}</span>
@@ -167,7 +168,7 @@ export default function LocalPage() {
                 <Button size="sm" variant="ghost" icon={<Play className="size-3.5" />} onClick={() => filtered.length && play(filtered, 0)}>Play all</Button>
                 <Button size="sm" variant="ghost" icon={<ListPlus className="size-3.5" />} onClick={() => setNewPl(filtered.map((t) => t.id))} disabled={!filtered.length}>Save as playlist</Button>
               </div>
-              {filtered.map((t, i) => row(t, i, filtered))}
+              <WindowedRows count={filtered.length} render={(i) => row(filtered[i]!, i, filtered)} />
             </div>
           )}
           {(tab === "albums" || tab === "artists") && (
@@ -241,4 +242,16 @@ function groupBy(tracks: LocalTrack[], key: (t: LocalTrack) => string): [string,
   const m = new Map<string, LocalTrack[]>();
   for (const t of tracks) m.set(key(t), [...(m.get(key(t)) ?? []), t]);
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/** Thousands of local files stay fast: only the rows near the viewport are rendered (52 px each). */
+function WindowedRows({ count, render }: { count: number; render: (i: number) => React.ReactNode }) {
+  const win = useWindowedList(count, 52);
+  return (
+    <div ref={win.ref}>
+      {win.before > 0 && <div aria-hidden style={{ height: win.before }} />}
+      {Array.from({ length: win.end - win.start }, (_, k) => render(win.start + k))}
+      {win.after > 0 && <div aria-hidden style={{ height: win.after }} />}
+    </div>
+  );
 }

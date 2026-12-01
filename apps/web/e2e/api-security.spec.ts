@@ -62,3 +62,9 @@ test("per-account lockout counts wrong passwords only", async ({ request, baseUR
   for (let i = 0; i < 8; i++) expect((await request.post("/api/v1/auth/login", { headers: H, data: { identifier: id, password: "wrong-password-123" } })).status()).toBe(401);
   expect((await request.post("/api/v1/auth/login", { headers: H, data: { identifier: id, password: "correct-horse-battery" } })).status()).toBe(429);
 });
+
+test("oversized JSON bodies are rejected before parsing", async ({ request, baseURL }) => {
+  const res = await request.post("/api/v1/auth/login", { headers: { Origin: baseURL!, "Content-Type": "application/json" }, data: JSON.stringify({ identifier: "x", password: "y".repeat(1_200_000) }) });
+  expect(res.status()).toBe(413);
+  expect((await res.json()).error.code).toBe("too_large");
+});

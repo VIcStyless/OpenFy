@@ -20,5 +20,11 @@
     "db:seed": "pnpm --filter @openfy/database seed",
     "db:generate": "pnpm --filter @openfy/database generate",
     "audio:generate": "pnpm --filter @openfy/database audio:generate"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss@<8.5.23": "^8.5.23",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0"
+    }
   }
 }
