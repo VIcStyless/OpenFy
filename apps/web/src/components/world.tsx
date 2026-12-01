@@ -63,7 +63,7 @@ export function WorldTrackList({ tracks, context, numbered, showGenre, startAt =
 }) {
   const { keys, save } = useWorldSaves();
   return (
-    <div role="list" className="space-y-0.5">
+    <div role="list" className="@container space-y-0.5">
       {tracks.map((t, i) => <WorldListRow key={worldKey(t)} t={t} i={i + startAt} tracks={all ?? tracks} context={context} numbered={numbered} showGenre={showGenre} saved={keys.has(worldKey(t))} onSave={() => void save(t)} />)}
     </div>
   );
@@ -83,7 +83,7 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
       className={cn("group flex animate-rise items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.05]", cur && "bg-white/[0.04]")}
       style={{ animationDelay: `${Math.min(i, 14) * 25}ms` }}
     >
-      {numbered && <span className={cn("hidden w-6 shrink-0 text-right text-sm tabular-nums sm:block", cur ? "text-accent" : "text-muted")}>{i + 1}</span>}
+      {numbered && <span className={cn("hidden w-6 shrink-0 text-right text-sm tabular-nums @xs:block", cur ? "text-accent" : "text-muted")}>{i + 1}</span>}
       <button onClick={() => play(tracks, i, context)} aria-label={playing ? `Pause ${t.title}` : `Play ${t.title}`} className="relative shrink-0">
         <Cover src={t.artworkUrl} alt="" className="aspect-square h-12 transition-transform duration-300 group-hover:scale-[1.04]" rounded="rounded-lg" />
         <span className={cn("absolute inset-0 grid place-items-center rounded-lg bg-black/50 transition", playing ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
@@ -95,11 +95,11 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <ProviderDot provider={t.provider} />
           {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
-          {showGenre && t.genre && <span className="hidden truncate md:inline">· {t.genre}</span>}
+          {showGenre && t.genre && <span className="hidden truncate @lg:inline">· {t.genre}</span>}
         </p>
       </div>
-      {t.plays != null && <span className="hidden w-20 shrink-0 text-right text-xs tabular-nums text-muted lg:block" title={`${t.plays.toLocaleString("en")} plays`}>{formatCount(t.plays)} plays</span>}
-      <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted sm:block">{t.durationMs ? formatDuration(t.durationMs) : ""}</span>
+      {t.plays != null && <span className="hidden w-20 shrink-0 text-right text-xs tabular-nums text-muted @xl:block" title={`${t.plays.toLocaleString("en")} plays`}>{formatCount(t.plays)} plays</span>}
+      <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted @sm:block">{t.durationMs ? formatDuration(t.durationMs) : ""}</span>
       <div className="flex shrink-0 items-center gap-0.5">
         <IconButton label={saved ? "Saved to your library" : "Save to your library"} size="sm" className={cn(saved && "!text-accent")} disabled={saved} onClick={onSave}>
           {saved ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />}

@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.1.0"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-A973FC"></a>
+  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.1.1"><img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-A973FC"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-A78BFA"></a>
   <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-12121A">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6">
@@ -102,7 +102,7 @@ Where the music comes from:
   - Paid and gated tracks are left out.
   - Rights questions about a track go to Audius.
 - **YouTube Music** — the main source when the server has a `YOUTUBE_API_KEY`. OpenFy uses the official YouTube Data API for top songs, search and artist pages, and shows each video as a song: clean title, artist and square artwork.
-  - Songs play through YouTube's official player, which YouTube requires to stay visible. On Now Playing the video takes the place of the cover art; elsewhere it's a mini player with OpenFy's own controls.
+  - Songs play through YouTube's official player, which YouTube requires to stay visible. On Now Playing the video takes the place of the cover art; elsewhere it has its own space — a column beside the page on large screens (with the queue below it), a strip above the player bar on phones — so it never covers the page.
   - YouTube doesn't let apps play its audio any other way, so the equalizer, crossfade and visualizer don't apply to these songs.
   - A search costs 100 of the 10,000 free daily quota units, so new searches are budgeted (`YOUTUBE_SEARCHES_PER_DAY`, default 80) and cached for 6 hours. Top songs and artist pages are cheap and always available.
 

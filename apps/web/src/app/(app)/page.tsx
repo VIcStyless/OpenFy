@@ -137,10 +137,10 @@ export default function HomePage() {
 
       {top.length > 1 && (
         <Section title={yt ? "Top songs" : "Trending worldwide"} subtitle={yt ? `YouTube Music · ${regionName(region!)}` : "World catalog"} href="/world">
-          <div className="grid gap-x-6 lg:grid-cols-2">
+          <div className="@container"><div className="grid gap-x-6 @3xl:grid-cols-2">
             <WorldTrackList tracks={top.slice(1, 6)} numbered startAt={1} all={top} context={topCtx} />
-            <div className="hidden lg:block"><WorldTrackList tracks={top.slice(6, 11)} numbered startAt={6} all={top} context={topCtx} /></div>
-          </div>
+            <div className="hidden @3xl:block"><WorldTrackList tracks={top.slice(6, 11)} numbered startAt={6} all={top} context={topCtx} /></div>
+          </div></div>
         </Section>
       )}
 
@@ -195,7 +195,7 @@ export default function HomePage() {
       {!!world?.artists.length && <Section title="Artists to know" href="/world"><Shelf>{world.artists.map((a) => <WorldArtistCard key={a.id} artist={a} />)}</Shelf></Section>}
 
       {!!data && (data.trending.length > 0 || data.editorial.length > 0) && (
-        <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="@container"><div className="grid grid-cols-1 gap-10 @4xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           {data.trending.length > 0 && <Section title="Trending on OpenFy" href="/explore">
             <TrackList tracks={data.trending.slice(0, 6)} context={{ type: "trending", label: "Trending on OpenFy", href: "/explore" }} showAlbum={false} compact />
           </Section>}
@@ -204,7 +204,7 @@ export default function HomePage() {
               {data.editorial.slice(0, 4).map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p.id, p.title)} />)}
             </div>
           </Section>}
-        </div>
+        </div></div>
       )}
 
       {!!data?.newReleases.length && <Section title="New on OpenFy" href="/explore">

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — 2026-12-01
+
+### Changed
+- **The YouTube player no longer covers the page.** On large screens it gets its own column next to the page, with the queue, lyrics and track details below it; on phones it sits in a strip above the player bar. Now Playing still shows the video in place of the cover art.
+- Song lists adapt to the width of the page area instead of the screen, so they stay readable when the player column is open.
+- New one-off cleanup for browser-test leftovers on a live instance: `prod:remove-test-data`, or `OPENFY_REMOVE_TEST_DATA` at boot on the embedded database.
+
 ## 1.1.0 — 2026-12-01
 
 ### New
@@ -11,7 +18,6 @@
 
 ### Changed
 - YouTube searches are budgeted per day (`YOUTUBE_SEARCHES_PER_DAY`) and cached for 6 hours, and now work without signing in.
-- New one-off cleanup for browser-test leftovers on a live instance: `prod:remove-test-data`, or `OPENFY_REMOVE_TEST_DATA` at boot on the embedded database.
 
 ### Database
 - Migration `0004_world_battles`: battle sides reference an OpenFy track or a world-catalog song.

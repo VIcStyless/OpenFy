@@ -51,7 +51,7 @@ export function WorldArtistView({ provider, id }: { provider: "audius" | "youtub
           Open on {yt ? "YouTube Music" : "Audius"} <ExternalLink className="size-3.5" />
         </a>
       </div>
-      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="@container"><div className="grid grid-cols-1 gap-10 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Section title="Tracks" action={<Tabs tabs={[{ id: "popular", label: "Popular" }, { id: "latest", label: "Latest" }]} value={tab} onChange={(v) => { setTab(v); setMore(false); }} />}>
           {list.length ? (
             <>
@@ -63,7 +63,7 @@ export function WorldArtistView({ provider, id }: { provider: "audius" | "youtub
         <Section title="About">
           <div className="hairline whitespace-pre-line rounded-2xl bg-card p-5 text-sm leading-relaxed text-fg/90">{a.bio || "This artist hasn't written a bio yet."}</div>
         </Section>
-      </div>
+      </div></div>
       {data.albums.length > 0 && <Section title="Albums"><Shelf>{data.albums.map((p) => <WorldPlaylistCard key={p.id} playlist={p} />)}</Shelf></Section>}
       {data.playlists.length > 0 && <Section title="Playlists"><Shelf>{data.playlists.map((p) => <WorldPlaylistCard key={p.id} playlist={p} />)}</Shelf></Section>}
     </div>

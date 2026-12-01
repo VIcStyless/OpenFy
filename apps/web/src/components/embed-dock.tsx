@@ -23,31 +23,49 @@ export function ProviderDot({ provider, className }: { provider: ExternalProvide
   return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT[provider], className)} />;
 }
 
-/** Tracks a slot element's on-screen rectangle every frame while it exists. */
-function useSlotRect(slot: HTMLElement | null) {
-  const [rect, setRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+type Rect = { left: number; top: number; width: number; height: number };
+type Mode = "slot" | "desk" | "mobile";
+
+/** Tracks, every frame, the rectangle of the first of `places` that is on screen (CSS can hide one). */
+function usePlaceRect(places: [Mode, HTMLElement | null][]) {
+  const [placed, setPlaced] = useState<{ mode: Mode; rect: Rect } | null>(null);
+  const els = places.filter((p): p is [Mode, HTMLElement] => !!p[1]);
+  const key = els.map(([m]) => m).join("|");
+  const ref = useRef(els);
+  ref.current = els;
   useLayoutEffect(() => {
-    if (!slot) { setRect(null); return; }
+    if (!key) { setPlaced(null); return; }
     let raf = 0;
     let last = "";
     const tick = () => {
-      const r = slot.getBoundingClientRect();
-      const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
-      if (key !== last) { last = key; setRect({ left: r.left, top: r.top, width: r.width, height: r.height }); }
+      const hit = ref.current.map(([mode, el]) => ({ mode, r: el.getBoundingClientRect() })).find(({ r }) => r.width > 0 && r.height > 0);
+      const k = hit ? `${hit.mode}|${hit.r.left}|${hit.r.top}|${hit.r.width}|${hit.r.height}` : "";
+      if (k !== last) {
+        last = k;
+        setPlaced(hit ? { mode: hit.mode, rect: { left: hit.r.left, top: hit.r.top, width: hit.r.width, height: hit.r.height } } : null);
+      }
       raf = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [slot]);
-  return rect;
+  }, [key]);
+  return placed;
+}
+
+/** The embedded song playing now, and whether a page slot (Now Playing) is showing it. */
+export function useDockState() {
+  const track = usePlayer((s) => s.queue[s.index]);
+  // "idle" = restored from a previous visit but not loaded yet: don't show an empty player.
+  const idle = usePlayer((s) => s.status === "idle");
+  const slot = useEmbedSlot((s) => s.slot);
+  const ext = isExternal(track) && !idle ? track : null;
+  return { ext, slotted: !!slot && ext?.source === "youtube" };
 }
 
 export function EmbedDock() {
   const yt = useRef<HTMLDivElement>(null);
   const sc = useRef<HTMLDivElement>(null);
-  const track = usePlayer((s) => s.queue[s.index]);
-  // "idle" = restored from a previous visit but not loaded yet: don't show an empty player.
-  const idle = usePlayer((s) => s.status === "idle");
+  const { ext, slotted } = useDockState();
   const playing = usePlayer((s) => s.status === "playing");
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
@@ -55,10 +73,14 @@ export function EmbedDock() {
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
   const path = usePathname();
-  const ext = isExternal(track) && !idle ? track : null;
-  const slot = useEmbedSlot((s) => s.slot);
-  const slotted = !!slot && ext?.source === "youtube";
-  const rect = useSlotRect(slotted ? slot : null);
+  const { slot, desk, mobile } = useEmbedSlot();
+  const live = usePlaceRect(slotted ? [["slot", slot]] : [["desk", desk], ["mobile", mobile]]);
+  // While fading out, stay where the player was instead of jumping to the fallback position.
+  const lastPlaced = useRef(live);
+  if (live) lastPlaced.current = live;
+  const placed = ext ? live : lastPlaced.current;
+  const mode = placed?.mode ?? null;
+  const rect = placed?.rect;
 
   useEffect(() => {
     if (yt.current && sc.current) embeds.attach(yt.current, sc.current);
@@ -74,20 +96,23 @@ export function EmbedDock() {
       initial={false}
       animate={ext ? { opacity: 1, y: 0, scale: 1, visibility: "visible" } : { opacity: 0, y: 24, scale: 0.96, transitionEnd: { visibility: "hidden" } }}
       transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
-      style={slotted && rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: "auto", bottom: "auto" } : undefined}
+      style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: "auto", bottom: "auto" } : undefined}
       className={cn(
-        "fixed z-[60] overflow-hidden",
-        slotted && rect
-          ? "rounded-3xl shadow-2xl shadow-black/70"
-          : "glass hairline bottom-[9.5rem] right-3 w-[min(360px,calc(100vw-1.5rem))] rounded-2xl shadow-2xl shadow-black/60 lg:bottom-28 lg:right-4",
+        "fixed z-[60] flex flex-col overflow-hidden",
+        mode === "slot" && "rounded-3xl shadow-2xl shadow-black/70",
+        mode === "desk" && "glass hairline rounded-2xl",
+        mode === "mobile" && "rounded-2xl bg-black",
+        // Fallback before the layout has reserved a place (first frame).
+        !mode && "glass hairline bottom-[9.5rem] right-3 w-[min(360px,calc(100vw-1.5rem))] rounded-2xl shadow-2xl shadow-black/60 lg:bottom-28 lg:right-4",
         !ext && "pointer-events-none",
       )}
     >
-      <div ref={yt} className={cn("w-full bg-black", slotted && rect ? "h-full" : "aspect-video min-h-[200px]", ext?.source !== "youtube" && "hidden")} />
-      <div ref={sc} className={cn("h-[166px] w-full", ext?.source !== "soundcloud" && "hidden")} />
-      {/* OpenFy's own controls under the official player (hidden when it fills the Now Playing slot). */}
-      {ext && !(slotted && rect) && (
-        <div className="relative px-3 pb-3 pt-2.5">
+      <div ref={yt} className={cn("w-full bg-black", mode === "slot" || mode === "mobile" ? "h-full" : mode === "desk" ? "min-h-[200px] flex-1" : "aspect-video min-h-[200px]", ext?.source !== "youtube" && "hidden")} />
+      <div ref={sc} className={cn("w-full", mode === "mobile" ? "h-full" : "h-[166px]", mode === "desk" && "my-auto", ext?.source !== "soundcloud" && "hidden")} />
+      {/* OpenFy's own controls under the official player — not on Now Playing (the page has them)
+          nor on small screens (the player bar right below has them). */}
+      {ext && mode !== "slot" && mode !== "mobile" && (
+        <div className="relative shrink-0 px-3 pb-3 pt-2.5">
           <div className="absolute inset-x-0 top-0 h-0.5 bg-white/10"><div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">

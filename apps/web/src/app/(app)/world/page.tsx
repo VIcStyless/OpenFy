@@ -53,10 +53,10 @@ function TopSongs({ list, region: r }: { list: WorldTrackDTO[]; region: string }
   return (
     <>
       <Section title="Top songs" subtitle={`YouTube Music · ${regionName(r)}`} action={<PlayAll tracks={list} context={ctx} className="!size-11" />}>
-        <div className="grid gap-x-6 lg:grid-cols-2">
+        <div className="@container"><div className="grid gap-x-6 @3xl:grid-cols-2">
           <WorldTrackList tracks={list.slice(0, 5)} numbered context={ctx} all={list} />
           <WorldTrackList tracks={list.slice(5, 10)} numbered startAt={5} context={ctx} all={list} />
-        </div>
+        </div></div>
       </Section>
       {list.length > 10 && (
         <Section title="More hits" subtitle="YouTube Music">

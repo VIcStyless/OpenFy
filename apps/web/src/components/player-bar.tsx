@@ -13,7 +13,8 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useApi } from "@/lib/api";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
-import { ProviderDot } from "./embed-dock";
+import { ProviderDot, useDockState } from "./embed-dock";
+import { useEmbedSlot } from "@/lib/embed-slot";
 import { LikeButton, Menu } from "./music";
 import { toast } from "@/lib/toast";
 import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
@@ -293,7 +294,9 @@ function MiniPlay() {
 export function RightPanel() {
   const panel = usePlayer((s) => s.panel);
   const setPanel = usePlayer((s) => s.setPanel);
-  if (!panel) return null;
+  const { ext, slotted } = useDockState();
+  // While a YouTube/SoundCloud song plays, the panels live in the player column instead.
+  if (!panel || (ext && !slotted)) return null;
   return (
     <aside className="glass hairline m-2 ml-0 hidden w-80 shrink-0 flex-col overflow-hidden rounded-2xl xl:flex">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -302,6 +305,59 @@ export function RightPanel() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <LyricsView /> : <DetailsView />}</div>
     </aside>
+  );
+}
+
+const PANELS = [
+  { id: "queue", label: "Queue", Icon: ListMusic },
+  { id: "lyrics", label: "Lyrics", Icon: MicVocal },
+  { id: "details", label: "Details", Icon: Info },
+] as const;
+
+/**
+ * Large screens: a column the layout reserves for the official YouTube/SoundCloud player (the dock
+ * sits over its top card), with the queue, lyrics or details below — so the player never covers
+ * the page. Not shown when a page slot (Now Playing) already shows the video.
+ */
+export function EmbedColumn() {
+  const { ext, slotted } = useDockState();
+  const setDesk = useEmbedSlot((s) => s.setDesk);
+  const panel = usePlayer((s) => s.panel) ?? "queue";
+  const setPanel = usePlayer((s) => s.setPanel);
+  if (!ext || slotted) return null;
+  return (
+    <motion.aside
+      initial={{ opacity: 0, width: 0 }}
+      animate={{ opacity: 1, width: 332 }}
+      transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+      aria-label="Player and queue"
+      className="m-2 ml-0 hidden shrink-0 flex-col gap-2 overflow-hidden lg:flex"
+    >
+      <div ref={setDesk} className="h-[300px] w-[332px] shrink-0 rounded-2xl" />
+      <div className="glass hairline flex min-h-0 w-[332px] flex-1 flex-col overflow-hidden rounded-2xl">
+        <div role="tablist" aria-label="Player panels" className="flex gap-1 border-b border-line p-2">
+          {PANELS.map(({ id, label, Icon }) => (
+            <button key={id} role="tab" aria-selected={panel === id} onClick={() => panel !== id && setPanel(id)}
+              className={cn("inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition", panel === id ? "bg-white/[0.08] text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}>
+              <Icon className="size-3.5" />{label}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <LyricsView /> : <DetailsView />}</div>
+      </div>
+    </motion.aside>
+  );
+}
+
+/** Small screens: a strip above the player bar reserved for the official player. */
+export function EmbedStrip() {
+  const { ext, slotted } = useDockState();
+  const setMobile = useEmbedSlot((s) => s.setMobile);
+  if (!ext || slotted) return null;
+  return (
+    <div className="px-2 pb-1 lg:hidden">
+      <div ref={setMobile} className="h-[200px] rounded-2xl" />
+    </div>
   );
 }
 
