@@ -20,6 +20,7 @@
 - **Playlist version history**: every add, removal, move, rename or description change saves a version; open *Version history* from the playlist menu to see who changed what and restore any earlier version (the current one stays in the history). Up to 50 versions per playlist.
 - **Export playlists** as M3U (media players), XSPF (VLC), CSV (spreadsheets, other services) or OpenFy JSON (exact backup), and **import** an OpenFy JSON file, an M3U/CSV file or a plain list of "Artist - Title" lines and links. Songs are matched with the OpenFy catalog, Audius and — within the server's YouTube search budget — YouTube Music; anything not found is listed so nothing is silently lost.
 - **Listening Rooms: reactions and moderation.** Send emoji reactions that float up for everyone in the room; the host can hand the room over to another listener, remove someone (they can't rejoin while the room is open) and delete chat messages; everyone can delete their own messages.
+- **Recent searches** on the Search page (kept only on this device), with one-tap remove and clear.
 - **Install OpenFy as an app** (desktop and mobile): web app manifest with regular and maskable icons, launcher shortcuts (Search, World catalog, Local files, Now playing), an "Install app" button where the browser supports it, and a service worker so the app opens offline — pages you've visited load from the device, others show an offline screen that points to your local files. API responses and audio are never cached by the service worker. You're told when you go offline and when you're back.
 - **Personal appearance** in Settings: theme previews, a custom accent colour (presets or any colour, with a warning when it's hard to read), interface size (compact, default, large), and theme **import/export** as JSON files. The saved look is applied before the page paints, so there's no flash of the default theme, and the mobile browser bar follows the theme.
 
@@ -34,6 +35,9 @@
 - New chat messages in a Listening Room scrolled the whole page; now only the chat scrolls.
 - Menus closed on any scroll anywhere on the page (so lyrics following the music or a tiny settle scroll after the click closed them); they now close only when their button actually moves.
 - A brief Audius or YouTube hiccup could leave world-catalog sections (playlists, artists, the YouTube chart) empty for up to an hour, because the partial answer was cached; partial answers are now retried after a minute.
+
+### Performance
+- Searching as you type no longer spends YouTube quota on every partial query: OpenFy and Audius results stay live while typing, and YouTube Music is searched once the query settles (1.2 s on Search, 1 s in the Rooms/Battles song picker). Before, typing one song title could use a large part of the server's daily search budget.
 
 ### Security
 - The per-account sign-in lockout (8 attempts per 15 minutes) now counts only wrong passwords and resets after a successful sign-in, so signing in on several devices can't lock you out; password guessing is throttled exactly as before.

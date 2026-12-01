@@ -97,6 +97,7 @@ Metadata only (oEmbed / YouTube Data API); playback happens in the providers' of
 | DELETE | `/me/external/:id` | library:write |
 | GET | `/world/home?region=XX` | World catalog home: Audius `trending`, `underground`, `playlists`, `artists`, and `youtubeChart` (most popular music videos in the region; `null` without `YOUTUBE_API_KEY`). Public, cached 15 min |
 | GET | `/world/search?q=` | `youtube` (YouTube Music songs, when the server has a key; new searches are budgeted per day and per person, `youtube=0` skips them), Audius `tracks`, `artists`, `playlists`, and `youtubeAvailable` |
+| GET | `/world/search?q=[&youtube=0][&audius=0]` | Audius (free) and YouTube Music (budgeted) results; either side can be skipped |
 | GET | `/world/track/:provider/:id` | One song (`audius` or `youtube`), verified with the provider |
 | GET | `/world/youtube/:channelId` | A YouTube channel as an artist: `artist`, `popular`, `latest` (music uploads) |
 | GET | `/world/radio?type=track\|artist\|genre\|youtube&id=&round=&exclude=` | World radio; `youtube` takes a region code and plays from its top songs |

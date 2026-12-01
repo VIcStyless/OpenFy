@@ -25,16 +25,24 @@ export const pickFromAny = (a: AnyTrackDTO): PickedTrack =>
 
 export function useAnyTrackSearch(q: string) {
   const [d, setD] = useState("");
-  useEffect(() => { const t = setTimeout(() => setD(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const a = setTimeout(() => setD(q.trim()), 300);
+    // YouTube searches cost 100 quota units each: only once typing has paused.
+    const b = setTimeout(() => setSettled(q.trim()), 1000);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [q]);
   const ok = d.length >= 2;
   const catalog = useApi<{ tracks: TrackDTO[] }>(ok ? `search?type=tracks&q=${encodeURIComponent(d)}` : null);
-  const world = useApi<{ tracks: WorldTrackDTO[]; youtube: WorldTrackDTO[] | null }>(ok ? `world/search?q=${encodeURIComponent(d)}` : null);
+  const world = useApi<{ tracks: WorldTrackDTO[] }>(ok ? `world/search?q=${encodeURIComponent(d)}&youtube=0` : null);
+  const ytReady = settled.length >= 3 && settled === d;
+  const yt = useApi<{ youtube: WorldTrackDTO[] | null }>(ytReady ? `world/search?q=${encodeURIComponent(settled)}&audius=0` : null);
   const items: PickedTrack[] = [
-    ...(world.data?.youtube ?? []).slice(0, 6).map((t) => pickFromAny({ kind: "world", track: t })),
+    ...(ytReady ? yt.data?.youtube ?? [] : []).slice(0, 6).map((t) => pickFromAny({ kind: "world", track: t })),
     ...(catalog.data?.tracks ?? []).slice(0, 4).map((t) => pickFromAny({ kind: "catalog", track: t })),
     ...(world.data?.tracks ?? []).slice(0, 6).map((t) => pickFromAny({ kind: "world", track: t })),
   ];
-  return { items, loading: ok && (catalog.isLoading || world.isLoading), searched: ok };
+  return { items, loading: ok && (catalog.isLoading || world.isLoading || (ytReady && yt.isLoading)), searched: ok };
 }
 
 export function TrackSearchResults({ q, onPick, className }: { q: string; onPick: (t: PickedTrack) => void; className?: string }) {

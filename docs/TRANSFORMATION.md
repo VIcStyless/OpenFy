@@ -56,7 +56,7 @@ listening is YouTube Music and Audius):
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | **done** |
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | **done** |
 | G | Rooms: reactions, host moderation | **done** |
-| H | Search: recent searches, suggestions, filters | planned |
+| H | Search: recent searches, suggestions, filters | **done** (filters already existed; live results serve as suggestions) |
 | I | Performance (virtualized long lists) and a second security pass | planned |
 | J | Docs, API reference, CHANGELOG, tests | ongoing |
 
@@ -116,3 +116,8 @@ listening is YouTube Music and Audius):
 - UI: floating reactions over the now-playing card, reaction bar, host menu per listener (Make host, Remove), delete buttons on chat messages, fatal-error screen when removed.
 - Bug fixed: chat auto-scroll used `scrollIntoView` and scrolled the whole page on every message.
 - Verified: realtime unit tests, extended `e2e/rooms.spec.ts` (delete message, reaction seen by the other listener, host handover both ways, removal with the removed listener told).
+
+### H — Search (done)
+- Found while auditing: the top-bar search updated the URL 250 ms after each keystroke and the results page then ran a YouTube search (100 quota units) for every partial query; the Rooms/Battles song picker did the same. Now Audius/OpenFy results stay live and YouTube runs only when the query settles. `world/search` accepts `audius=0` / `youtube=0`.
+- Recent searches (device-only, max 12, remove/clear) on the empty Search page. Type filters (All/Songs/Artists/Albums/Playlists/People) already existed; live results while typing act as suggestions.
+- Verified: new `e2e/search.spec.ts` (one YouTube request for a query typed letter by letter; recent search shown and removed).

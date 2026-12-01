@@ -11,6 +11,12 @@ export const GET = route({ auth: "optional", scope: "read", limit: { name: "worl
   if (q.length < 2 || q.length > 120) throw badRequest("Search for 2–120 characters");
   const wantYt = req.nextUrl.searchParams.get("youtube") !== "0" && !!env.youtubeApiKey;
   const allowNew = () => rateLimit(`yt-search:${user?.id ?? ip}`, user ? 30 : 10, 3600).ok;
-  const [audius, youtube] = await Promise.all([search(q), wantYt ? youtubeSearch(q, allowNew).catch(() => []) : Promise.resolve(null)]);
+  // `audius=0` asks for YouTube only (the search page fetches Audius live while typing and
+  // YouTube — 100 quota units per search — only once the query has settled).
+  const wantAudius = req.nextUrl.searchParams.get("audius") !== "0";
+  const [audius, youtube] = await Promise.all([
+    wantAudius ? search(q) : Promise.resolve({ tracks: [], artists: [], playlists: [] }),
+    wantYt ? youtubeSearch(q, allowNew).catch(() => []) : Promise.resolve(null),
+  ]);
   return { ...audius, youtube, youtubeAvailable: youtubeSearchAvailable() };
 });
