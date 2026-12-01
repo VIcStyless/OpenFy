@@ -116,8 +116,8 @@ Metadata only (oEmbed / YouTube Data API); playback happens in the providers' of
 ## Realtime (Rooms)
 1. `POST /api/v1/rooms/:code/token` → `{ token, url }` (valid 2 h).
 2. Connect with Socket.IO: `io(url, { auth: { token } })`.
-3. Receive `room:state` (full state + `serverTime`) and `room:error`.
-4. Emit `queue:add {trackId}`, `queue:vote {itemId}`, `queue:remove {itemId}`, `playback:play|pause|skip`, `playback:seek {positionMs}`, `room:settings {everyoneControls}`, `chat:send {text}`, `time:ping` (ack → server time).
+3. Receive `room:state` (full state + `serverTime`), `room:error` (`fatal: true` when the host removed you) and `room:reaction` (`{ id, userId, username, emoji, at }`, not stored).
+4. Emit `queue:add {trackId}`, `queue:vote {itemId}`, `queue:remove {itemId}`, `playback:play|pause|skip`, `playback:seek {positionMs}`, `room:settings {everyoneControls}`, `chat:send {text}`, `chat:delete {messageId}` (own messages; host: any), `reaction:send {emoji}` (one of `ROOM_REACTIONS`), `room:host {userId}` and `member:kick {userId}` (host only; removed members can't rejoin while the room exists), `time:ping` (ack → server time).
 
 ## Example
 ```bash

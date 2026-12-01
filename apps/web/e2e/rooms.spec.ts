@@ -35,10 +35,33 @@ test("two listeners share a synchronized room queue in real time", async ({ brow
   await host.getByRole("button", { name: "Skip" }).click();
   await expect(guest.getByRole("heading", { name: "Relay 9" })).toBeVisible();
 
-  // Chat.
+  // Chat, and the host can delete any message.
   await guest.getByLabel("Chat message").fill("hello from e2e");
   await guest.keyboard.press("Enter");
   await expect(host.getByText("hello from e2e")).toBeVisible();
+  await host.getByText("hello from e2e").hover();
+  await host.getByRole("button", { name: "Delete message" }).click();
+  await expect(guest.getByText("hello from e2e")).toHaveCount(0);
+
+  // Reactions float up for everyone.
+  await guest.getByRole("button", { name: "React 🔥" }).click();
+  await expect(host.locator("span[title]").filter({ hasText: "🔥" }).first()).toBeVisible();
+
+  // Host hands the room over, gets it back, then removes the guest (who can't rejoin).
+  const guestName = await guest.evaluate(() => fetch("/api/v1/me").then((r) => r.json()).then((d) => d.user.displayName as string));
+  await host.getByRole("button", { name: `Options for ${guestName}` }).click();
+  await host.getByRole("menuitem", { name: "Make host" }).click();
+  await expect(guest.getByRole("button", { name: "Skip" })).toBeVisible();
+  await expect(host.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  const hostName = await host.evaluate(() => fetch("/api/v1/me").then((r) => r.json()).then((d) => d.user.displayName as string));
+  await guest.getByRole("button", { name: `Options for ${hostName}` }).click();
+  await guest.getByRole("menuitem", { name: "Make host" }).click();
+  await expect(host.getByRole("button", { name: "Skip" })).toBeVisible();
+  host.once("dialog", (d) => void d.accept());
+  await host.getByRole("button", { name: `Options for ${guestName}` }).click();
+  await host.getByRole("menuitem", { name: "Remove from room" }).click();
+  await expect(guest.getByText("The host removed you from this room").first()).toBeVisible();
+  await expect(host.getByText(/1 listening/)).toBeVisible();
 
   host.once("dialog", (d) => d.accept());
   await host.getByRole("button", { name: "Close room" }).click();

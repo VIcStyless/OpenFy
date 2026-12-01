@@ -55,7 +55,7 @@ listening is YouTube Music and Audius):
 | D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | **done** |
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | **done** |
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | **done** |
-| G | Rooms: reactions, host moderation | planned |
+| G | Rooms: reactions, host moderation | **done** |
 | H | Search: recent searches, suggestions, filters | planned |
 | I | Performance (virtualized long lists) and a second security pass | planned |
 | J | Docs, API reference, CHANGELOG, tests | ongoing |
@@ -109,3 +109,10 @@ listening is YouTube Music and Audius):
 - Bug fixed while testing: menus closed on any scroll event on the page (also broke menus while lyrics auto-scrolled); now close only when their button moves.
 - Verified: typecheck, unit tests, new `e2e/playlist-tools.spec.ts` (folder, history + restore, M3U/JSON export, JSON round-trip import, text import with an unsupported link), migration applied on dev.
 - Flaky plugin test investigated: real race in the plugin host (events emitted before a slow-loading plugin subscribed were lost). `events.subscribe` now delivers the current track/state immediately. Plugin test passes repeatedly.
+
+### G — Listening Rooms (done)
+- Room state machine (`apps/realtime/src/rooms.ts`): `kick` (host only, banned for the room's lifetime), `transferHost`, `deleteMessage` (author or host), `react` (members only, fixed emoji set `ROOM_REACTIONS` in shared). 4 new unit tests (9 total).
+- Socket events `member:kick` (disconnects all of the member's sockets with a fatal error), `room:host`, `chat:delete`, `reaction:send` → ephemeral `room:reaction` (rate-limited with the socket bucket).
+- UI: floating reactions over the now-playing card, reaction bar, host menu per listener (Make host, Remove), delete buttons on chat messages, fatal-error screen when removed.
+- Bug fixed: chat auto-scroll used `scrollIntoView` and scrolled the whole page on every message.
+- Verified: realtime unit tests, extended `e2e/rooms.spec.ts` (delete message, reaction seen by the other listener, host handover both ways, removal with the removed listener told).

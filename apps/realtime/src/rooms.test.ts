@@ -81,3 +81,50 @@ describe("room tokens", () => {
     expect(verifyRoomToken(signRoomToken({ ...payload, exp: Date.now() - 1 }, secret), secret)).toBeNull();
   });
 });
+
+describe("Room moderation and reactions", () => {
+  const setup = () => {
+    const r = new Room("MOD123", "Mod", "host", () => undefined);
+    r.join({ userId: "host", username: "h", displayName: "H" });
+    r.join({ userId: "u2", username: "u2", displayName: "U2" });
+    r.join({ userId: "u3", username: "u3", displayName: "U3" });
+    return r;
+  };
+
+  it("lets only the host remove people, and keeps them out", () => {
+    const r = setup();
+    expect(() => r.kick("u2", "u3")).toThrow(/Only the host/);
+    expect(() => r.kick("host", "host")).toThrow(/yourself/);
+    r.kick("host", "u2");
+    expect(r.state.members.map((m) => m.userId)).toEqual(["host", "u3"]);
+    expect(() => r.join({ userId: "u2", username: "u2", displayName: "U2" })).toThrow(/removed you/);
+  });
+
+  it("hands the room over to another member", () => {
+    const r = setup();
+    expect(() => r.transferHost("u2", "u3")).toThrow(/Only the host/);
+    r.transferHost("host", "u3");
+    expect(r.state.hostId).toBe("u3");
+    expect(r.state.members.find((m) => m.isHost)?.userId).toBe("u3");
+    expect(() => r.setEveryoneControls("host", true)).toThrow(/Only the host/);
+    r.setEveryoneControls("u3", true);
+  });
+
+  it("lets authors and the host delete chat messages", () => {
+    const r = setup();
+    r.chat("u2", "u2", "hello");
+    r.chat("u3", "u3", "spam");
+    const [hello, spam] = r.state.chat;
+    expect(() => r.deleteMessage("u3", hello!.id)).toThrow(/your own/);
+    r.deleteMessage("u2", hello!.id);
+    r.deleteMessage("host", spam!.id);
+    expect(r.state.chat).toHaveLength(0);
+  });
+
+  it("accepts known reactions from members only", () => {
+    const r = setup();
+    expect(r.react("u2", "u2", "🔥")).toMatchObject({ userId: "u2", emoji: "🔥" });
+    expect(() => r.react("u2", "u2", "<script>")).toThrow(/Unknown reaction/);
+    expect(() => r.react("stranger", "s", "🔥")).toThrow(/Join the room/);
+  });
+});

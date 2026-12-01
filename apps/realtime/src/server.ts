@@ -124,6 +124,30 @@ io.on("connection", (socket: Socket) => {
   handle("playback:skip", () => room!.skip(u.userId));
   handle("room:settings", (p) => room!.setEveryoneControls(u.userId, Boolean(p.everyoneControls)));
   handle("chat:send", (p) => room!.chat(u.userId, u.username, String(p.text ?? "")));
+  handle("chat:delete", (p) => room!.deleteMessage(u.userId, String(p.messageId ?? "")));
+  handle("member:kick", (p) => {
+    const target = String(p.userId ?? "");
+    room!.kick(u.userId, target);
+    // Disconnect every connection of the removed member from this room.
+    for (const id of io.sockets.adapter.rooms.get(u.code) ?? []) {
+      const s = io.sockets.sockets.get(id);
+      if ((s?.data.user as RoomTokenPayload | undefined)?.userId === target) {
+        s!.emit("room:error", { message: "The host removed you from this room", fatal: true });
+        s!.disconnect(true);
+      }
+    }
+  });
+  handle("room:host", (p) => room!.transferHost(u.userId, String(p.userId ?? "")));
+  // Reactions are ephemeral: broadcast, not stored (and not counted as a state change).
+  socket.on("reaction:send", (p: unknown) => {
+    if (++bucket > 30) return;
+    try {
+      const emoji = String((p as { emoji?: unknown } | null)?.emoji ?? "");
+      io.to(u.code).emit("room:reaction", room!.react(u.userId, u.username, emoji));
+    } catch (e) {
+      socket.emit("room:error", { message: (e as Error).message });
+    }
+  });
   socket.on("time:ping", (_: unknown, ack?: (t: number) => void) => ack?.(Date.now()));
 
   socket.on("disconnect", () => {

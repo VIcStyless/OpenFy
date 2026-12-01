@@ -6,6 +6,9 @@ export const APP_VERSION = "1.1.1";
 export const REPO_URL = "https://github.com/VIcStyless/OpenFy";
 export const TAGLINE = "Music belongs to everyone.";
 
+/** Emoji reactions in Listening Rooms (shown briefly to everyone, never stored). */
+export const ROOM_REACTIONS = ["🔥", "❤️", "👏", "😂", "😮", "🎉", "💃", "🙌"] as const;
+
 export const GENRES = [
   { slug: "lofi", name: "Lo-Fi", hue: 28 },
   { slug: "synthwave", name: "Synthwave", hue: 300 },

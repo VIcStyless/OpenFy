@@ -1,12 +1,14 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 // OpenFy Rooms — synchronized listening. The server owns the clock; each client corrects drift.
-import type { RoomState, TrackDTO, WorldTrackDTO } from "@openfy/shared";
-import { ChevronUp, Copy, Crown, LogOut, Pause, Play, Search, Send, SkipForward, Trash2, Users } from "lucide-react";
+import { ROOM_REACTIONS, type RoomState, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronUp, Copy, Crown, LogOut, Pause, Play, Search, Send, SkipForward, Trash2, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import { Menu } from "@/components/music";
 import { Badge, Button, Cover, Empty, IconButton, Skeleton, Switch, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
@@ -25,6 +27,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
   const [status, setStatus] = useState<"connecting" | "live" | "error">("connecting");
   const [errMsg, setErrMsg] = useState("");
   const [synced, setSynced] = useState(true);
+  const [reactions, setReactions] = useState<{ id: string; emoji: string; username: string; x: number }[]>([]);
   const socket = useRef<Socket | null>(null);
   const offset = useRef(0); // serverNow - clientNow
   const stateRef = useRef<State | null>(null);
@@ -49,7 +52,14 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
         });
         s.on("connect_error", (e) => { setStatus("error"); setErrMsg(e.message === "unauthorized" ? "Your room pass expired — reload the page." : "Can't reach the realtime server. Is it running?"); });
         s.on("room:state", (st: State) => setState(st));
-        s.on("room:error", ({ message }: { message: string }) => toast.error(message));
+        s.on("room:error", ({ message, fatal }: { message: string; fatal?: boolean }) => {
+          toast.error(message);
+          if (fatal) { setStatus("error"); setErrMsg(message); }
+        });
+        s.on("room:reaction", (r: { id: string; emoji: string; username: string }) => {
+          setReactions((list) => [...list.slice(-24), { ...r, x: 10 + Math.random() * 80 }]);
+          setTimeout(() => setReactions((list) => list.filter((x) => x.id !== r.id)), 2600);
+        });
       })
       .catch((e) => { setStatus("error"); setErrMsg(e instanceof Error ? e.message : "Couldn't join"); });
     return () => { alive = false; s?.disconnect(); socket.current = null; usePlayer.setState({ autoplayRadio: prevAutoplay }); };
@@ -117,6 +127,14 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <div className="hairline relative overflow-hidden rounded-3xl bg-card p-5">
+            <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+              <AnimatePresence>
+                {reactions.map((r) => (
+                  <motion.span key={r.id} initial={{ opacity: 0, y: 0, scale: 0.6 }} animate={{ opacity: [0, 1, 1, 0], y: -180, scale: 1.2 }} exit={{ opacity: 0 }} transition={{ duration: 2.4, ease: "easeOut" }}
+                    className="absolute bottom-4 text-3xl drop-shadow-lg" style={{ left: `${r.x}%` }} title={r.username}>{r.emoji}</motion.span>
+                ))}
+              </AnimatePresence>
+            </div>
             {cur ? (
               <div className="flex flex-col items-center gap-5 sm:flex-row">
                 <Cover src={cur.coverUrl} alt="" className="size-40 shrink-0 shadow-2xl" rounded="rounded-2xl" />
@@ -134,15 +152,25 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
                 </div>
               </div>
             ) : <Empty title="Silence…">Add a track below to get the room started.</Empty>}
+            <div className="relative z-20 mt-4 flex flex-wrap justify-center gap-1 border-t border-line pt-3 sm:justify-start" role="group" aria-label="React">
+              {ROOM_REACTIONS.map((e) => (
+                <button key={e} onClick={() => emit("reaction:send", { emoji: e })} aria-label={`React ${e}`} className="grid size-9 place-items-center rounded-full text-lg transition hover:scale-125 hover:bg-white/[0.08] active:scale-95">{e}</button>
+              ))}
+            </div>
           </div>
           <RoomQueue state={state} me={me?.id ?? ""} canControl={canControl} emit={emit} />
         </div>
         <div className="space-y-6">
           <AddTrack emit={emit} />
-          <Chat state={state} emit={emit} />
+          <Chat state={state} emit={emit} me={me?.id ?? ""} isHost={isHost} />
           <div className="hairline rounded-3xl bg-card p-4">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Users className="size-4" />Listeners</h3>
-            <div className="flex flex-wrap gap-2">{state.members.map((m) => <span key={m.userId} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-xs">{m.isHost && <Crown className="size-3 text-amber-300" />}{m.displayName}</span>)}</div>
+            <div className="flex flex-wrap gap-2">{state.members.map((m) => <span key={m.userId} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] py-1 pl-3 pr-1 text-xs">{m.isHost && <Crown className="size-3 text-amber-300" />}{m.displayName}{isHost && m.userId !== me?.id ? (
+              <Menu label={`Options for ${m.displayName}`} items={[
+                { label: "Make host", icon: <Crown />, onClick: () => emit("room:host", { userId: m.userId }) },
+                { label: "Remove from room", icon: <UserX />, danger: true, onClick: () => { if (confirm(`Remove ${m.displayName} from this room? They won't be able to rejoin while it's open.`)) emit("member:kick", { userId: m.userId }); } },
+              ]} />
+            ) : <span className="w-2" />}</span>)}</div>
           </div>
         </div>
       </div>
@@ -185,17 +213,22 @@ function AddTrack({ emit }: { emit: (e: string, p?: Record<string, unknown>) => 
   );
 }
 
-function Chat({ state, emit }: { state: State; emit: (e: string, p?: Record<string, unknown>) => void }) {
+function Chat({ state, emit, me, isHost }: { state: State; emit: (e: string, p?: Record<string, unknown>) => void; me: string; isHost: boolean }) {
   const [text, setText] = useState("");
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [state.chat.length]);
+  const box = useRef<HTMLDivElement>(null);
+  // Keep the newest message in view by scrolling the chat itself (not the whole page).
+  useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [state.chat.length]);
   return (
     <div className="hairline flex h-80 flex-col rounded-3xl bg-card p-4">
       <h3 className="mb-2 text-sm font-semibold">Chat</h3>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto text-sm" aria-live="polite">
+      <div ref={box} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto text-sm" aria-live="polite">
         {!state.chat.length && <p className="text-muted">Say hi 👋</p>}
-        {state.chat.map((m) => <p key={m.id} className="break-words"><span className="font-semibold text-accent">{m.username}</span> {m.text}</p>)}
-        <div ref={end} />
+        {state.chat.map((m) => (
+          <p key={m.id} className="group flex items-start gap-1 break-words">
+            <span className="min-w-0 flex-1"><span className="font-semibold text-accent">{m.username}</span> {m.text}</span>
+            {(m.userId === me || isHost) && <button onClick={() => emit("chat:delete", { messageId: m.id })} aria-label="Delete message" className="shrink-0 rounded p-0.5 text-muted opacity-0 transition hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3.5" /></button>}
+          </p>
+        ))}
       </div>
       <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { emit("chat:send", { text }); setText(""); } }}>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Message" aria-label="Chat message" className="h-10 flex-1 rounded-xl bg-white/[0.06] px-3 text-sm outline-none ring-1 ring-line focus:ring-accent" />
