@@ -80,7 +80,16 @@ export function Cover({ src, alt, className, rounded = "rounded-lg", priority }:
       {resolved && (
         // Covers are tiny SVGs or user-uploaded images served from our own origin.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={resolved} alt={alt} loading={priority ? "eager" : "lazy"} decoding="async" draggable={false} className="size-full object-cover" />
+        <img
+          src={resolved}
+          alt={alt}
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          draggable={false}
+          className="size-full object-cover"
+          // Third-party artwork (e.g. an Audius content node that is down): fall back to generated art.
+          onError={() => { if (!resolved.startsWith("/api/v1/art/")) setResolved(`/api/v1/art/album/${encodeURIComponent((alt || src).slice(0, 60))}`); }}
+        />
       )}
     </div>
   );
