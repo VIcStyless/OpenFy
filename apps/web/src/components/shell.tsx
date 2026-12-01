@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
+import { APP_VERSION, REPO_URL, TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
   BarChart3, Bell, Globe2, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
@@ -264,9 +264,9 @@ export function Footer() {
   return (
     <footer className="mt-16 border-t border-line pt-8 pb-4 text-xs text-muted">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p>OpenFy 1.1 — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
+        <p>OpenFy {APP_VERSION.split(".").slice(0, 2).join(".")} — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
         <div className="flex gap-4">
-          <a href="https://github.com/VIcStyless/OpenFy" target="_blank" rel="noreferrer" className="hover:text-fg">Source code</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-fg">Source code</a>
           <Link href="/premium" className="hover:text-fg">Premium</Link>
           <Link href="/settings#developer" className="hover:text-fg">API</Link>
           <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer" className="hover:text-fg">License</a>

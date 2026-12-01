@@ -69,6 +69,12 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/recommendations/vibe?q=` | Text → ranked tracks |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
 
+### Lyrics
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/lyrics?trackId=` | Lyrics for an OpenFy track: the artist's own lyrics, else a lookup. |
+| GET | `/lyrics?title=&artist=[&album=][&duration=]` | Lookup for any song (world catalog, YouTube, local files). Returns `{ lyrics: { source, synced: [{ timeMs, text }] \| null, plain, instrumental, durationSec } \| null, lookup }`. `503` when the lyrics service can't be reached. Rate limited (240/h). |
+
 ### YouTube & SoundCloud
 Metadata only (oEmbed / YouTube Data API); playback happens in the providers' official embedded players.
 

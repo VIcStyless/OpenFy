@@ -1,0 +1,72 @@
+# OpenFy transformation — audit, plan and progress
+
+Working branch: `next/transformation` (from `main` at v1.1.1). This document is the checkpoint log:
+each workstream is committed only after type checking, unit tests, a production build and the
+relevant browser tests pass. Anything not finished is listed under "Not started / next".
+
+## 1. Architecture map (as audited)
+
+| Layer | Where | Notes |
+|---|---|---|
+| Web app | `apps/web` (Next.js 15 App Router, React 19, Tailwind v4) | Route groups `(app)` (shell: sidebar, top bar, player bar, embed dock) and `(auth)`. Client state in zustand (`lib/player.ts`, `lib/stores.ts`), data with SWR (`lib/api.ts`). |
+| API | `apps/web/src/app/api/v1/**` + `server/http.ts` | `route()` wrapper: auth (session cookie or scoped API token), RBAC permission, Origin-based CSRF check, per-route rate limits, zod bodies, JSON errors. Services in `server/services/*`. |
+| Database | `packages/database` (Prisma, PostgreSQL; embedded PGlite for dev and the Fly instance) | 4 migrations. Catalog (Artist/Album/Track), social (Follow, Room, Battle, Notification, Report), world catalog cache (WorldTrack, WorldPlay, WorldFollow), external items, uploads, audit/error logs. |
+| Audio | `packages/audio-engine` | Two `<audio>` decks → Web Audio graph (10-band EQ → optional compressor → master → analyser). Crossfade between decks, rate, volume curve. Lazily created on first gesture. |
+| Player state | `apps/web/src/lib/player.ts` | Queue, shuffle/repeat, radio continuation, persistence (localStorage), Media Session, play reporting (catalog plays, world plays), routing to the engine (catalog/local/Audius) or to the embeds (YouTube/SoundCloud via `lib/embeds.ts`). |
+| Embedded players | `lib/embeds.ts`, `components/embed-dock.tsx`, `lib/embed-slot.ts` | Official YouTube/SoundCloud iframes, never moved in the DOM; the dock is positioned over places the layout reserves (Now Playing slot, player column, mobile strip). |
+| World catalog | `server/services/world.ts` | Audius API (full streams) + YouTube Data API (charts, search with a daily budget, artist uploads). Results cached in-process; WorldTrack rows store metadata for playlists/plays. |
+| Intelligence | `packages/shared/src/algorithms/*`, `server/services/recs.ts` | DNA, Discover, Radio, Mix (Camelot/BPM/energy), Vibe (EN/ES text → features), smart playlists, Wrapped/stats. Pure functions with unit tests. |
+| Realtime | `apps/realtime` (Socket.IO) | Listening Rooms: in-memory room state, server clock sync, host/everyone controls, voting queue, chat. Joins with a short-lived HMAC token from the web app. |
+| Plugins | `packages/plugins`, `lib/plugins.ts`, `plugins/*` | Sandboxed iframes (`allow-scripts`, CSP `default-src 'none'`), postMessage RPC checked against user-granted permissions. |
+| Local library | `lib/local-db.ts` | IndexedDB (files, covers, tracks, playlists, private history), `music-metadata` for tags and artwork. Never uploaded. |
+| Deploy | `fly.toml`, `infrastructure/docker`, `scripts/fly-start.mjs` | One Fly machine: embedded Postgres on a volume, migrations + production init at boot, edge proxy for web + realtime on one port. |
+
+## 2. Audit findings (verified in code)
+
+Working and solid: authentication/session handling, CSRF/RBAC/token scopes, rate limiting,
+storage key validation (no path traversal), outbound fetch allow-lists (no SSRF), escaped
+generated SVG with its own strict CSP, CSP for the app, plugin sandbox, honest "coming soon"
+for paid plans (no fake buttons found; no TODO/mock markers in production code).
+
+Gaps that matter for the live product (production runs without the demo catalog, so almost all
+listening is YouTube Music and Audius):
+
+1. **Intelligence ignores the world catalog.** DNA, Discover, Vibe, Mix and catalog Radio only
+   read OpenFy catalog tracks and catalog plays. On the live instance they are empty.
+2. **Lyrics only exist for catalog tracks** that have a `lyrics` text field, and are never
+   synced. YouTube/Audius/local songs show "not available".
+3. **No light theme and no personalization beyond 4 dark token sets.** ~100 hard-coded
+   `white` overlays assume a dark background.
+4. **Not installable** (no web app manifest, no service worker).
+5. **Player gaps**: no stereo balance/mono/bass control, no saved custom EQ profiles, no
+   gapless hand-off, plain random shuffle, 3 visualizer styles, no shortcut reference.
+6. **Playlists**: no folders, no export/import, no version history.
+7. **Rooms**: no reactions, no host moderation (remove/ban), room state is in memory only.
+8. **Search**: no recent searches or suggestions; no type filters.
+9. Large libraries render every row (no virtualization) — local libraries of thousands of files.
+
+## 3. Plan (workstreams, in order)
+
+| # | Workstream | Status |
+|---|---|---|
+| A | Synced lyrics for every source (LRCLIB, server-side, cached, can be disabled); lyrics view with follow-along and tap-to-seek; lyrics on Now Playing | **done** |
+| B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | planned |
+| C | Personalization: light themes, custom accent, compact density, theme import/export | planned |
+| D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | planned |
+| E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | planned |
+| F | Playlists: folders, M3U/XSPF/JSON export, import, version history | planned |
+| G | Rooms: reactions, host moderation | planned |
+| H | Search: recent searches, suggestions, filters | planned |
+| I | Performance (virtualized long lists) and a second security pass | planned |
+| J | Docs, API reference, CHANGELOG, tests | ongoing |
+
+## 4. Progress log
+
+(Each entry: what changed, how it was verified.)
+
+### A — Synced lyrics (done)
+- `packages/shared/src/lyrics.ts`: LRC parser (multi-timestamps, `[offset]`, enhanced word tags), binary-search line lookup, title/artist clean-up for lookups. 8 unit tests.
+- `server/services/lyrics.ts` + `GET /api/v1/lyrics`: artist lyrics first, then LRCLIB (`/get` exact signature, then `/search` with best-version scoring), 24 h cache (6 h for misses), in-flight de-duplication, 7 s timeout, 503 on outage, rate limit 240/h, `LYRICS_PROVIDER=none` switch.
+- `components/lyrics.tsx`: follow-along (rAF-interpolated position, works with YouTube's 250 ms polling), tap-to-seek, manual scroll pauses following, per-song timing offset, mismatched-recording detection, embedded tags for local files (USLT/SYLT via music-metadata, on device), opt-in online lookup for local files, skeleton/empty/error/instrumental states.
+- Now Playing lyrics view (beside art/video on desktop, below on phones, full screen); global side panel hidden on Now Playing.
+- Verified: typecheck, 39 unit tests, production build, 19/19 browser tests (new `e2e/lyrics.spec.ts`), manual screenshots on desktop and phone with live YouTube chart songs.

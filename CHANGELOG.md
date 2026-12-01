@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files. The current line is highlighted and follows the music (smooth timing even with YouTube's player), tapping a line jumps there, scrolling by hand pauses following, and each song's timing can be nudged earlier or later. Lyrics come from the artist, from a local file's own tags (read on your device), or from the open LRCLIB database through the OpenFy server (your IP never reaches it; local files only when you opt in). Timed lyrics made for a different recording (e.g. a music video with an intro) are shown untimed unless you ask for the timing anyway. Turn lookups off with `LYRICS_PROVIDER=none`.
+- **Lyrics view on Now Playing**: lyrics beside the cover art or the YouTube video on large screens, under it on phones, also in full screen.
+
+### Changed
+- Now Playing no longer opens the global side panel next to its own queue/sound/details panel.
+
 ## 1.1.1 — 2026-12-01
 
 ### Changed

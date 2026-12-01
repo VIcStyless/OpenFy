@@ -8,12 +8,13 @@ import {
   ChevronDown, Gauge, Info, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Moon, Trash2, Volume1, Volume2, VolumeX, X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useApi } from "@/lib/api";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
 import { ProviderDot, useDockState } from "./embed-dock";
+import { LyricsView } from "./lyrics";
 import { useEmbedSlot } from "@/lib/embed-slot";
 import { LikeButton, Menu } from "./music";
 import { toast } from "@/lib/toast";
@@ -295,15 +296,17 @@ export function RightPanel() {
   const panel = usePlayer((s) => s.panel);
   const setPanel = usePlayer((s) => s.setPanel);
   const { ext, slotted } = useDockState();
-  // While a YouTube/SoundCloud song plays, the panels live in the player column instead.
-  if (!panel || (ext && !slotted)) return null;
+  const path = usePathname();
+  // While a YouTube/SoundCloud song plays, the panels live in the player column instead; Now
+  // Playing has its own queue, sound, details and lyrics.
+  if (!panel || (ext && !slotted) || path === "/now-playing") return null;
   return (
     <aside className="glass hairline m-2 ml-0 hidden w-80 shrink-0 flex-col overflow-hidden rounded-2xl xl:flex">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-sm font-semibold capitalize">{panel === "details" ? "Track details" : panel}</h2>
         <IconButton label="Close panel" size="sm" onClick={() => setPanel(null)}><X className="size-4" /></IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <LyricsView /> : <DetailsView />}</div>
+      <div className={cn("min-h-0 flex-1 p-3", panel === "lyrics" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <CurrentLyrics /> : <DetailsView />}</div>
     </aside>
   );
 }
@@ -343,7 +346,7 @@ export function EmbedColumn() {
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <LyricsView /> : <DetailsView />}</div>
+        <div className={cn("min-h-0 flex-1 p-3", panel === "lyrics" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <CurrentLyrics /> : <DetailsView />}</div>
       </div>
     </motion.aside>
   );
@@ -414,18 +417,9 @@ function QueueRow({ t, active, onPlay, onRemove, dim }: { t: ReturnType<typeof c
   );
 }
 
-function LyricsView() {
+function CurrentLyrics() {
   const track = usePlayer(currentTrack);
-  const { data } = useApi<{ track: TrackDTO & { lyrics: string | null } }>(track?.source === "catalog" ? `tracks/${track.id}` : null);
-  if (!track) return <p className="p-2 text-sm text-muted">Nothing playing.</p>;
-  if (track.source === "local") return <p className="p-2 text-sm text-muted">Lyrics aren't available for local files yet.</p>;
-  if (isRemote(track)) return <p className="p-2 text-sm text-muted">Lyrics aren&apos;t available for {PROVIDER_LABEL[track.source]} items.</p>;
-  const lyrics = data?.track.lyrics;
-  return lyrics ? (
-    <pre className="whitespace-pre-wrap p-2 font-sans text-lg font-semibold leading-relaxed text-fg/90">{lyrics}</pre>
-  ) : (
-    <div className="space-y-2 p-2 text-sm text-muted"><p className="text-base font-semibold text-fg">No lyrics for this track</p><p>It may be instrumental, or the artist hasn't added lyrics yet.</p></div>
-  );
+  return <LyricsView track={track} className="h-full" />;
 }
 
 export function DetailsView() {

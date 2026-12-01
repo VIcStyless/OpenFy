@@ -25,4 +25,6 @@ export const env = {
   paymentsProvider: process.env.PAYMENTS_PROVIDER ?? "demo",
   /** Optional YouTube Data API v3 key: enables YouTube search on the YouTube & SoundCloud page. */
   youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
+  /** Where lyrics for songs without artist-provided lyrics come from: "lrclib" (default) or "none". */
+  lyricsProvider: (process.env.LYRICS_PROVIDER === "none" ? "none" : "lrclib") as "lrclib" | "none",
 };

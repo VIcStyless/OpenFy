@@ -3,10 +3,11 @@
 // Expanded player + full-screen mode + OpenFy Visualizer.
 import { PROVIDER_LABEL } from "@openfy/shared";
 import { motion } from "framer-motion";
-import { ChevronDown, Maximize, Minimize, Radio } from "lucide-react";
+import { ChevronDown, Maximize, MicVocal, Minimize, Radio } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { LyricsView } from "@/components/lyrics";
 import { LikeButton } from "@/components/music";
 import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeControl } from "@/components/player-bar";
 import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
@@ -26,6 +27,26 @@ function NowPlayingInner() {
   const [mode, setMode] = useState<VizMode>("radial");
   const [side, setSide] = useState<"queue" | "sound" | "details">("queue");
   const [fs, setFs] = useState(false);
+  // "lyrics" shows the lyrics beside the art (or the YouTube video, which stays visible).
+  const [view, setView] = useState<"art" | "lyrics">("art");
+  useEffect(() => {
+    try { if (localStorage.getItem("ofy-np-view") === "lyrics") setView("lyrics"); } catch { /* storage unavailable */ }
+  }, []);
+  const toggleView = () => {
+    const v = view === "art" ? "lyrics" : "art";
+    setView(v);
+    try { localStorage.setItem("ofy-np-view", v); } catch { /* storage unavailable */ }
+  };
+  const lyricsOn = view === "lyrics";
+  // One lyrics view at a time: beside the art on large screens, under it on small ones.
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   useEffect(() => { if (me?.settings.visualizer) setMode(me.settings.visualizer); }, [me]);
   useEffect(() => {
@@ -60,17 +81,20 @@ function NowPlayingInner() {
       <div className="flex items-center justify-between py-2">
         <IconButton label="Close" onClick={() => (fs ? document.exitFullscreen() : router.back())}><ChevronDown className="size-5" /></IconButton>
         {yt ? <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">YouTube Music</span> : <Tabs<VizMode> value={mode} onChange={setMode} tabs={[{ id: "radial", label: "Radial" }, { id: "bars", label: "Bars" }, { id: "wave", label: "Wave" }]} />}
-        <IconButton label={fs ? "Exit full screen" : "Full screen"} onClick={() => (fs ? void document.exitFullscreen() : enterFs())}>{fs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}</IconButton>
+        <div className="flex items-center gap-1">
+          <IconButton label={lyricsOn ? "Hide lyrics" : "Show lyrics"} active={lyricsOn} onClick={toggleView}><MicVocal className="size-5" /></IconButton>
+          <IconButton label={fs ? "Exit full screen" : "Full screen"} onClick={() => (fs ? void document.exitFullscreen() : enterFs())}>{fs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}</IconButton>
+        </div>
       </div>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-8 pb-10", fs ? "flex-1 grid-cols-1 items-center" : "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-8 pb-10", fs && "flex-1 items-center", lyricsOn ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12" : !fs && "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div className="flex flex-col items-center gap-6">
           {yt ? (
             // YouTube songs: the official player appears here, in place of the cover art.
-            <motion.div key={track.key} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.25, duration: 0.6 }} className="w-full max-w-[min(118vh,56rem)]">
+            <motion.div key={track.key} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.25, duration: 0.6 }} className={cn("w-full", lyricsOn ? "max-w-[min(80vh,40rem)]" : "max-w-[min(118vh,56rem)]")}>
               <div ref={slotRef} className="aspect-video w-full rounded-3xl bg-black/40" />
             </motion.div>
           ) : (
-          <div className="relative aspect-square w-full max-w-[min(70vh,34rem)]">
+          <div className={cn("relative aspect-square w-full", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}>
             {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
             <motion.div
               key={track.key}
@@ -83,6 +107,7 @@ function NowPlayingInner() {
             </motion.div>
           </div>
           )}
+          {lyricsOn && !desktop && <LyricsView track={track} variant="stage" className="h-[46vh] w-full" />}
           {isExternal(track) && (
             <p className="max-w-md text-center text-xs text-muted">
               {yt ? "YouTube Music songs play through YouTube's official player, shown above." : `Playing in ${PROVIDER_LABEL[track.source]}'s player (bottom right).`} The visualizer, equalizer and crossfade work with OpenFy uploads, Audius and your local files.
@@ -104,7 +129,9 @@ function NowPlayingInner() {
             </div>
           </div>
         </div>
-        {!fs && (
+        {lyricsOn && desktop ? (
+          <LyricsView track={track} variant="stage" className={cn("w-full self-start lg:sticky lg:top-4", fs ? "h-[calc(100dvh-9rem)]" : "h-[calc(100dvh-14rem)]")} />
+        ) : !fs && (
           <aside className="glass hairline h-fit rounded-3xl p-4">
             <Tabs<"queue" | "sound" | "details"> className="mb-4" value={side} onChange={setSide} tabs={[{ id: "queue", label: "Queue" }, { id: "sound", label: "Sound" }, { id: "details", label: "Details" }]} />
             <div className="max-h-[60vh] overflow-y-auto">{side === "queue" ? <QueueList /> : side === "sound" ? <SoundPanel /> : <DetailsView />}</div>
