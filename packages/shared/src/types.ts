@@ -105,6 +105,8 @@ export interface PlaylistDTO {
   saved?: boolean;
   canEdit?: boolean;
   smartRules?: SmartPlaylistRules | null;
+  /** Folder the owner groups this playlist under. */
+  folder?: string | null;
   /** OpenFy catalog entries only (kept for API compatibility). */
   tracks?: (TrackDTO & { entryId: string; addedAt: string })[];
   /** Every entry in order, OpenFy catalog and world catalog alike. */

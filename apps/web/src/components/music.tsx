@@ -54,11 +54,18 @@ export function Menu({ items, label = "More options", trigger }: { items: MenuIt
   useEffect(() => {
     if (!pos) return;
     const close = () => setPos(null);
+    // Close when the button actually moves (the menu would float away from it), not when
+    // something unrelated scrolls — e.g. lyrics following the music — or on a tiny settle scroll.
+    const start = btn.current?.getBoundingClientRect();
+    const onScroll = () => {
+      const r = btn.current?.getBoundingClientRect();
+      if (!r || !start || Math.abs(r.top - start.top) > 6 || Math.abs(r.left - start.left) > 6) close();
+    };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); window.removeEventListener("keydown", onKey); };
+    return () => { window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); window.removeEventListener("keydown", onKey); };
   }, [pos]);
   const open = () => {
     const r = btn.current!.getBoundingClientRect();

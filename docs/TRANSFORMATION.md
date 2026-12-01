@@ -54,7 +54,7 @@ listening is YouTube Music and Audius):
 | C | Personalization: light themes, custom accent, compact density, theme import/export | **done** |
 | D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | **done** |
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | **done** |
-| F | Playlists: folders, M3U/XSPF/JSON export, import, version history | planned |
+| F | Playlists: folders, M3U/XSPF/JSON export, import, version history | **done** |
 | G | Rooms: reactions, host moderation | planned |
 | H | Search: recent searches, suggestions, filters | planned |
 | I | Performance (virtualized long lists) and a second security pass | planned |
@@ -99,3 +99,13 @@ listening is YouTube Music and Audius):
 ### E — Installable app (done)
 - `app/manifest.ts` (standalone, icons 192/512 + maskable 512 generated from the logo, shortcuts), `public/sw.js` (cache-first for hashed build assets, icons and cover art; network-first pages with last-copy offline fallback; API and audio never cached; versioned caches with trimming), `/offline` page, `components/pwa.tsx` (production-only registration, install prompt button in the sidebar, offline/online notices).
 - Verified: `e2e/pwa.spec.ts` (manifest, icons, sw, offline page) on dev; against a production build (`next start`): service worker registered and controlling, visited page served offline, unvisited page → offline screen.
+
+### F — Playlists (done)
+- Migration `0005_playlist_folders_history`: `Playlist.folder`, `PlaylistRevision` (snapshot JSON, author, summary; cascade on delete).
+- `server/services/playlist-history.ts`: `withRevision` (baseline "Original version" before the first change, snapshot after each change, 50-version cap), restore (skips songs no longer available, records the restore itself). Wired into add/remove/move/rename/description.
+- `packages/shared/src/playlist-io.ts`: M3U/XSPF/CSV (formula-injection safe)/JSON export; import parser for OpenFy JSON, M3U, CSV by header names (Spotify-export style included), plain text and links; unsupported links reported. 7 unit tests.
+- Import service: exact refs verified (YouTube prefetched 50 per quota unit), "Artist - Title" matched against catalog → Audius → YouTube (max 15 searches, budgeted), max 100 searches/import, unmatched lines returned.
+- UI: export dialog, version history dialog with restore, import dialog (sidebar + Playlists page), folder field with suggestions, folder groups in the sidebar.
+- Bug fixed while testing: menus closed on any scroll event on the page (also broke menus while lyrics auto-scrolled); now close only when their button moves.
+- Verified: typecheck, unit tests, new `e2e/playlist-tools.spec.ts` (folder, history + restore, M3U/JSON export, JSON round-trip import, text import with an unsupported link), migration applied on dev.
+- Flaky plugin test investigated: real race in the plugin host (events emitted before a slow-loading plugin subscribed were lost). `events.subscribe` now delivers the current track/state immediately. Plugin test passes repeatedly.

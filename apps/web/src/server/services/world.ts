@@ -345,6 +345,14 @@ export async function verifyWorld(provider: "audius" | "youtube", id: string): P
   });
 }
 
+/** Fetches many YouTube songs at once (50 per unit of quota) so later per-song checks hit the cache. */
+export async function prefetchYoutube(ids: string[]) {
+  const todo = [...new Set(ids)].filter((id) => YT_ID.test(id) && !cache.has(`yt:${id}`));
+  if (!todo.length || !env.youtubeApiKey) return;
+  const songs = await videos(todo).catch(() => [] as WorldTrackDTO[]);
+  for (const s of songs) cache.set(`yt:${s.id}`, { at: Date.now(), ttl: 3600_000, value: s });
+}
+
 /** Verifies and stores (or refreshes) world items; returns their row ids in input order. */
 export async function upsertWorld(refs: { provider: "audius" | "youtube"; id: string }[]): Promise<string[]> {
   const unique = [...new Map(refs.map((r) => [`${r.provider}:${r.id}`, r])).values()];

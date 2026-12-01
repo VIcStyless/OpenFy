@@ -16,6 +16,9 @@
 - **New visualizers**: Spectrum (smooth log-frequency curve with falling peaks) and Particles, plus a Now Playing background that breathes with the bass.
 - New shortcuts: **0–9** jump to 0–90% of the song, **Y** toggles lyrics, **N** opens Now Playing. Lock-screen controls get ±10 s seeking and a live position bar.
 - The sleep timer fades the music out over its last 15 seconds instead of cutting it off.
+- **Playlist folders**: group your playlists into folders (Edit details → Folder); the sidebar shows them as collapsible groups.
+- **Playlist version history**: every add, removal, move, rename or description change saves a version; open *Version history* from the playlist menu to see who changed what and restore any earlier version (the current one stays in the history). Up to 50 versions per playlist.
+- **Export playlists** as M3U (media players), XSPF (VLC), CSV (spreadsheets, other services) or OpenFy JSON (exact backup), and **import** an OpenFy JSON file, an M3U/CSV file or a plain list of "Artist - Title" lines and links. Songs are matched with the OpenFy catalog, Audius and — within the server's YouTube search budget — YouTube Music; anything not found is listed so nothing is silently lost.
 - **Install OpenFy as an app** (desktop and mobile): web app manifest with regular and maskable icons, launcher shortcuts (Search, World catalog, Local files, Now playing), an "Install app" button where the browser supports it, and a service worker so the app opens offline — pages you've visited load from the device, others show an offline screen that points to your local files. API responses and audio are never cached by the service worker. You're told when you go offline and when you're back.
 - **Personal appearance** in Settings: theme previews, a custom accent colour (presets or any colour, with a warning when it's hard to read), interface size (compact, default, large), and theme **import/export** as JSON files. The saved look is applied before the page paints, so there's no flash of the default theme, and the mobile browser bar follows the theme.
 
@@ -26,6 +29,8 @@
 
 ### Fixed
 - The visualizer canvas on Now Playing extended over the visualizer tabs and swallowed clicks on them.
+- Plugins that finished loading after a song had started never learned what was playing until the next song; subscribing to player events now delivers the current track and state right away. (This was also the cause of an intermittent plugin test failure.)
+- Menus closed on any scroll anywhere on the page (so lyrics following the music or a tiny settle scroll after the click closed them); they now close only when their button actually moves.
 - A brief Audius or YouTube hiccup could leave world-catalog sections (playlists, artists, the YouTube chart) empty for up to an hour, because the partial answer was cached; partial answers are now retried after a minute.
 
 ### Security

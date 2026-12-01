@@ -199,6 +199,11 @@ export class PluginHost {
       if (!perm) throw new Error(`Unknown event ${ev}`);
       if (!p.granted.has(perm)) throw new Error(`Permission "${perm}" not granted`);
       p.subscriptions.add(ev);
+      // Deliver the current value right away, so a plugin that starts mid-song is in sync
+      // instead of waiting for the next change.
+      const now = this.handlers.getPlayerState();
+      const initial = ev === "trackChange" ? now.track : ev === "stateChange" ? { status: now.playing ? "playing" : "paused" } : undefined;
+      if (initial) queueMicrotask(() => p.frame.contentWindow?.postMessage({ __openfy: 1, type: "event", event: ev, payload: initial }, "*"));
       return true;
     }
     const perm = METHOD_PERMISSIONS[method];

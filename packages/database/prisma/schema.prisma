@@ -70,6 +70,7 @@ model User {
   artistProfile Artist?
   auditLogs     AuditLog[]
   playlistAdds  PlaylistTrack[]
+  playlistRevisions PlaylistRevision[] @relation("PlaylistRevisionAuthor")
   externalTracks ExternalTrack[]
   worldPlays     WorldPlay[]
   worldFollows   WorldFollow[]
@@ -261,13 +262,31 @@ model Playlist {
   hue             Int             @default(262)
   /// Present for smart playlists: { match: "all"|"any", rules: [...], limit, sort }
   smartRules      Json?
+  /// Folder name the owner groups this playlist under (null = no folder).
+  folder          String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   tracks          PlaylistTrack[]
   savedBy         SavedPlaylist[]
+  revisions       PlaylistRevision[]
 
   @@index([ownerId])
   @@index([isPublic, updatedAt])
+}
+
+/// Snapshot of a playlist after a change, for version history and restore.
+model PlaylistRevision {
+  id         String   @id @default(cuid())
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  byId       String?
+  by         User?    @relation("PlaylistRevisionAuthor", fields: [byId], references: [id], onDelete: SetNull)
+  summary    String
+  /// { title, description, entries: [{ t?: trackId, w?: worldTrackId }] }
+  snapshot   Json
+  createdAt  DateTime @default(now())
+
+  @@index([playlistId, createdAt])
 }
 
 model PlaylistTrack {

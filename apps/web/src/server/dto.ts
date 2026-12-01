@@ -119,5 +119,6 @@ export function toPlaylist(p: Prisma.PlaylistGetPayload<{ include: typeof playli
     updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
     canEdit: viewerId ? p.ownerId === viewerId || p.isCollaborative : false,
     smartRules: (p.smartRules as PlaylistDTO["smartRules"]) ?? null,
+    folder: p.folder ?? null,
   };
 }

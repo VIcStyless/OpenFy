@@ -1,11 +1,12 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type PlaylistDTO, type SmartPlaylistRules } from "@openfy/shared";
-import { ListMusic, Plus, Wand2 } from "lucide-react";
+import { FileUp, ListMusic, Plus, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlaylistCard } from "@/components/music";
+import { ImportDialog } from "@/components/playlist-tools";
 import { DEFAULT_RULES, SmartRulesEditor } from "@/components/smart-rules";
 import { Button, Dialog, Empty, Input, PageHeader, Skeleton, Switch, Textarea } from "@/components/ui";
 import { playPlaylist } from "@/lib/actions";
@@ -18,6 +19,7 @@ export default function PlaylistsPage() {
   const router = useRouter();
   const { data, mutate } = useApi<{ items: PlaylistDTO[] }>(me ? "playlists" : null);
   const [mode, setMode] = useState<"normal" | "smart" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [f, setF] = useState({ title: "", description: "", isPublic: true, isCollaborative: false });
   const [rules, setRules] = useState<SmartPlaylistRules>(DEFAULT_RULES);
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,8 @@ export default function PlaylistsPage() {
       <PageHeader eyebrow="Create & manage" title="Playlists" actions={<>
         <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setMode("normal")}>New playlist</Button>
         <Button variant="outline" icon={<Wand2 className="size-4" />} onClick={() => setMode("smart")}>New smart playlist</Button>
+        <Button variant="ghost" icon={<FileUp className="size-4" />} onClick={() => setImporting(true)}>Import</Button>
+        <ImportDialog open={importing} onClose={() => setImporting(false)} />
       </>}>Playlists you own. Smart playlists update themselves from rules.</PageHeader>
       {!data && <Skeleton className="h-64" />}
       {data && !data.items.length && <Empty icon={<ListMusic className="size-5" />} title="No playlists yet" action={<Button variant="primary" onClick={() => setMode("normal")}>Create your first playlist</Button>} />}

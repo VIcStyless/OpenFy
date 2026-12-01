@@ -95,6 +95,7 @@ export const playlistCreateSchema = z.object({
   trackIds: z.array(z.string().max(40)).max(500).default([]),
   /** Copy every entry (OpenFy and world catalog) of a playlist the user can see. */
   copyFrom: z.string().max(40).optional(),
+  folder: z.string().trim().max(60).nullable().optional(),
   smartRules: smartRulesSchema.nullable().optional(),
 });
 
@@ -104,6 +105,14 @@ export const playlistUpdateSchema = z.object({
   isPublic: z.boolean().optional(),
   isCollaborative: z.boolean().optional(),
   smartRules: smartRulesSchema.nullable().optional(),
+  /** Folder to group the playlist under; null or "" removes it from its folder. */
+  folder: z.string().trim().max(60).nullable().optional().transform((v) => (v === "" ? null : v)),
+});
+
+/** Import a playlist from an OpenFy JSON export, M3U, CSV or plain text (one song per line). */
+export const playlistImportSchema = z.object({
+  title: z.string().trim().max(100).optional(),
+  content: z.string().min(1).max(300_000),
 });
 
 export const worldRefSchema = z.object({ provider: z.enum(["audius", "youtube"]), id: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/) });

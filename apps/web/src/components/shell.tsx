@@ -3,7 +3,7 @@
 
 import { APP_VERSION, REPO_URL, TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, Globe2, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
+  BarChart3, Bell, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -15,6 +15,7 @@ import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Menu } from "./music";
+import { ImportDialog } from "./playlist-tools";
 import { InstallAppButton } from "./pwa";
 import { Cover, IconButton, cn } from "./ui";
 
@@ -81,8 +82,50 @@ function NavItem({ href, label, icon: Icon, collapsed }: { href: string; label: 
   );
 }
 
+function PlaylistLink({ p, nested }: { p: PlaylistDTO; nested?: boolean }) {
+  const path = usePathname();
+  return (
+    <Link href={`/playlist/${p.id}`} aria-current={path === `/playlist/${p.id}` ? "page" : undefined}
+      className={cn("flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-white/[0.04] aria-[current=page]:bg-white/[0.06]", nested && "pl-5")}>
+      <Cover src={p.coverUrl} alt="" className="size-9 shrink-0" rounded="rounded-lg" />
+      <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="block truncate text-xs text-muted">{p.isSmart ? "Smart playlist" : `${p.trackCount} tracks`}</span></span>
+    </Link>
+  );
+}
+
+/** The user's playlists: loose ones first, then folders (collapsible, remembered on this device). */
+function PlaylistTree({ items }: { items: PlaylistDTO[] }) {
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try { setClosed(JSON.parse(localStorage.getItem("openfy:closed-folders") ?? "{}")); } catch { /* storage unavailable */ }
+  }, []);
+  const toggle = (f: string) => setClosed((c) => {
+    const next = { ...c, [f]: !c[f] };
+    try { localStorage.setItem("openfy:closed-folders", JSON.stringify(next)); } catch { /* storage unavailable */ }
+    return next;
+  });
+  const folders = new Map<string, PlaylistDTO[]>();
+  for (const p of items) if (p.folder) folders.set(p.folder, [...(folders.get(p.folder) ?? []), p]);
+  return (
+    <>
+      {items.filter((p) => !p.folder).map((p) => <PlaylistLink key={p.id} p={p} />)}
+      {[...folders.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([f, list]) => (
+        <div key={f}>
+          <button onClick={() => toggle(f)} aria-expanded={!closed[f]} className="flex w-full items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-white/[0.04]">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.06]">{closed[f] ? <Folder className="size-4" /> : <FolderOpen className="size-4" />}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{f}</span><span className="block text-xs text-muted">{list.length} playlist{list.length === 1 ? "" : "s"}</span></span>
+            <ChevronDown className={cn("size-4 text-muted transition-transform", closed[f] && "-rotate-90")} />
+          </button>
+          {!closed[f] && list.map((p) => <PlaylistLink key={p.id} p={p} nested />)}
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function Sidebar() {
   const { me } = useMe();
+  const [importing, setImporting] = useState(false);
   const { data } = useApi<{ items: PlaylistDTO[] }>(me ? "playlists" : null);
   const router = useRouter();
   const create = async () => {
@@ -101,8 +144,14 @@ export function Sidebar() {
         <nav aria-label="Your music" className="space-y-0.5">{YOURS.map((n) => <NavItem key={n.href} {...n} />)}</nav>
         <div className="mt-4 flex items-center justify-between px-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted">Playlists</span>
-          {me && <IconButton label="Create playlist" size="sm" onClick={create}><Plus className="size-4" /></IconButton>}
+          {me && (
+            <span className="flex">
+              <IconButton label="Import playlist" size="sm" onClick={() => setImporting(true)}><FileUp className="size-4" /></IconButton>
+              <IconButton label="Create playlist" size="sm" onClick={create}><Plus className="size-4" /></IconButton>
+            </span>
+          )}
         </div>
+        <ImportDialog open={importing} onClose={() => setImporting(false)} />
         <div className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto">
           {me ? (
             <>
@@ -110,12 +159,7 @@ export function Sidebar() {
                 <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-2"><Heart className="size-4 fill-accent-fg text-accent-fg" /></span>
                 <span className="font-medium">Liked Songs</span>
               </Link>
-              {data?.items.map((p) => (
-                <Link key={p.id} href={`/playlist/${p.id}`} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-white/[0.04]">
-                  <Cover src={p.coverUrl} alt="" className="size-9 shrink-0" rounded="rounded-lg" />
-                  <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="block truncate text-xs text-muted">{p.isSmart ? "Smart playlist" : `${p.trackCount} tracks`}</span></span>
-                </Link>
-              ))}
+              {data && <PlaylistTree items={data.items} />}
             </>
           ) : (
             <div className="space-y-3 rounded-xl bg-white/[0.04] p-4 text-sm">

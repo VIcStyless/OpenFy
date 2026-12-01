@@ -1,11 +1,12 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describeRule, formatMinutes, type PlaylistDTO, type SmartPlaylistRules, type TrackDTO } from "@openfy/shared";
-import { Copy, Flag, Globe, Heart, Lock, Pencil, Search, Shuffle, Trash2, Users, Wand2 } from "lucide-react";
+import { Copy, Download, Flag, Globe, Heart, History, Lock, Pencil, Search, Shuffle, Trash2, Users, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
 import { Menu, PlayFab, TrackList, type Row } from "@/components/music";
+import { ExportDialog, HistoryDialog } from "@/components/playlist-tools";
 import { SmartRulesEditor } from "@/components/smart-rules";
 import { Badge, Button, Cover, Dialog, Empty, ErrorState, IconButton, Input, Skeleton, Switch, Textarea, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -49,9 +50,13 @@ function PlaylistInner({ id }: { id: string }) {
   const open = useDialogs((d) => d.open);
   const [editing, setEditing] = useState(params.get("edit") === "1");
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", isPublic: true, isCollaborative: false });
+  const [form, setForm] = useState({ title: "", description: "", isPublic: true, isCollaborative: false, folder: "" });
+  const [exporting, setExporting] = useState(false);
+  const [history, setHistory] = useState(false);
+  const { data: mine, mutate: mutateMine } = useApi<{ items: PlaylistDTO[] }>(me ? "playlists" : null);
+  const folders = [...new Set((mine?.items ?? []).map((x) => x.folder).filter((f): f is string => !!f))].sort();
   const [rules, setRules] = useState<SmartPlaylistRules | null>(null);
-  useEffect(() => { if (data) { setForm({ title: data.playlist.title, description: data.playlist.description, isPublic: data.playlist.isPublic, isCollaborative: data.playlist.isCollaborative }); setRules(data.playlist.smartRules ?? null); } }, [data]);
+  useEffect(() => { if (data) { setForm({ title: data.playlist.title, description: data.playlist.description, isPublic: data.playlist.isPublic, isCollaborative: data.playlist.isCollaborative, folder: data.playlist.folder ?? "" }); setRules(data.playlist.smartRules ?? null); } }, [data]);
 
   if (error) return <div className="pt-6"><ErrorState error={error} /></div>;
   if (!data) return <div className="space-y-6 pt-6"><Skeleton className="h-60" /><Skeleton className="h-96" /></div>;
@@ -68,7 +73,7 @@ function PlaylistInner({ id }: { id: string }) {
   const playingThis = s.context?.type === "playlist" && s.context.id === p.id;
 
   const saveMeta = async () => {
-    try { await api(`playlists/${p.id}`, { method: "PATCH", body: form }); await mutate(); setEditing(false); toast.success("Playlist updated"); } catch (e) { toast.error(e); }
+    try { await api(`playlists/${p.id}`, { method: "PATCH", body: { ...form, folder: form.folder.trim() || null } }); await mutate(); await mutateMine(); setEditing(false); toast.success("Playlist updated"); } catch (e) { toast.error(e); }
   };
   const saveRules = async () => {
     try { await api(`playlists/${p.id}`, { method: "PATCH", body: { smartRules: rules } }); await mutate(); setRulesOpen(false); toast.success("Rules updated"); } catch (e) { toast.error(e); }
@@ -125,6 +130,8 @@ function PlaylistInner({ id }: { id: string }) {
         <Menu items={[
           { label: "Copy link", icon: <Copy />, onClick: () => void copyLink() },
           { label: "Duplicate to my playlists", icon: <Copy />, onClick: duplicate, hidden: !tracks.length },
+          { label: "Export…", icon: <Download />, onClick: () => setExporting(true), hidden: !tracks.length },
+          { label: "Version history", icon: <History />, onClick: () => setHistory(true), hidden: !canEditTracks },
           { label: "Delete playlist", icon: <Trash2 />, onClick: () => void del(), danger: true, hidden: !isOwner },
           { label: "Report playlist", icon: <Flag />, onClick: guard(() => open({ report: { targetType: "playlist", targetId: p.id, label: p.title } })), hidden: isOwner },
         ]} />
@@ -143,9 +150,13 @@ function PlaylistInner({ id }: { id: string }) {
           <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={500} />
           <div className="flex items-center justify-between text-sm"><span>Public</span><Switch label="Public" checked={form.isPublic} onChange={(v) => setForm({ ...form, isPublic: v })} /></div>
           {!p.isSmart && <div className="flex items-center justify-between text-sm"><span>Collaborative</span><Switch label="Collaborative" checked={form.isCollaborative} onChange={(v) => setForm({ ...form, isCollaborative: v })} /></div>}
+          <Input label="Folder" value={form.folder} onChange={(e) => setForm({ ...form, folder: e.target.value })} maxLength={60} placeholder="No folder" list="playlist-folders" />
+          <datalist id="playlist-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
           <Button type="submit" variant="primary" className="w-full">Save</Button>
         </form>
       </Dialog>
+      <ExportDialog playlistId={p.id} open={exporting} onClose={() => setExporting(false)} />
+      {canEditTracks && <HistoryDialog playlistId={p.id} open={history} onClose={() => setHistory(false)} canRestore={isOwner} onRestored={() => void mutate()} />}
       <Dialog open={rulesOpen} onClose={() => setRulesOpen(false)} title="Smart playlist rules" wide>
         {rules && <SmartRulesEditor value={rules} onChange={setRules} />}
         <Button variant="primary" className="mt-5 w-full" onClick={() => void saveRules()}>Save rules</Button>

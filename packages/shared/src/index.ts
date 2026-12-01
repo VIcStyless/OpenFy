@@ -17,3 +17,4 @@ export * from "./world";
 export * from "./lyrics";
 export * from "./algorithms/world-features";
 export * from "./algorithms/shuffle";
+export * from "./playlist-io";

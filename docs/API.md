@@ -70,6 +70,15 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/recommendations/for-you?region=` | Session. Personal world-catalog picks: `daily`, `fresh` (new artists), `because` shelves; each item `{ track, reason, isNewArtist }`; `coldStart` when there is no history yet |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
 
+### Playlist tools
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/playlists/:id/export?format=m3u\|xspf\|csv\|json` | Download (anyone who can see the playlist). CSV cells are protected against formula injection. |
+| POST | `/playlists/import` | `{ content, title? }` — OpenFy JSON, M3U/M3U8, CSV (header row) or text lines. Returns `{ playlist, added, total, unmatched[] }`. 10/h. |
+| GET | `/playlists/:id/revisions` | Version history (editors). |
+| POST | `/playlists/:id/revisions/:revisionId` | Restore a version (owner). |
+| PATCH | `/playlists/:id` | Also accepts `folder` (string, or null to remove). |
+
 ### Lyrics
 | Method | Path | Notes |
 |---|---|---|
