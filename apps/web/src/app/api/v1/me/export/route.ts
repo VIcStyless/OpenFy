@@ -14,6 +14,7 @@ export const GET = route({ auth: "required", sessionOnly: true, limit: { name: "
       plays: { select: { playedAt: true, msPlayed: true, completed: true, source: true, track: { select: { title: true, artist: { select: { name: true } } } } }, orderBy: { playedAt: "desc" } },
       following: { select: { following: { select: { username: true } } } },
       followArtists: { select: { artist: { select: { name: true } } } },
+      externalTracks: { select: { provider: true, url: true, title: true, author: true, createdAt: true } },
     },
   });
   return new NextResponse(JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2), {

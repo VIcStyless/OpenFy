@@ -70,6 +70,7 @@ model User {
   artistProfile Artist?
   auditLogs     AuditLog[]
   playlistAdds  PlaylistTrack[]
+  externalTracks ExternalTrack[]
 
   @@index([createdAt])
 }
@@ -494,4 +495,22 @@ model Subscription {
   canceledAt       DateTime?
 
   @@index([userId])
+}
+
+/// A YouTube / SoundCloud item a user saved. Only metadata is stored: playback always happens
+/// in the provider's official embedded player, never by downloading or proxying their audio.
+model ExternalTrack {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String // "youtube" | "soundcloud"
+  externalId   String // YouTube video id, or SoundCloud API track URL
+  url          String
+  title        String
+  author       String
+  thumbnailUrl String
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, provider, externalId])
+  @@index([userId, createdAt])
 }

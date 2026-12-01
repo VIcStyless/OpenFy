@@ -1,44 +1,121 @@
-# OpenFy
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+    <img src="docs/assets/logo-light.png" alt="OpenFy" width="360">
+  </picture>
+</p>
 
-**Music belongs to everyone.**
+<p align="center"><strong>Music belongs to everyone.</strong><br>A free, open-source, self-hostable music streaming platform.</p>
 
-🎧 **Live demo: [openfy.fly.dev](https://openfy.fly.dev)** — create a free account to try DNA, playlists and Rooms. (The demo server sleeps when idle; the first visit can take a few seconds.)
+<p align="center">
+  <a href="https://openfy.fly.dev"><b>Live demo</b></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/SELF_HOSTING.md">Self-hosting</a> ·
+  <a href="docs/API.md">API</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
 
-OpenFy is a free, open-source, self-hostable music streaming platform — an independent alternative to the big proprietary services. It streams openly-licensed and rights-holder-uploaded music, plays your own local files privately in the browser, and adds social and discovery features that run entirely on your own server.
+<p align="center">
+  <a href="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-A78BFA"></a>
+  <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-12121A">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Prisma-336791">
+</p>
 
-> OpenFy never scrapes other services, never bypasses DRM, and never assumes commercial streaming rights. Every catalog track carries explicit license metadata.
+<p align="center">
+  <img src="docs/assets/screenshots/home.png" alt="OpenFy home screen" width="900">
+</p>
 
----
+OpenFy is an independent alternative to the big proprietary streaming services, built to run on your own server. It streams openly licensed music and music uploaded by rights holders, plays your own files privately in the browser, plays YouTube and SoundCloud tracks in the same queue through their official players, and adds discovery and social features that all run on your instance — no third-party analytics, no lock-in.
 
-## Highlights
+> 🎧 **Try it:** [openfy.fly.dev](https://openfy.fly.dev) — create a free account to get your Musical DNA, playlists and listening rooms. The demo server sleeps when idle, so the first visit can take a few seconds.
 
-| | |
+## Contents
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [YouTube & SoundCloud](#youtube--soundcloud)
+- [Quick start](#quick-start)
+- [Architecture](#architecture)
+- [Scripts](#scripts)
+- [Deploying](#deploying)
+- [Principles](#principles)
+- [Status](#status)
+- [Contributing](#contributing) · [License](#license)
+
+## Screenshots
+
+| Now playing + visualizer | Listening statistics |
 |---|---|
-| 🎧 **Real player** | Web Audio engine with dual-deck **crossfade**, **10-band EQ**, volume normalization, playback speed, shuffle/repeat, editable queue, keyboard shortcuts, Media Session (OS media keys), mini/expanded/full-screen player, persistent playback across navigation |
-| 🌈 **OpenFy Visualizer** | Real-time audio-reactive canvas (radial, bars, waveform) driven by an `AnalyserNode` |
-| 🧬 **OpenFy DNA** | Taste profile from your listening history and likes: archetype, genre/mood DNA, sound radar, diversity, discovery and peak-hour |
-| ✨ **Discover · Radio · Vibe** | Content-based recommendations with diversity re-ranking; endless stations from any track/artist/genre/mood or your DNA; "describe a vibe" (English + Spanish) → playlist |
-| 🎚️ **OpenFy Mix** | Re-orders a playlist for smooth transitions using the Camelot wheel, BPM (incl. half/double time) and an energy curve |
-| 🪄 **Smart playlists** | Rule-based playlists (genre, mood, BPM, energy, key, year, liked…) that update themselves |
-| 👥 **Rooms** | Real-time synchronized listening (Socket.IO): server-clocked playback, drift correction, voting queue, chat, host controls |
-| ⚔️ **Battles & Social** | Track battles with voting, follows, friend activity feed, public profiles, collaborative playlists |
-| 📊 **Stats & Wrapped** | Listening analytics (daily minutes, time-of-day, weekday, top tracks/artists/genres/moods, streaks) and story-style weekly/monthly/yearly Wrapped |
-| 💾 **Local files** | Import MP3/WAV/FLAC/OGG/AAC/M4A (files or folders, drag & drop), ID3/Vorbis tags + embedded art, duplicate detection, local playlists — **stored only in your browser** |
-| 🛡️ **Admin & Studio** | Users & roles, catalog CRUD, uploads with license capture and content sniffing, review queue, reports/moderation, error & audit logs, storage stats, system health |
-| 🧩 **Plugins & themes** | Sandboxed plugin runtime with explicit permissions; JSON themes |
-| 🔌 **Public API** | `/api/v1` REST API with personal access tokens and scopes |
+| <img src="docs/assets/screenshots/now-playing.png" alt="Now playing with the radial visualizer"> | <img src="docs/assets/screenshots/stats.png" alt="Statistics page"> |
+| **Wrapped** | **Mobile** |
+| <img src="docs/assets/screenshots/wrapped.png" alt="OpenFy Wrapped story"> | <img src="docs/assets/screenshots/mobile.png" alt="Mobile now playing" width="260"> |
 
-## Quick start (local, zero external services)
+## Features
 
-Requirements: **Node.js ≥ 20.11** and **pnpm 9**. Optional: `ffmpeg` (makes the demo catalog MP3 instead of WAV).
+### Listening
+- **A real audio engine** — Web Audio with dual-deck **crossfade**, **10-band EQ** with presets, loudness normalization, playback speed, gapless-style transitions.
+- **Full player** — shuffle, repeat, an editable drag-and-drop queue, keyboard shortcuts, OS media keys (Media Session), mini, expanded and full-screen modes, and playback that keeps going while you browse.
+- **OpenFy Visualizer** — audio-reactive radial, bars and waveform modes.
+- **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
+- **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
 
-```bash
-pnpm install
-pnpm bootstrap   # creates .env (random secrets), migrates the DB, synthesizes the demo catalog, seeds demo data
-pnpm dev         # embedded Postgres + realtime server + web app → http://localhost:3000
+### Discovery
+- **OpenFy DNA** — a taste profile built from your history and likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
+- **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; type a vibe (English or Spanish) and get a playlist.
+- **OpenFy Mix** — reorders a playlist for smooth transitions using the Camelot wheel, BPM (including half and double time) and an energy curve.
+- **Smart playlists** — rules (genre, mood, BPM, energy, key, year, liked…) that keep the playlist up to date.
+
+### Social
+- **Rooms** — synchronized listening with a server clock, drift correction, a voting queue, chat and host controls.
+- **Battles** — two tracks, one vote.
+- **Profiles and feed** — follows, friend activity, public profiles and collaborative playlists.
+- **Stats & Wrapped** — daily minutes, time of day, weekdays, top tracks, artists, genres and moods, and streaks, plus a story-style weekly, monthly or yearly Wrapped.
+
+### For operators
+- **Admin & Studio** — users and roles, catalog editing, uploads with license capture and file-type checks, a review queue, reports and moderation, error and audit logs, storage stats and health.
+- **Plugins** — run sandboxed with explicit permissions; three examples ship in `plugins/`.
+- **Themes** — JSON token files (Midnight, Aurora, Ember, Sakura).
+- **Public REST API** — at `/api/v1`, with scoped personal access tokens.
+- **Security** — scrypt password hashes, hashed session tokens, CSRF Origin checks, server-side RBAC on every endpoint, rate limits and a strict CSP.
+
+## YouTube & SoundCloud
+
+Open **YouTube & SoundCloud** in the sidebar and paste a link to a single track:
+
+```
+https://www.youtube.com/watch?v=…      https://music.youtube.com/watch?v=…
+https://youtu.be/…                     https://soundcloud.com/<artist>/<track>
+https://on.soundcloud.com/…
 ```
 
-Demo accounts created by the seed (development only):
+The track joins your queue next to catalog tracks and local files, and the play, pause, seek, next and volume controls all work. Save the tracks you like to your library. If the server has a `YOUTUBE_API_KEY`, signed-in users can also search YouTube from that page.
+
+How it stays legitimate:
+- Playback happens in **YouTube's and SoundCloud's official embedded players**, shown in a small card while they play.
+- OpenFy never downloads, records or proxies their audio, and doesn't strip their ads.
+- The server only fetches public **oEmbed metadata** (title, artist, thumbnail).
+- Videos whose owners disabled embedding are refused.
+
+Limits that follow from this, because the audio stays inside the provider's player:
+- OpenFy's EQ, crossfade, speed control and visualizer don't apply to these tracks.
+- Their plays don't count toward your stats.
+- They can't be added to OpenFy playlists yet.
+
+## Quick start
+
+Requirements: **Node.js ≥ 20.11** and **pnpm 9**. `ffmpeg` is optional: with it, the demo catalog is rendered as MP3 instead of WAV.
+
+```bash
+git clone https://github.com/VIcStyless/OpenFy.git && cd OpenFy
+pnpm install
+pnpm bootstrap   # creates .env with random secrets, migrates, renders the demo catalog, seeds demo data
+pnpm dev         # embedded Postgres + realtime + web → http://localhost:3000
+```
+
+There's nothing else to install: `pnpm dev` runs an **embedded PostgreSQL** (PGlite over the Postgres wire protocol) and applies pending migrations on start.
+
+The seed creates these accounts, for local development only:
 
 | Role | Login | Password |
 |---|---|---|
@@ -46,47 +123,75 @@ Demo accounts created by the seed (development only):
 | Admin | `admin@openfy.local` | `openfy-admin-2026` |
 | Artist | `mirela@openfy.local` | `openfy-demo-2026` |
 
-`pnpm dev` starts an **embedded PostgreSQL** (PGlite exposed over the Postgres wire protocol) so you don't need to install anything. For production, point `DATABASE_URL` at a real PostgreSQL server — see [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+<details>
+<summary><b>About the demo music</b></summary>
 
-### About the demo music
-All 33 demo tracks by 9 **fictional** artists are composed on your machine by a small deterministic synthesizer (`packages/database/scripts/synth.ts`) — drums, bass, chords, melodies, effects, genre-specific arrangements — and dedicated to the public domain (CC0). Their BPM and key metadata are real (they are the generation parameters), which is what lets OpenFy Mix do genuine harmonic mixing. Energy/valence/danceability are estimates derived from the generation style. Cover art is generated SVG.
+All 33 demo tracks by 9 **fictional** artists are composed on your machine by a small deterministic synthesizer (`packages/database/scripts/synth.ts`): drums, bass, chords, melodies and effects, arranged per genre. They are dedicated to the public domain (CC0).
 
-To add real music, upload it through **Admin → Upload** (you must confirm you hold the rights and pick a license).
+- Their BPM and key are real, because they're the generation parameters. That's what lets OpenFy Mix do genuine harmonic mixing.
+- Energy, valence and danceability are estimates derived from the generation style.
+- Cover art is generated SVG.
+
+To add real music, use **Admin → Upload**: you confirm you hold the rights and choose a license.
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>Next.js UI · Web Audio engine<br/>IndexedDB local files] -->|REST /api/v1| W[Web app<br/>Next.js route handlers]
+  B <-->|Socket.IO| R[Realtime<br/>Rooms service]
+  B -.->|official embeds| E[YouTube / SoundCloud players]
+  W --> D[(PostgreSQL<br/>Prisma)]
+  W --> S[(Storage<br/>local disk or S3/R2)]
+  R -->|track lookups| W
+  W -.->|oEmbed metadata| O[youtube.com / soundcloud.com]
+```
+
+```
+apps/web            Next.js 15 app: UI, REST API (/api/v1), server modules (src/server)
+apps/realtime       Socket.IO service for Rooms
+packages/shared     Types, zod schemas, RBAC, generative art, recommendation algorithms, link parsing
+packages/audio-engine  Web Audio engine (decks, crossfade, EQ, compressor, analyser)
+packages/database   Prisma schema & migrations, embedded dev DB, demo synthesizer, seed
+packages/plugins    Plugin SDK + sandboxed host with permission checks
+plugins/ themes/    Example plugins and theme files
+docs/ infrastructure/  Documentation, Dockerfiles, Fly.io config
+```
+
+More: [Architecture](docs/ARCHITECTURE.md) · [Public API](docs/API.md) · [Plugins](docs/PLUGINS.md) · [Themes](docs/THEMES.md) · [Environment variables](docs/ENVIRONMENT.md)
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `pnpm bootstrap` | First-time setup (safe to re-run; never overwrites `.env` or an already-seeded DB) |
-| `pnpm dev` | Full stack in development mode |
-| `pnpm build` / `pnpm start` | Production build / run it locally |
-| `pnpm test` | Unit tests (Vitest): recommendation algorithms, RBAC, plugin sandbox, realtime room engine and tokens |
-| `pnpm test:e2e` | Playwright end-to-end tests (needs the stack running; `npx playwright install chromium` once) |
+| `pnpm bootstrap` | First-time setup (safe to re-run; never overwrites `.env` or a seeded database) |
+| `pnpm dev` | Full stack in development mode (applies pending migrations first) |
+| `pnpm build` / `pnpm start` | Production build / run it |
+| `pnpm test` | Unit tests (Vitest): algorithms, RBAC, link parsing, plugin sandbox, room engine |
+| `pnpm test:e2e` | Playwright end-to-end tests against a running stack (`E2E_SKIP_EXTERNAL=1` skips the YouTube/SoundCloud test offline) |
 | `pnpm typecheck` | TypeScript across the monorepo |
 | `pnpm db:seed -- --reset` | **Wipe** and reseed the development database |
 | `pnpm audio:generate -- --force` | Re-render the demo catalog audio |
 
-## Repository layout
+## Deploying
+- **Fly.io** — a single machine running web, realtime and the embedded database. This is how [the demo](https://openfy.fly.dev) runs.
+- **Docker Compose** — PostgreSQL, web and realtime.
+- **Bare metal** — Node and PostgreSQL directly.
 
-```
-apps/
-  web/            Next.js 15 app: UI + REST API (/api/v1) + server modules (src/server)
-  realtime/       Socket.IO service for OpenFy Rooms
-packages/
-  shared/         Types, zod schemas, RBAC, generative art, and all recommendation algorithms
-  audio-engine/   Web Audio engine (decks, crossfade, EQ, compressor, analyser)
-  database/       Prisma schema, migrations, embedded dev DB, demo synthesizer, seed
-  plugins/        Plugin SDK + sandboxed host with permission checks
-plugins/          Example plugins (sleep timer, listening journal, now-playing toasts)
-themes/           Theme token files (JSON)
-docs/             Architecture, API, plugins, themes, self-hosting, environment, roadmap
-infrastructure/   Dockerfiles and docker-compose
-```
+All three, plus backups, scaling and a hardening checklist, are in **[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)**.
 
-## Documentation
-- [Architecture](docs/ARCHITECTURE.md) · [Public API](docs/API.md) · [Plugins](docs/PLUGINS.md) · [Themes](docs/THEMES.md)
-- [Self-hosting & deployment](docs/SELF_HOSTING.md) · [Environment variables](docs/ENVIRONMENT.md) · [Roadmap & status](docs/ROADMAP.md)
-- [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
+## Principles
+- **No scraping and no DRM circumvention.** OpenFy never scrapes other services and never assumes commercial streaming rights. Every catalog track carries explicit license metadata.
+- **Your files stay yours.** Local files never leave your device unless you explicitly upload them.
+- **Plugins are sandboxed.** They get only the permissions they declare.
+- **Honest software.** No dark patterns, no fake buttons. [docs/ROADMAP.md](docs/ROADMAP.md) says plainly what isn't built yet.
+
+## Status
+OpenFy is young and moving fast. These are not implemented yet: real payments (the demo plan switch charges nothing), a desktop app, multi-instance realtime (Redis), email verification, automatic BPM and key analysis for uploads, and light themes. The Docker Compose and S3 setups haven't been tested end to end. See the [roadmap](docs/ROADMAP.md).
+
+## Contributing
+Issues and pull requests are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
-OpenFy is free software licensed under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)). If you run a modified OpenFy as a network service, the AGPL requires you to offer your users the corresponding source code.
+OpenFy is free software under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)). If you run a modified OpenFy as a network service, the AGPL requires you to offer your users its source code.

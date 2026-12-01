@@ -29,15 +29,17 @@ export function LikeButton({ track, size = "sm", className }: { track: { id: str
   const liked = useIsLiked(track.id, track.liked);
   const toggle = useLikes((s) => s.toggle);
   const guard = useRequireAuth();
+  const [burst, setBurst] = useState(0);
   return (
     <IconButton
       label={liked ? "Remove from Liked Songs" : "Save to Liked Songs"}
       size={size}
       data-liked={liked}
       className={cn(liked && "!text-accent", className)}
-      onClick={guard(() => void toggle(track.id, liked), "Sign in to save songs")}
+      onClick={guard(() => { if (!liked) setBurst((b) => b + 1); void toggle(track.id, liked); }, "Sign in to save songs")}
     >
-      <Heart className={cn(size === "sm" ? "size-4" : "size-5", liked && "fill-current")} />
+      <Heart key={burst} className={cn(size === "sm" ? "size-4" : "size-5", liked && "fill-current", burst > 0 && liked && "like-pop")} />
+      {burst > 0 && liked && <span key={`r${burst}`} className="like-ring" aria-hidden />}
     </IconButton>
   );
 }
@@ -172,8 +174,9 @@ function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, 
     <div
       role="row"
       onDoubleClick={play}
+      style={{ animationDelay: `${Math.min(index, 14) * 22}ms` }}
       className={cn(
-        "group grid items-center gap-3 rounded-xl px-2 transition hover:bg-white/[0.05] md:gap-4 md:px-3",
+        "group grid animate-rise items-center gap-3 rounded-xl px-2 transition hover:bg-white/[0.05] md:gap-4 md:px-3",
         compact ? "h-12" : "h-14",
         showAlbum ? "grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,0.7fr)_6rem]" : "grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(0,1fr)_6rem]",
         isCurrent && "bg-white/[0.04]",
@@ -227,10 +230,10 @@ export function PlayFab({ onClick, playing, className, size = "md", disabled }: 
 
 export function MediaCard({ href, cover, title, subtitle, round, onPlay, badge, className }: { href: string; cover: string; title: string; subtitle?: ReactNode; round?: boolean; onPlay?: () => void; badge?: ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn("group block w-40 shrink-0 snap-start rounded-2xl p-2.5 transition hover:bg-white/[0.05] sm:w-44", className)}>
-      <div className="relative">
-        <Cover src={cover} alt={title} className={cn("aspect-square w-full shadow-lg shadow-black/30", round && "!rounded-full")} rounded={round ? "rounded-full" : "rounded-xl"} />
-        {onPlay && <PlayFab onClick={onPlay} className="absolute bottom-2 right-2 translate-y-2 opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100 focus-visible:opacity-100" />}
+    <Link href={href} className={cn("group block w-40 shrink-0 snap-start rounded-2xl p-2.5 transition duration-300 hover:bg-white/[0.06] sm:w-44", className)}>
+      <div className="relative transition-transform duration-300 ease-out group-hover:-translate-y-1">
+        <Cover src={cover} alt={title} className={cn("aspect-square w-full shadow-lg shadow-black/30 transition-shadow duration-300 group-hover:shadow-2xl group-hover:shadow-black/50 [&_img]:transition-transform [&_img]:duration-500 [&_img]:ease-out group-hover:[&_img]:scale-[1.06]", round && "!rounded-full")} rounded={round ? "rounded-full" : "rounded-xl"} />
+        {onPlay && <PlayFab onClick={onPlay} className="absolute bottom-2 right-2 translate-y-3 scale-90 opacity-0 transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 focus-visible:opacity-100" />}
         {badge && <div className="absolute left-2 top-2">{badge}</div>}
       </div>
       <div className={cn("mt-3 space-y-0.5", round && "text-center")}>
@@ -267,10 +270,10 @@ export function PlaylistCard({ playlist, onPlay }: { playlist: PlaylistDTO; onPl
 /** Compact "quick pick" tile used on Home. */
 export function QuickTile({ href, cover, title, onPlay, playing }: { href: string; cover: string; title: string; onPlay: () => void; playing?: boolean }) {
   return (
-    <Link href={href} className="group flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-white/[0.06] pr-2 transition hover:bg-white/[0.11] sm:h-16">
+    <Link href={href} className="group flex h-14 animate-rise items-center gap-3 overflow-hidden rounded-xl bg-white/[0.06] pr-2 transition duration-300 hover:bg-white/[0.11] hover:shadow-lg hover:shadow-black/30 sm:h-16">
       <Cover src={cover} alt="" className="h-full aspect-square shrink-0" rounded="rounded-none" />
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
-      <PlayFab onClick={onPlay} playing={playing} className="size-9 opacity-0 shadow-none transition group-hover:opacity-100 [&>svg]:size-4" />
+      <PlayFab onClick={onPlay} playing={playing} className="size-9 scale-75 opacity-0 shadow-none transition duration-300 group-hover:scale-100 group-hover:opacity-100 [&>svg]:size-4" />
     </Link>
   );
 }

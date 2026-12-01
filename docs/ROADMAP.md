@@ -15,6 +15,7 @@ Status as of v0.1.0. "Done" means implemented and exercised by unit or end-to-en
 - Local files: import, tags & art, duplicates, local playlists, private history
 - Admin/Studio: overview & health, users/roles/suspension, catalog CRUD, uploads with licensing, review queue, moderation, logs, storage & licensing stats
 - Premium plans (demo provider, no payments), settings, data export, account deletion
+- YouTube / YouTube Music / SoundCloud links in the queue via the official embedded players (link import, optional YouTube search with an API key, saved items); oEmbed metadata only, no audio downloading or proxying
 - Plugins (sandbox + permissions + 3 examples), themes (4), public API docs, Docker files, CI workflow
 
 ## Next
@@ -28,3 +29,4 @@ Status as of v0.1.0. "Done" means implemented and exercised by unit or end-to-en
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
 - Offline mode (service worker caching)
+- External items: SoundCloud search (needs an approved SoundCloud API app), YouTube/SoundCloud playlists and sets, mixing external items into OpenFy playlists

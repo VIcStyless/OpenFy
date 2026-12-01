@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import Link from "next/link";
-import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { Children, forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { getCover } from "@/lib/local-db";
 
 export const cn = clsx;
@@ -87,7 +87,7 @@ export function Cover({ src, alt, className, rounded = "rounded-lg", priority }:
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-white/[0.06]", className)} />;
+  return <div className={cn("shimmer rounded-lg bg-white/[0.06]", className)} />;
 }
 
 export function Spinner({ className }: { className?: string }) {
@@ -238,7 +238,11 @@ export function Shelf({ children, className }: { children: ReactNode; className?
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
   return (
     <div className="group/shelf relative">
-      <div ref={ref} className={cn("no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto scroll-smooth px-4 pb-2 sm:-mx-6 sm:px-6", className)}>{children}</div>
+      <div ref={ref} className={cn("no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto scroll-smooth scroll-px-4 px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6", className)}>
+        {Children.map(children, (child, i) => child != null && child !== false && (
+          <div className="shrink-0 animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}>{child}</div>
+        ))}
+      </div>
       <button aria-label="Scroll left" onClick={() => scroll(-1)} className="glass hairline absolute -left-3 top-[35%] hidden size-9 place-items-center rounded-full opacity-0 transition group-hover/shelf:opacity-100 md:grid"><ChevronLeft className="size-4" /></button>
       <button aria-label="Scroll right" onClick={() => scroll(1)} className="glass hairline absolute -right-3 top-[35%] hidden size-9 place-items-center rounded-full opacity-0 transition group-hover/shelf:opacity-100 md:grid"><ChevronRight className="size-4" /></button>
     </div>

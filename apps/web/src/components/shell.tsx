@@ -3,13 +3,14 @@
 
 import { TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
+  BarChart3, Bell, ChevronLeft, ChevronRight, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, useApi } from "@/lib/api";
+import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Menu } from "./music";
@@ -28,23 +29,34 @@ const YOURS = [
   { href: "/playlists", label: "Playlists", icon: ListMusic },
   { href: "/stats", label: "Statistics", icon: BarChart3 },
   { href: "/local", label: "Local Files", icon: HardDrive },
+  { href: "/sources", label: "YouTube & SoundCloud", icon: Link2 },
 ];
 
-/** `gid` must be unique per mounted logo (sidebar + mobile top bar can coexist). */
+/** The OpenFy mark: a violet disc with three signal arcs. `gid` must be unique per mounted mark. */
+export function LogoMark({ className, gid = "ofy-mark", live }: { className?: string; gid?: string; live?: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" className={cn("ofy-mark shrink-0", live && "is-live", className)} aria-hidden>
+      <defs>
+        <linearGradient id={gid} x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor="#A973FC" />
+          <stop offset="1" stopColor="#975CF6" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="50" r="50" fill={`url(#${gid})`} />
+      <g fill="none" stroke="#fff" strokeLinecap="round">
+        <path className="ofy-arc" style={{ ["--i" as string]: 2 }} d="M19 36.5C36 29.5 64 27.5 84 44.5" strokeWidth="10.2" />
+        <path className="ofy-arc" style={{ ["--i" as string]: 1 }} d="M22.5 53.5C40 46 61 46.5 77.5 59" strokeWidth="8.8" />
+        <path className="ofy-arc" style={{ ["--i" as string]: 0 }} d="M26 68C40 62.5 56 63 69.5 73.5" strokeWidth="7.6" />
+      </g>
+    </svg>
+  );
+}
+
 export function Logo({ className, gid = "ofy-logo" }: { className?: string; gid?: string }) {
+  const playing = usePlayer((s) => s.status === "playing");
   return (
     <Link href="/" className={cn("flex items-center gap-2.5", className)} aria-label="OpenFy home">
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="var(--ofy-accent)" />
-            <stop offset="1" stopColor="var(--ofy-accent-2)" />
-          </linearGradient>
-        </defs>
-        <circle cx="16" cy="16" r="15" fill={`url(#${gid})`} />
-        <circle cx="16" cy="16" r="9.5" fill="none" stroke="#0b0716" strokeWidth="3" />
-        <rect x="14.5" y="4" width="3" height="10" rx="1.5" fill="#0b0716" />
-      </svg>
+      <LogoMark gid={gid} live={playing} className="size-8" />
       <span className="text-lg font-black tracking-tight">OpenFy</span>
     </Link>
   );

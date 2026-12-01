@@ -69,6 +69,17 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/recommendations/vibe?q=` | Text → ranked tracks |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
 
+### YouTube & SoundCloud
+Metadata only (oEmbed / YouTube Data API); playback happens in the providers' official embedded players.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/external` | `{providers, youtubeSearch}` — what this server supports |
+| POST | `/external/resolve` | `{url}` → `{item}` for a single YouTube / YouTube Music / SoundCloud track (anonymous allowed, rate-limited) |
+| GET | `/external/search?q=` | YouTube search; requires sign-in and `YOUTUBE_API_KEY` on the server (501 otherwise) |
+| GET / POST | `/me/external` | List saved items · save `{url}` (re-resolved server-side) — library:write |
+| DELETE | `/me/external/:id` | library:write |
+
 ### Social
 `GET /users`, `GET /users/:username`, `PUT|DELETE /users/:username/follow`, `GET /feed`, `GET|POST /rooms`, `GET|DELETE /rooms/:code`, `POST /rooms/:code/token`, `GET|POST /battles`, `POST /battles/:id/vote`, `GET|POST /notifications`, `POST /reports`, `GET|POST /subscription`.
 

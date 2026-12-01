@@ -18,6 +18,7 @@ All services read the single **repository-root `.env`**. `pnpm bootstrap` create
 | `ALLOW_REGISTRATION` | `1` | web | `0` closes self-service sign-up. |
 | `RATE_LIMIT_SCALE` | `1` in production, `10` in dev | web | Multiplies every rate limit (raise for CI/E2E). |
 | `PAYMENTS_PROVIDER` | `demo` | web | `demo` activates plans instantly without charging. Any other value makes plan changes return 501 until a provider integration is written. |
+| `YOUTUBE_API_KEY` | — | web | Optional YouTube Data API v3 key. Enables YouTube search on the YouTube & SoundCloud page (signed-in users, results cached 30 min). Pasting links works without it. Server-side only. |
 | `SEED_ADMIN_PASSWORD` | dev: `openfy-admin-2026` | seed | **Required** when seeding with `NODE_ENV=production`. |
 | `SEED_DEMO_PASSWORD` | `openfy-demo-2026` | seed | Password for demo accounts. |
 | `PLUGINS_DIR`, `THEMES_DIR` | `/plugins`, `/themes` | web | Alternative locations for plugins/themes. |

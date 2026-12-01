@@ -3,10 +3,11 @@
 "use client";
 
 import { AudioEngine, EQ_PRESETS, type EngineState } from "@openfy/audio-engine";
-import type { TrackDTO } from "@openfy/shared";
+import type { ExternalItemDTO, TrackDTO } from "@openfy/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
+import { embeds } from "./embeds";
 import { addHistory, getCover, getFile, type LocalTrack } from "./local-db";
 import { toast } from "./toast";
 
@@ -20,8 +21,11 @@ export interface PlayerTrack {
   albumId?: string | null;
   coverUrl: string;
   durationMs: number;
-  source: "catalog" | "local";
+  source: "catalog" | "local" | "youtube" | "soundcloud";
   streamUrl?: string;
+  /** YouTube video id / SoundCloud API track URL for external items. */
+  externalId?: string;
+  externalUrl?: string;
   bpm?: number | null;
   camelotKey?: string | null;
   explicit?: boolean;
@@ -37,6 +41,14 @@ const newKey = () => `${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
 export const fromDTO = (t: TrackDTO): PlayerTrack => ({
   key: newKey(), id: t.id, title: t.title, artist: t.artist.name, artistId: t.artist.id, album: t.album?.title ?? null, albumId: t.album?.id ?? null,
   coverUrl: t.coverUrl, durationMs: t.durationMs, source: "catalog", streamUrl: t.streamUrl, bpm: t.bpm, camelotKey: t.camelotKey, explicit: t.explicit,
+});
+
+export const isExternal = (t: { source: PlayerTrack["source"] } | null | undefined): t is PlayerTrack & { source: "youtube" | "soundcloud" } =>
+  t?.source === "youtube" || t?.source === "soundcloud";
+
+export const fromExternal = (e: ExternalItemDTO): PlayerTrack => ({
+  key: newKey(), id: `${e.provider}:${e.externalId}`, title: e.title, artist: e.author, album: null,
+  coverUrl: e.thumbnailUrl || `/api/v1/art/album/${encodeURIComponent(e.externalId)}`, durationMs: 0, source: e.provider, externalId: e.externalId, externalUrl: e.url,
 });
 
 export const fromLocal = (t: LocalTrack): PlayerTrack => ({
@@ -112,24 +124,29 @@ export function getEngine(): AudioEngine | null {
     engine.setCrossfade(s.crossfade);
     engine.setEq(s.eqGains);
     engine.setNormalize(s.normalize);
+    const ext = () => isExternal(usePlayer.getState().queue[usePlayer.getState().index]);
     engine.on("time", ({ current, duration, buffered }) => {
+      if (ext()) return;
       const delta = current - listened.lastPos;
       if (delta > 0 && delta < 1.5 && usePlayer.getState().status === "playing") listened.ms += delta * 1000;
       listened.lastPos = current;
       usePlayer.setState({ position: current, duration: duration || (usePlayer.getState().queue[usePlayer.getState().index]?.durationMs ?? 0) / 1000, buffered });
     });
-    engine.on("state", (status) => usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }));
+    engine.on("state", (status) => !ext() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }));
     engine.on("nearEnd", () => {
+      if (ext()) return;
       const s = usePlayer.getState();
       if (s.repeat === "one") return;
       if (s.index < s.queue.length - 1 || s.repeat === "all") s.next({ auto: true, crossfade: true });
     });
     engine.on("ended", () => {
+      if (ext()) return;
       const s = usePlayer.getState();
       if (s.repeat === "one") { engine!.seek(0); void engine!.play(); flushListen(true); return; }
       s.next({ auto: true });
     });
     engine.on("error", ({ message }) => {
+      if (ext()) return;
       usePlayer.setState({ error: message });
       toast.error(message);
     });
@@ -137,7 +154,31 @@ export function getEngine(): AudioEngine | null {
   return engine;
 }
 
+// ── External (YouTube / SoundCloud) players ──────────────────────
+if (typeof window !== "undefined") {
+  const active = () => isExternal(usePlayer.getState().queue[usePlayer.getState().index]);
+  embeds.on({
+    time: (current, duration) => active() && usePlayer.setState({ position: current, duration, buffered: 0 }),
+    state: (status) => active() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }),
+    ended: () => {
+      if (!active()) return;
+      const s = usePlayer.getState();
+      if (s.repeat === "one") { embeds.seek(0); embeds.play(); return; }
+      s.next({ auto: true });
+    },
+    error: (message) => {
+      if (!active()) return;
+      usePlayer.setState({ error: message, status: "error" });
+      toast.error(message);
+      // Skip unplayable items (removed / embedding disabled) like a broken file would be.
+      const s = usePlayer.getState();
+      if (s.index < s.queue.length - 1) setTimeout(() => { if (usePlayer.getState().error === message) usePlayer.getState().next({ auto: true }); }, 2500);
+    },
+  });
+}
+
 async function resolveSrc(t: PlayerTrack): Promise<string | null> {
+  if (isExternal(t)) return null;
   if (t.source === "catalog") return t.streamUrl ?? `/api/v1/tracks/${t.id}/stream`;
   const blob = await getFile(t.id);
   if (!blob) {
@@ -155,7 +196,7 @@ function flushListen(completed = false) {
   const t = s.queue.find((q) => q.key === listened.key);
   const ms = Math.round(listened.ms);
   listened.ms = 0;
-  if (!t || ms < 5000) return;
+  if (!t || ms < 5000 || isExternal(t)) return;
   if (t.source === "local") {
     void addHistory({ trackId: t.id, title: t.title, artist: t.artist, playedAt: Date.now(), msPlayed: ms });
     return;
@@ -174,6 +215,14 @@ async function loadCurrent(opts: { autoplay?: boolean; crossfade?: boolean; star
   listened.ms = 0;
   listened.lastPos = opts.startAt ?? 0;
   usePlayer.setState({ position: opts.startAt ?? 0, duration: t.durationMs / 1000, error: null, sessionHistory: [t, ...s.sessionHistory.filter((h) => h.id !== t.id)].slice(0, 50) });
+  if (isExternal(t)) {
+    if (e.state !== "idle") e.stop();
+    void embeds.load(t.source, t.externalId!, { autoplay: opts.autoplay ?? true, startAt: opts.startAt, volume: s.volume, muted: s.muted });
+    void updateMediaSession(t);
+    window.dispatchEvent(new CustomEvent("openfy:trackchange", { detail: t }));
+    return;
+  }
+  embeds.stop();
   const src = await resolveSrc(t);
   if (!src) return;
   await e.load(src, { autoplay: opts.autoplay ?? true, crossfade: opts.crossfade, startAt: opts.startAt });
@@ -246,11 +295,16 @@ export const usePlayer = create<PlayerState>()(
         if (!e) return;
         const s = get();
         if (!s.queue.length) return;
-        if (s.status === "idle" || (s.status === "error" && s.queue[s.index])) void loadCurrent({ startAt: s.position > 1 ? s.position : 0 });
+        const cur = s.queue[s.index];
+        if (isExternal(cur) && embeds.provider === cur.source && s.status !== "error") {
+          if (s.status === "playing") embeds.pause(); else embeds.play();
+          return;
+        }
+        if (s.status === "idle" || isExternal(cur) || (s.status === "error" && cur)) void loadCurrent({ startAt: s.position > 1 ? s.position : 0 });
         else e.toggle();
       },
       play: () => { const s = get(); if (s.status === "playing") return; s.toggle(); },
-      pause: () => getEngine()?.pause(),
+      pause: () => { if (isExternal(get().queue[get().index])) embeds.pause(); else getEngine()?.pause(); },
 
       next: (opts = {}) => {
         const s = get();
@@ -266,21 +320,22 @@ export const usePlayer = create<PlayerState>()(
           void get().startRadio({ type: "track", id: last.id, label: `${last.title} Radio` }).then(() => undefined);
         } else if (!opts.auto && s.queue.length) {
           // Manual next at the end: stop at the end of the queue.
-          getEngine()?.pause();
-          getEngine()?.seek(0);
+          get().pause();
+          get().seek(0);
         }
       },
 
       previous: () => {
         const s = get();
-        if (s.position > 3 || s.index === 0) { getEngine()?.seek(0); return; }
+        if (s.position > 3 || s.index === 0) { get().seek(0); return; }
         flushListen();
         set({ index: s.index - 1 });
         void loadCurrent();
       },
 
       seek: (sec) => {
-        getEngine()?.seek(sec);
+        if (isExternal(get().queue[get().index])) embeds.seek(sec);
+        else getEngine()?.seek(sec);
         listened.lastPos = sec;
         set({ position: sec });
       },
@@ -324,8 +379,8 @@ export const usePlayer = create<PlayerState>()(
         set({ queue: s.queue.slice(0, s.index + 1), radio: null, unshuffled: null });
       },
 
-      setVolume: (v) => { getEngine()?.setVolume(v); set({ volume: v, muted: v === 0 ? get().muted : false }); getEngine()?.setMuted(v === 0 ? get().muted : false); },
-      toggleMute: () => { const m = !get().muted; getEngine()?.setMuted(m); set({ muted: m }); },
+      setVolume: (v) => { getEngine()?.setVolume(v); embeds.setVolume(v); embeds.setMuted(v === 0 ? get().muted : false); set({ volume: v, muted: v === 0 ? get().muted : false }); getEngine()?.setMuted(v === 0 ? get().muted : false); },
+      toggleMute: () => { const m = !get().muted; getEngine()?.setMuted(m); embeds.setMuted(m); set({ muted: m }); },
 
       toggleShuffle: () => {
         const s = get();
@@ -379,9 +434,9 @@ export const usePlayer = create<PlayerState>()(
       name: "openfy-player",
       version: 1,
       partialize: (s) => ({
-        // Local files can't be restored (object URLs die with the page) — only persist catalog entries.
-        queue: s.queue.filter((t) => t.source === "catalog").slice(0, 500),
-        index: Math.max(0, s.queue.filter((t, i) => t.source === "catalog" && i <= s.index).length - 1),
+        // Local files can't be restored (object URLs die with the page) — persist catalog and external entries.
+        queue: s.queue.filter((t) => t.source !== "local").slice(0, 500),
+        index: Math.max(0, s.queue.filter((t, i) => t.source !== "local" && i <= s.index).length - 1),
         position: s.position, volume: s.volume, muted: s.muted, shuffle: s.shuffle, repeat: s.repeat, rate: s.rate,
         crossfade: s.crossfade, eqPreset: s.eqPreset, eqGains: s.eqGains, normalize: s.normalize, context: s.context, panel: s.panel,
       }),

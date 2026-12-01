@@ -1,6 +1,8 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Expanded player + full-screen mode + OpenFy Visualizer.
+import { PROVIDER_LABEL } from "@openfy/shared";
+import { motion } from "framer-motion";
 import { ChevronDown, Maximize, Minimize, Radio } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,12 +11,13 @@ import { LikeButton } from "@/components/music";
 import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeControl } from "@/components/player-bar";
 import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
 import { Visualizer, type VizMode } from "@/components/visualizer";
-import { currentTrack, usePlayer } from "@/lib/player";
+import { currentTrack, isExternal, usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 
 function NowPlayingInner() {
   const track = usePlayer(currentTrack);
   const startRadio = usePlayer((s) => s.startRadio);
+  const playing = usePlayer((s) => s.status === "playing");
   const { me } = useMe();
   const router = useRouter();
   const params = useSearchParams();
@@ -41,7 +44,7 @@ function NowPlayingInner() {
 
   return (
     <div ref={root} className={cn("relative isolate -mx-4 -mt-16 min-h-[calc(100dvh-10rem)] overflow-hidden px-4 pt-16 sm:-mx-6 sm:px-6", fs && "!m-0 flex min-h-dvh flex-col bg-bg p-8")}>
-      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40"><Cover src={track.coverUrl} alt="" className="size-full scale-150 blur-3xl" rounded="" /></div>
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40"><Cover src={track.coverUrl} alt="" className="animate-drift size-full scale-150 blur-3xl" rounded="" /></div>
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-bg/30 via-bg/70 to-bg" />
       <div className="flex items-center justify-between py-2">
         <IconButton label="Close" onClick={() => (fs ? document.exitFullscreen() : router.back())}><ChevronDown className="size-5" /></IconButton>
@@ -51,14 +54,27 @@ function NowPlayingInner() {
       <div className={cn("grid gap-8 pb-10", fs ? "flex-1 grid-cols-1 items-center" : "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div className="flex flex-col items-center gap-6">
           <div className="relative aspect-square w-full max-w-[min(70vh,34rem)]">
-            <Visualizer mode={mode} className="absolute inset-[-12%] size-[124%]" />
-            <Cover src={track.coverUrl} alt={track.title} className={cn("absolute shadow-2xl shadow-black/70 transition-all", mode === "radial" ? "inset-[24%] !rounded-full" : "inset-[10%]")} rounded={mode === "radial" ? "rounded-full" : "rounded-3xl"} priority />
+            {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
+            <motion.div
+              key={track.key}
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: playing ? [1, 1.025, 1] : 1 }}
+              transition={playing ? { scale: { duration: (60 / (track.bpm || 100)) * 2, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.4 } } : { type: "spring", bounce: 0.3, duration: 0.6 }}
+              className={cn("absolute transition-[inset]", mode === "radial" && !isExternal(track) ? "inset-[24%]" : "inset-[10%]")}
+            >
+              <Cover src={track.coverUrl} alt={track.title} className={cn("size-full shadow-2xl shadow-black/70", mode === "radial" && !isExternal(track) && "!rounded-full")} rounded={mode === "radial" && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
+            </motion.div>
           </div>
+          {isExternal(track) && (
+            <p className="max-w-md text-center text-xs text-muted">
+              Playing in {PROVIDER_LABEL[track.source]}&apos;s player (bottom right). The visualizer, equalizer and crossfade work with the OpenFy catalog and your local files.
+            </p>
+          )}
           <div className="flex w-full max-w-xl items-center gap-4">
-            <div className="min-w-0 flex-1">
+            <motion.div key={track.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="min-w-0 flex-1">
               <h1 className="truncate text-2xl font-black sm:text-3xl">{track.title}</h1>
               <p className="truncate text-muted">{track.artistId ? <Link href={`/artist/${track.artistId}`} className="hover:underline">{track.artist}</Link> : track.artist}{track.album ? ` · ${track.album}` : ""}</p>
-            </div>
+            </motion.div>
             {track.source === "catalog" && <LikeButton track={{ id: track.id }} size="md" />}
           </div>
           <div className="w-full max-w-xl space-y-3">

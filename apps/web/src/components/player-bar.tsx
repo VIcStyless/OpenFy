@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { EQ_BANDS, EQ_PRESETS } from "@openfy/audio-engine";
-import { formatDuration, type TrackDTO } from "@openfy/shared";
+import { PROVIDER_LABEL, formatDuration, type TrackDTO } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown, Gauge, Info, ListMusic, Maximize2, MicVocal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Trash2, Volume1, Volume2, VolumeX, X,
@@ -12,7 +12,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useApi } from "@/lib/api";
-import { currentTrack, usePlayer } from "@/lib/player";
+import { currentTrack, isExternal, usePlayer } from "@/lib/player";
+import { ProviderDot } from "./embed-dock";
 import { LikeButton } from "./music";
 import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
 
@@ -62,9 +63,20 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
         disabled={!s.queue.length}
         className={cn("grid place-items-center rounded-full bg-fg text-bg transition hover:scale-105 active:scale-95 disabled:opacity-40", big ? "size-16" : "size-9")}
       >
-        {s.status === "loading" ? (
-          <span className={cn("animate-spin rounded-full border-2 border-bg/30 border-t-bg", big ? "size-6" : "size-4")} />
-        ) : playing ? <Pause className={cn("fill-current", big ? "size-7" : "size-4")} /> : <Play className={cn("translate-x-[1px] fill-current", big ? "size-7" : "size-4")} />}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={s.status === "loading" ? "loading" : playing ? "pause" : "play"}
+            initial={{ scale: 0.4, opacity: 0, rotate: -45 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            exit={{ scale: 0.4, opacity: 0, rotate: 45 }}
+            transition={{ type: "spring", bounce: 0.45, duration: 0.3 }}
+            className="grid place-items-center"
+          >
+            {s.status === "loading" ? (
+              <span className={cn("block animate-spin rounded-full border-2 border-bg/30 border-t-bg", big ? "size-6" : "size-4")} />
+            ) : playing ? <Pause className={cn("fill-current", big ? "size-7" : "size-4")} /> : <Play className={cn("translate-x-[1px] fill-current", big ? "size-7" : "size-4")} />}
+          </motion.span>
+        </AnimatePresence>
       </button>
       <IconButton label="Next" onClick={() => s.next()} size={big ? "lg" : "sm"} className="text-fg"><SkipForward className={cn("fill-current", big ? "size-6" : "size-4")} /></IconButton>
       <IconButton label={`Repeat: ${s.repeat}`} active={s.repeat !== "off"} onClick={s.cycleRepeat} size={big ? "md" : "sm"}>
@@ -92,8 +104,14 @@ export function VolumeControl({ className }: { className?: string }) {
 
 export function SoundPanel() {
   const s = usePlayer();
+  const cur = s.queue[s.index];
   return (
     <div className="space-y-5">
+      {isExternal(cur) && (
+        <p className="rounded-xl bg-white/[0.05] p-3 text-xs text-muted">
+          This track plays inside {PROVIDER_LABEL[cur.source]}&apos;s own player, so the equalizer, crossfade, speed and normalization below don&apos;t apply to it. They work for the OpenFy catalog and your local files.
+        </p>
+      )}
       <Select label="Equalizer preset" value={s.eqPreset in EQ_PRESETS ? s.eqPreset : "custom"} onChange={(e) => e.target.value !== "custom" && s.setEq(e.target.value)}>
         {Object.entries(EQ_PRESETS).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}
         <option value="custom" disabled>Custom</option>
@@ -187,18 +205,23 @@ export function PlayerBar() {
         <div className="flex min-w-0 items-center gap-3">
           {track ? (
             <>
-              <Link href="/now-playing" className="group relative shrink-0" aria-label="Open now playing">
-                <Cover src={track.coverUrl} alt="" className="size-14 shadow-lg" rounded="rounded-lg" />
+              <Link href="/now-playing" className="group relative size-14 shrink-0" aria-label="Open now playing">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.div key={track.key} initial={{ opacity: 0, scale: 0.7, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.7, rotate: 8 }} transition={{ type: "spring", bounce: 0.3, duration: 0.45 }}>
+                    <Cover src={track.coverUrl} alt="" className="size-14 shadow-lg transition group-hover:brightness-75" rounded="rounded-lg" />
+                  </motion.div>
+                </AnimatePresence>
                 <Maximize2 className="absolute right-1 top-1 size-3.5 opacity-0 drop-shadow transition group-hover:opacity-100" />
               </Link>
-              <div className="min-w-0">
+              <motion.div key={track.key} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }} className="min-w-0">
                 <Link href="/now-playing" className="block truncate text-sm font-semibold hover:underline">{track.title}</Link>
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
                   {track.artistId ? <Link href={`/artist/${track.artistId}`} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
                   {track.source === "local" && <Badge>Local</Badge>}
+                  {isExternal(track) && <Badge><ProviderDot provider={track.source} className="mr-1" />{PROVIDER_LABEL[track.source]}</Badge>}
                 </div>
                 {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted/70">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
-              </div>
+              </motion.div>
               {track.source === "catalog" && <LikeButton track={{ id: track.id }} />}
             </>
           ) : (
@@ -310,6 +333,7 @@ function LyricsView() {
   const { data } = useApi<{ track: TrackDTO & { lyrics: string | null } }>(track?.source === "catalog" ? `tracks/${track.id}` : null);
   if (!track) return <p className="p-2 text-sm text-muted">Nothing playing.</p>;
   if (track.source === "local") return <p className="p-2 text-sm text-muted">Lyrics aren't available for local files yet.</p>;
+  if (isExternal(track)) return <p className="p-2 text-sm text-muted">Lyrics aren&apos;t available for {PROVIDER_LABEL[track.source]} items.</p>;
   const lyrics = data?.track.lyrics;
   return lyrics ? (
     <pre className="whitespace-pre-wrap p-2 font-sans text-lg font-semibold leading-relaxed text-fg/90">{lyrics}</pre>
@@ -338,8 +362,10 @@ export function DetailsView() {
         {row("Energy", t?.energy != null ? `${Math.round(t.energy * 100)}%` : null)}
         {row("Mood", t?.moods.join(", "))}
         {row("Genre", t?.genre?.name)}
-        {row("Duration", formatDuration(track.durationMs))}
-        {row("Source", track.source === "local" ? "Local file (on this device)" : "OpenFy catalog")}
+        {row("Duration", track.durationMs ? formatDuration(track.durationMs) : null)}
+        {row("Source", track.source === "local" ? "Local file (on this device)" : isExternal(track) ? (
+          <a href={track.externalUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{PROVIDER_LABEL[track.source]} (official player)</a>
+        ) : "OpenFy catalog")}
       </div>
       {t && (
         <div className="rounded-xl bg-white/[0.04] p-3 text-xs text-muted">

@@ -37,6 +37,7 @@
 | Input validation | zod schemas for every body; Prisma parameterizes all SQL (the only raw SQL uses tagged templates) |
 | Uploads | Size limit, magic-byte sniffing (never trust extension/MIME), metadata parsing to reject corrupt files, random storage keys, drafts until reviewed, explicit rights confirmation |
 | XSS | React escaping, strict CSP headers, SVG art is generated server-side with escaped labels and served with its own `default-src 'none'` CSP; uploaded SVGs are refused |
+| External embeds | CSP allows scripts/frames only from `www.youtube.com`, `s.ytimg.com`, `www.youtube-nocookie.com` and `w.soundcloud.com`, images from `i.ytimg.com`/`*.sndcdn.com`; the server fetches metadata only from fixed oEmbed hosts (no user-controlled URLs → no SSRF; SoundCloud short links follow exactly one redirect, validated) |
 | Plugins | Opaque-origin sandboxed iframes + `default-src 'none'` CSP; postMessage RPC gated by user-granted permissions; storage quota |
 | Rate limiting | Fixed-window limiter per user/IP on auth, uploads, search, social actions (in-memory; see limitations) |
 | Privacy | Private session mode, public/private profiles, activity sharing toggle, full data export, account deletion |

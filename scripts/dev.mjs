@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Runs the whole stack for development: embedded DB (optional) + web + realtime.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,5 +53,8 @@ if (process.env.EMBEDDED_DB === "1") {
     for (let i = 0; i < 60 && !(await portOpen(port)); i++) await new Promise((r) => setTimeout(r, 500));
   }
 }
+// Apply pending migrations (e.g. after `git pull`) before anything connects to the database.
+const migrate = spawnSync("pnpm", ["--filter", "@openfy/database", "migrate:deploy"], { cwd: root, env: process.env, stdio: "inherit" });
+if (migrate.status !== 0) console.warn("[db] couldn't apply migrations — run `pnpm db:migrate` and check DATABASE_URL.");
 start("rt", ["--filter", "@openfy/realtime", prod ? "start" : "dev"]);
 start("web", ["--filter", "@openfy/web", prod ? "start" : "dev"]);

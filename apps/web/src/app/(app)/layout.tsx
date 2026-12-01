@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Suspense } from "react";
+import { EmbedDock } from "@/components/embed-dock";
 import { PlayerBar, RightPanel } from "@/components/player-bar";
 import { GlobalProviders } from "@/components/providers";
 import { MainScroll, MobileNav, Sidebar, TopBar } from "@/components/shell";
@@ -21,6 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <PlayerBar />
       <MobileNav />
+      <EmbedDock />
       <GlobalProviders />
     </div>
   );

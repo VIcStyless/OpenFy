@@ -11,15 +11,20 @@ const realtime = process.env.NEXT_PUBLIC_REALTIME_URL ?? "http://localhost:4001"
 const realtimeWs = realtime.replace(/^http/, "ws");
 const dev = process.env.NODE_ENV !== "production";
 
+// Official embedded players for YouTube / SoundCloud items (audio never touches our servers).
+const embedScripts = "https://www.youtube.com https://s.ytimg.com https://w.soundcloud.com";
+const embedFrames = "https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com";
+const embedImages = "https://i.ytimg.com https://*.sndcdn.com";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${embedScripts}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${embedImages}`,
   "media-src 'self' blob:",
   "font-src 'self' data:",
   `connect-src 'self' ${realtime} ${realtimeWs}${dev ? " ws: http://localhost:*" : ""}`,
-  "frame-src 'self' about:",
+  `frame-src 'self' about: ${embedFrames}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

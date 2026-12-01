@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: "OpenFy — Music belongs to everyone", template: "%s · OpenFy" },
   description: "OpenFy is a free, open-source, self-hostable music streaming platform.",
   applicationName: "OpenFy",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#09090D", width: "device-width", initialScale: 1, viewportFit: "cover" };

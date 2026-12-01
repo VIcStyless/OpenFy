@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Dna, Radio, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/components/music";
-import { Footer } from "@/components/shell";
+import { Footer, LogoMark } from "@/components/shell";
 import { ErrorState, Section, Shelf, Skeleton } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { playAlbum, playPlaylist } from "@/lib/actions";
@@ -43,7 +43,17 @@ export default function HomePage() {
       </motion.div>
 
       {!me && (
-        <div className="hairline relative overflow-hidden rounded-3xl bg-gradient-to-br from-accent/25 via-card to-card p-6 sm:p-8">
+        <div className="hairline relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-accent/25 via-card to-card p-6 sm:p-8">
+          <motion.div
+            aria-hidden
+            className="absolute -right-10 top-1/2 -z-10 hidden -translate-y-1/2 md:block lg:right-16"
+            initial={{ opacity: 0, scale: 0.8, rotate: -20 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0, y: [0, -10, 0] }}
+            transition={{ opacity: { duration: 0.6 }, scale: { type: "spring", bounce: 0.4, duration: 0.9 }, rotate: { type: "spring", bounce: 0.4, duration: 0.9 }, y: { duration: 5, repeat: Infinity, ease: "easeInOut" } }}
+          >
+            <div className="absolute inset-0 rounded-full bg-[#A973FC] opacity-40 blur-3xl" />
+            <LogoMark gid="ofy-hero-mark" live className="relative size-56 drop-shadow-2xl" />
+          </motion.div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Welcome to OpenFy</p>
           <h2 className="mt-2 max-w-xl text-2xl font-black sm:text-3xl">Music belongs to everyone. So does the platform.</h2>
           <p className="mt-2 max-w-xl text-sm text-muted">Everything you hear here is openly licensed. Create a free account to get your Musical DNA, personal mixes and listening rooms.</p>

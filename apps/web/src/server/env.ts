@@ -23,4 +23,6 @@ export const env = {
   maxUploadBytes: num(process.env.MAX_UPLOAD_MB, 100) * 1024 * 1024,
   allowRegistration: process.env.ALLOW_REGISTRATION !== "0",
   paymentsProvider: process.env.PAYMENTS_PROVIDER ?? "demo",
+  /** Optional YouTube Data API v3 key: enables YouTube search on the YouTube & SoundCloud page. */
+  youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
 };
