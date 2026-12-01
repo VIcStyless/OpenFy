@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.0.0"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-A973FC"></a>
+  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.1.0"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-A973FC"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-A78BFA"></a>
   <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-12121A">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6">
@@ -86,9 +86,10 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 ## World catalog
 
 Open **World catalog** in the sidebar for a large music database you can browse like YouTube Music:
-- **Charts** — trending this week, this month or all time, overall or for 30 genres, plus an underground chart for rising artists.
-- **Search** — songs, artists, playlists and albums. The main search page also shows world results.
-- **Artist pages** — popular and latest tracks, albums, playlists and bio.
+- **Top songs** — the most popular songs on YouTube Music in your country, plus Audius charts (this week, this month or all time, overall or for 30 genres, and an underground chart for rising artists).
+- **Search** — YouTube Music songs first, then independent artists, playlists and albums from Audius. The main search page shows them too.
+- **Artist pages** — for YouTube Music artists and Audius artists: popular and latest songs, albums, playlists and bio.
+- **Rooms and Battles** — queue any song in a listening room, or pit two songs against each other.
 - **Playlists and albums** — play, shuffle or queue them.
 - **Save** any track to your library, or **add it to your playlists** next to OpenFy tracks.
 - **Follow artists** and get their new tracks on your home page.
@@ -100,9 +101,12 @@ Where the music comes from:
   - Tracks stream from Audius straight to your browser, so the equalizer, crossfade and visualizer all work.
   - Paid and gated tracks are left out.
   - Rights questions about a track go to Audius.
-- **YouTube** — when the server has a `YOUTUBE_API_KEY`, the catalog also shows the most popular music videos in your country and YouTube search results. They play in YouTube's official player.
+- **YouTube Music** — the main source when the server has a `YOUTUBE_API_KEY`. OpenFy uses the official YouTube Data API for top songs, search and artist pages, and shows each video as a song: clean title, artist and square artwork.
+  - Songs play through YouTube's official player, which YouTube requires to stay visible. On Now Playing the video takes the place of the cover art; elsewhere it's a mini player with OpenFy's own controls.
+  - YouTube doesn't let apps play its audio any other way, so the equalizer, crossfade and visualizer don't apply to these songs.
+  - A search costs 100 of the 10,000 free daily quota units, so new searches are budgeted (`YOUTUBE_SEARCHES_PER_DAY`, default 80) and cached for 6 hours. Top songs and artist pages are cheap and always available.
 
-There is no official YouTube Music API, and OpenFy doesn't scrape services, so the YouTube Music catalog itself isn't included.
+There is no official YouTube Music API, and OpenFy doesn't scrape services: everything comes from the public YouTube Data API.
 
 ## YouTube & SoundCloud
 

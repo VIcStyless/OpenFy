@@ -87,6 +87,9 @@ export function Cover({ src, alt, className, rounded = "rounded-lg", priority }:
           decoding="async"
           draggable={false}
           className="size-full object-cover"
+          // YouTube's hqdefault thumbnails are 4:3 with letterbox bars: crop them so the
+          // artwork reads as a square song cover.
+          style={/^https:\/\/i\.ytimg\.com\/vi\/[^/]+\/hqdefault\.jpg$/.test(resolved) ? { transform: "scale(1.34)" } : undefined}
           // Third-party artwork (e.g. an Audius content node that is down): fall back to generated art.
           onError={() => { if (!resolved.startsWith("/api/v1/art/")) setResolved(`/api/v1/art/album/${encodeURIComponent((alt || src).slice(0, 60))}`); }}
         />

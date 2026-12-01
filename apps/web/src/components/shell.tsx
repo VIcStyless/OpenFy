@@ -264,7 +264,7 @@ export function Footer() {
   return (
     <footer className="mt-16 border-t border-line pt-8 pb-4 text-xs text-muted">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p>OpenFy 1.0 — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
+        <p>OpenFy 1.1 — {TAGLINE} Free software under the GNU AGPL-3.0.</p>
         <div className="flex gap-4">
           <a href="https://github.com/VIcStyless/OpenFy" target="_blank" rel="noreferrer" className="hover:text-fg">Source code</a>
           <Link href="/premium" className="hover:text-fg">Premium</Link>

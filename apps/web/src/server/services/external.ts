@@ -5,7 +5,6 @@
 import "server-only";
 import type { ExternalTrack } from "@openfy/database";
 import { cleanSoundCloudTitle, parseExternalUrl, soundCloudTrackFromEmbed, type ExternalItemDTO, type ExternalProvider } from "@openfy/shared";
-import { env } from "../env";
 import { ApiError, badRequest } from "../http";
 import { resolveAudius } from "./world";
 
@@ -62,35 +61,4 @@ export async function resolveExternal(input: string): Promise<ExternalItemDTO> {
     if (e instanceof ApiError) throw e;
     throw new ApiError(502, "Couldn't reach the provider. Try again in a moment.", "upstream");
   }
-}
-
-// ── YouTube search (optional, needs YOUTUBE_API_KEY) ─────────────
-const cache = new Map<string, { at: number; items: ExternalItemDTO[] }>();
-const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-
-interface YtSearch { items?: { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string } }[] }
-
-export async function searchYouTube(q: string): Promise<ExternalItemDTO[]> {
-  if (!env.youtubeApiKey) throw new ApiError(501, "YouTube search isn't configured on this server.", "not_configured");
-  const key = q.trim().toLowerCase();
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.items;
-  const params = new URLSearchParams({ part: "snippet", type: "video", videoEmbeddable: "true", videoCategoryId: "10", maxResults: "12", q: q.trim(), key: env.youtubeApiKey });
-  let res: Response;
-  try {
-    res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { signal: AbortSignal.timeout(8000) });
-  } catch {
-    throw new ApiError(502, "Couldn't reach YouTube. Try again in a moment.", "upstream");
-  }
-  if (!res.ok) throw new ApiError(502, res.status === 403 ? "YouTube search quota reached for today." : "YouTube search failed.", "upstream");
-  const data = (await res.json()) as YtSearch;
-  const items: ExternalItemDTO[] = (data.items ?? [])
-    .filter((i) => i.id?.videoId && /^[A-Za-z0-9_-]{11}$/.test(i.id.videoId))
-    .map((i) => ({
-      id: null, provider: "youtube" as const, externalId: i.id!.videoId!, url: `https://www.youtube.com/watch?v=${i.id!.videoId}`,
-      title: decode(i.snippet?.title ?? "Untitled"), author: decode(i.snippet?.channelTitle ?? "YouTube"), thumbnailUrl: `https://i.ytimg.com/vi/${i.id!.videoId}/hqdefault.jpg`,
-    }));
-  if (cache.size > 500) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), items });
-  return items;
 }

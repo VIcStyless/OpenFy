@@ -1,6 +1,6 @@
 # Roadmap & implementation status
 
-Status as of v1.0.0. "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
+Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
 
 ## Done
 - Monorepo (pnpm), Prisma/PostgreSQL schema + migration, zero-setup embedded Postgres for development
@@ -15,6 +15,7 @@ Status as of v1.0.0. "Done" means implemented and exercised by unit or end-to-en
 - Local files: import, tags & art, duplicates, local playlists, private history
 - Admin/Studio: overview & health, users/roles/suspension, catalog CRUD, uploads with licensing, review queue, moderation, logs, storage & licensing stats
 - Premium plans modelled (shown as "coming soon" in production; a demo provider for development), settings, data export, account deletion
+- YouTube Music as the main source (top songs per country, search, artist pages; videos shown as songs) with OpenFy's own player around YouTube's official one; world songs in Listening Rooms and Battles
 - World catalog in playlists (mixed with OpenFy tracks), world plays in stats and Wrapped, following Audius artists, world radio, sleep timer
 - World catalog: a large browsable music database from the Audius open network (charts per genre, search, artists, playlists, full streams through the OpenFy engine) plus YouTube music charts and search with an API key
 - YouTube / YouTube Music / SoundCloud links in the queue via the official embedded players (link import, optional YouTube search with an API key, saved items); oEmbed metadata only, no audio downloading or proxying
@@ -31,5 +32,5 @@ Status as of v1.0.0. "Done" means implemented and exercised by unit or end-to-en
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
 - Offline mode (service worker caching)
-- World catalog: world tracks in Listening Rooms and Battles, smart-playlist rules for world tracks
+- World catalog: smart-playlist rules for world tracks; YouTube Music albums and playlists (needs playlist ids from the Data API)
 - External items: SoundCloud search (needs an approved SoundCloud API app), YouTube/SoundCloud playlists and sets, mixing external items into OpenFy playlists

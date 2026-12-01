@@ -80,13 +80,19 @@ Metadata only (oEmbed / YouTube Data API); playback happens in the providers' of
 | GET / POST | `/me/external` | List saved items · save `{url}` (re-resolved server-side) — library:write |
 | DELETE | `/me/external/:id` | library:write |
 | GET | `/world/home?region=XX` | World catalog home: Audius `trending`, `underground`, `playlists`, `artists`, and `youtubeChart` (most popular music videos in the region; `null` without `YOUTUBE_API_KEY`). Public, cached 15 min |
-| GET | `/world/search?q=&youtube=1` | Audius `tracks`, `artists`, `playlists`; `youtube` results only for signed-in users when the server has a key |
+| GET | `/world/search?q=` | `youtube` (YouTube Music songs, when the server has a key; new searches are budgeted per day and per person, `youtube=0` skips them), Audius `tracks`, `artists`, `playlists`, and `youtubeAvailable` |
+| GET | `/world/track/:provider/:id` | One song (`audius` or `youtube`), verified with the provider |
+| GET | `/world/youtube/:channelId` | A YouTube channel as an artist: `artist`, `popular`, `latest` (music uploads) |
+| GET | `/world/radio?type=track\|artist\|genre\|youtube&id=&round=&exclude=` | World radio; `youtube` takes a region code and plays from its top songs |
+| GET, PUT, DELETE | `/world/follows`, `/world/follows/:artistId?provider=audius\|youtube` | Followed world artists (sign-in) |
+| GET | `/world/new` | Latest songs from followed artists (sign-in) |
+| POST | `/world/plays` | `{provider, id, msPlayed, completed, skipped, source}` — records a world listen for stats |
 | GET | `/world/genre/:slug?time=week\|month\|allTime` | Audius chart for a genre (`all` = overall) |
 | GET | `/world/artist/:id` | Audius artist with `popular`, `latest`, `albums`, `playlists` |
 | GET | `/world/playlist/:id` | Audius playlist or album with its streamable tracks |
 
 ### Social
-`GET /users`, `GET /users/:username`, `PUT|DELETE /users/:username/follow`, `GET /feed`, `GET|POST /rooms`, `GET|DELETE /rooms/:code`, `POST /rooms/:code/token`, `GET|POST /battles`, `POST /battles/:id/vote`, `GET|POST /notifications`, `POST /reports`, `GET|POST /subscription`.
+`GET /users`, `GET /users/:username`, `PUT|DELETE /users/:username/follow`, `GET /feed`, `GET|POST /rooms`, `GET|DELETE /rooms/:code`, `POST /rooms/:code/token`, `GET|POST /battles` (each side is an OpenFy track id or `audius:<id>` / `youtube:<id>`; responses carry `a`/`b` as `{kind: "catalog"|"world", track}`), `POST /battles/:id/vote`, `GET|POST /notifications`, `POST /reports`, `GET|POST /subscription`.
 
 ### Admin (session only, RBAC-protected)
 `GET /admin/overview`, `GET /admin/users`, `PATCH /admin/users/:id`, `GET|POST /admin/tracks` (multipart upload: `file` + `meta` JSON), `PATCH|DELETE /admin/tracks/:id`, `GET|POST /admin/artists`, `PATCH /admin/artists/:id`, `GET|POST /admin/albums`, `PATCH /admin/albums/:id`, `POST /admin/albums/:id/cover`, `GET /admin/uploads`, `PATCH /admin/uploads/:id`, `GET /admin/reports`, `PATCH /admin/reports/:id`, `GET /admin/logs`, `GET /admin/storage`.

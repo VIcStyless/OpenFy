@@ -28,14 +28,26 @@ if (!SECRET || SECRET === "change-me") {
 const rooms = new Map<string, Room>();
 const trackCache = new Map<string, { at: number; info: TrackInfo }>();
 
+/** OpenFy track ids, or "audius:<id>" / "youtube:<id>" for world-catalog songs (verified by the web API). */
 async function fetchTrack(id: string): Promise<TrackInfo> {
-  if (!/^[a-z0-9]{10,40}$/i.test(id)) throw new Error("Invalid track");
+  const world = /^(audius|youtube):([A-Za-z0-9_-]{1,32})$/.exec(id);
+  if (!world && !/^[a-z0-9]{10,40}$/i.test(id)) throw new Error("Invalid track");
   const cached = trackCache.get(id);
   if (cached && Date.now() - cached.at < 300_000) return cached.info;
-  const res = await fetch(`${API_URL}/api/v1/tracks/${id}`);
-  if (!res.ok) throw new Error("Track not found");
-  const { track } = (await res.json()) as { track: { id: string; title: string; artist: { name: string }; coverUrl: string; durationMs: number } };
-  const info = { id: track.id, title: track.title, artistName: track.artist.name, coverUrl: track.coverUrl, durationMs: track.durationMs };
+  let info: TrackInfo;
+  if (world) {
+    const res = await fetch(`${API_URL}/api/v1/world/track/${world[1]}/${world[2]}`);
+    if (!res.ok) throw new Error("That song can't be played in rooms");
+    const { track } = (await res.json()) as { track: { title: string; artist: string; artworkUrl: string; durationMs: number } };
+    // The room clock needs to know when a song ends.
+    if (!track.durationMs) throw new Error("That song's length is unknown, so it can't be played in rooms");
+    info = { id, title: track.title, artistName: track.artist, coverUrl: track.artworkUrl, durationMs: track.durationMs };
+  } else {
+    const res = await fetch(`${API_URL}/api/v1/tracks/${id}`);
+    if (!res.ok) throw new Error("Track not found");
+    const { track } = (await res.json()) as { track: { id: string; title: string; artist: { name: string }; coverUrl: string; durationMs: number } };
+    info = { id: track.id, title: track.title, artistName: track.artist.name, coverUrl: track.coverUrl, durationMs: track.durationMs };
+  }
   trackCache.set(id, { at: Date.now(), info });
   return info;
 }

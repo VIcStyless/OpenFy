@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "More options" menu for a world-catalog track (shared by world lists and mixed playlists).
 
-import { PROVIDER_LABEL, type WorldTrackDTO } from "@openfy/shared";
+import { PROVIDER_LABEL, worldArtistHref, type WorldTrackDTO } from "@openfy/shared";
 import { ExternalLink, ListEnd, ListPlus, ListStart, Radio, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { MenuItem } from "@/components/music";
@@ -22,7 +22,7 @@ export function useWorldTrackMenu(t: WorldTrackDTO, extra: MenuItem[] = []): Men
     { label: "Add to queue", icon: <ListEnd />, onClick: () => { addToQueue([fromWorld(t)]); toast.info("Added to queue"); } },
     { label: "Add to playlist", icon: <ListPlus />, onClick: guard(() => open({ addToPlaylist: [`world:${t.provider}:${t.id}`] }), "Sign in to build playlists") },
     { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: "world-track", id: t.id, label: `${t.title} Radio` }), hidden: t.provider !== "audius" },
-    { label: "Go to artist", icon: <User />, onClick: () => router.push(`/world/artist/${t.artistId}`), hidden: !t.artistId },
+    { label: "Go to artist", icon: <User />, onClick: () => router.push(worldArtistHref(t)!), hidden: !t.artistId },
     ...extra,
     { label: `Open on ${PROVIDER_LABEL[t.provider]}`, icon: <ExternalLink />, onClick: () => window.open(t.url, "_blank", "noopener,noreferrer") },
   ];

@@ -10,12 +10,14 @@ test("browse, search and stream the world catalog through the OpenFy engine", as
   await expect(page.getByRole("heading", { name: "Trending this week" })).toBeVisible();
 
   // Audius tracks stream through OpenFy's own engine: no embedded player appears.
+  await page.goto("/world/genre/all");
   await page.locator("[role=listitem] button[aria-label^='Play ']").first().click();
   await expectPlaying(page);
   await expect(page.getByRole("complementary", { name: /player$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Pause", exact: true }).first().click();
 
   // Genre chart
+  await page.goto("/world");
   await page.getByRole("navigation", { name: "Genres" }).getByRole("link", { name: "Lo-Fi" }).click();
   await expect(page.getByRole("heading", { name: "Lo-Fi" })).toBeVisible();
   await page.getByRole("tab", { name: "This month" }).click();
@@ -23,7 +25,7 @@ test("browse, search and stream the world catalog through the OpenFy engine", as
 
   // Search → artist page → back to a playlist
   await page.goto("/world?q=deadmau5");
-  await expect(page.getByRole("heading", { name: "Artists" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Artists", exact: true })).toBeVisible();
   await page.locator("a[href^='/world/artist/']").filter({ hasText: "deadmau5" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "deadmau5" })).toBeVisible();
   await expect(page.locator("[role=listitem]").first()).toBeVisible();

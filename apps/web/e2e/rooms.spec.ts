@@ -21,13 +21,13 @@ test("two listeners share a synchronized room queue in real time", async ({ brow
 
   // Guest queues a track → it starts playing for everyone.
   await guest.getByLabel("Search songs to add to room").fill("Moss");
-  await guest.getByRole("button", { name: /Moss Garden/ }).click();
+  await guest.getByRole("button", { name: /Moss Garden/ }).first().click();
   await expect(host.getByRole("heading", { name: "Moss Garden" })).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Moss Garden" })).toBeVisible();
 
   // Queue + votes propagate.
   await host.getByLabel("Search songs to add to room").fill("Relay");
-  await host.getByRole("button", { name: /Relay 9/ }).click();
+  await host.getByRole("button", { name: /Relay 9/ }).first().click();
   await expect(guest.getByText("Relay 9")).toBeVisible();
 
   // Only the host controls playback by default.

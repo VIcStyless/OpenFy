@@ -379,10 +379,15 @@ model Room {
 model Battle {
   id          String       @id @default(cuid())
   title       String
-  trackAId    String
-  trackBId    String
-  trackA      Track        @relation("battleA", fields: [trackAId], references: [id], onDelete: Cascade)
-  trackB      Track        @relation("battleB", fields: [trackBId], references: [id], onDelete: Cascade)
+  /// Each side is an OpenFy track (trackXId) or a world-catalog song (worldTrackXId).
+  trackAId      String?
+  trackBId      String?
+  trackA        Track?      @relation("battleA", fields: [trackAId], references: [id], onDelete: Cascade)
+  trackB        Track?      @relation("battleB", fields: [trackBId], references: [id], onDelete: Cascade)
+  worldTrackAId String?
+  worldTrackBId String?
+  worldTrackA   WorldTrack? @relation("worldBattleA", fields: [worldTrackAId], references: [id], onDelete: Cascade)
+  worldTrackB   WorldTrack? @relation("worldBattleB", fields: [worldTrackBId], references: [id], onDelete: Cascade)
   createdById String
   createdBy   User         @relation(fields: [createdById], references: [id], onDelete: Cascade)
   endsAt      DateTime
@@ -538,6 +543,8 @@ model WorldTrack {
   updatedAt  DateTime        @updatedAt
   playlists  PlaylistTrack[]
   plays      WorldPlay[]
+  battlesA   Battle[]        @relation("worldBattleA")
+  battlesB   Battle[]        @relation("worldBattleB")
 
   @@unique([provider, externalId])
 }

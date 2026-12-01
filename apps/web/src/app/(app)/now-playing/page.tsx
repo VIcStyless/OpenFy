@@ -12,6 +12,7 @@ import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeC
 import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
 import { Visualizer, type VizMode } from "@/components/visualizer";
 import { artistHref, currentTrack, isExternal, usePlayer } from "@/lib/player";
+import { useEmbedSlot } from "@/lib/embed-slot";
 import { useMe } from "@/lib/session";
 
 function NowPlayingInner() {
@@ -32,7 +33,17 @@ function NowPlayingInner() {
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
-  const enterFs = () => root.current?.requestFullscreen?.().catch(() => undefined);
+  // The whole document goes full screen (not just this page) so the official YouTube player,
+  // which lives outside this subtree, stays visible on top.
+  const enterFs = () => document.documentElement.requestFullscreen?.().catch(() => undefined);
+  const yt = track?.source === "youtube";
+  const setSlot = useEmbedSlot((st) => st.setSlot);
+  const slotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!yt) return;
+    setSlot(slotRef.current);
+    return () => setSlot(null);
+  }, [yt, setSlot, track?.key]);
   useEffect(() => {
     if (params.get("fs") !== "1") return;
     // Browsers require a user gesture for fullscreen; the F key / button counts when it led here.
@@ -43,16 +54,22 @@ function NowPlayingInner() {
   if (!track) return <div className="pt-10"><Empty title="Nothing is playing" action={<Link href="/explore" className="text-sm font-semibold text-accent">Find something to play →</Link>}>Start any song and come back for the full experience.</Empty></div>;
 
   return (
-    <div ref={root} className={cn("relative isolate -mx-4 -mt-16 min-h-[calc(100dvh-10rem)] overflow-hidden px-4 pt-16 sm:-mx-6 sm:px-6", fs && "!m-0 flex min-h-dvh flex-col bg-bg p-8")}>
+    <div ref={root} className={cn("relative isolate -mx-4 -mt-16 min-h-[calc(100dvh-10rem)] overflow-hidden px-4 pt-16 sm:-mx-6 sm:px-6", fs && "fixed inset-0 z-[55] !m-0 flex min-h-dvh flex-col overflow-y-auto bg-bg p-8")}>
       <div className="pointer-events-none absolute inset-0 -z-10 opacity-40"><Cover src={track.coverUrl} alt="" className="animate-drift size-full scale-150 blur-3xl" rounded="" /></div>
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-bg/30 via-bg/70 to-bg" />
       <div className="flex items-center justify-between py-2">
         <IconButton label="Close" onClick={() => (fs ? document.exitFullscreen() : router.back())}><ChevronDown className="size-5" /></IconButton>
-        <Tabs<VizMode> value={mode} onChange={setMode} tabs={[{ id: "radial", label: "Radial" }, { id: "bars", label: "Bars" }, { id: "wave", label: "Wave" }]} />
+        {yt ? <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">YouTube Music</span> : <Tabs<VizMode> value={mode} onChange={setMode} tabs={[{ id: "radial", label: "Radial" }, { id: "bars", label: "Bars" }, { id: "wave", label: "Wave" }]} />}
         <IconButton label={fs ? "Exit full screen" : "Full screen"} onClick={() => (fs ? void document.exitFullscreen() : enterFs())}>{fs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}</IconButton>
       </div>
-      <div className={cn("grid gap-8 pb-10", fs ? "flex-1 grid-cols-1 items-center" : "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-8 pb-10", fs ? "flex-1 grid-cols-1 items-center" : "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div className="flex flex-col items-center gap-6">
+          {yt ? (
+            // YouTube songs: the official player appears here, in place of the cover art.
+            <motion.div key={track.key} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.25, duration: 0.6 }} className="w-full max-w-[min(118vh,56rem)]">
+              <div ref={slotRef} className="aspect-video w-full rounded-3xl bg-black/40" />
+            </motion.div>
+          ) : (
           <div className="relative aspect-square w-full max-w-[min(70vh,34rem)]">
             {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
             <motion.div
@@ -65,9 +82,10 @@ function NowPlayingInner() {
               <Cover src={track.coverUrl} alt={track.title} className={cn("size-full shadow-2xl shadow-black/70", mode === "radial" && !isExternal(track) && "!rounded-full")} rounded={mode === "radial" && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
             </motion.div>
           </div>
+          )}
           {isExternal(track) && (
             <p className="max-w-md text-center text-xs text-muted">
-              Playing in {PROVIDER_LABEL[track.source]}&apos;s player (bottom right). The visualizer, equalizer and crossfade work with the OpenFy catalog and your local files.
+              {yt ? "YouTube Music songs play through YouTube's official player, shown above." : `Playing in ${PROVIDER_LABEL[track.source]}'s player (bottom right).`} The visualizer, equalizer and crossfade work with OpenFy uploads, Audius and your local files.
             </p>
           )}
           <div className="flex w-full max-w-xl items-center gap-4">

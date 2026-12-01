@@ -10,7 +10,7 @@ export async function GET() {
   let db = "ok";
   try { await prisma.$queryRaw`SELECT 1`; } catch { db = "down"; }
   return NextResponse.json(
-    { status: db === "ok" ? "ok" : "degraded", db, storage: storage().name, dbLatencyMs: Math.round(performance.now() - started), version: "1.0.0" },
+    { status: db === "ok" ? "ok" : "degraded", db, storage: storage().name, dbLatencyMs: Math.round(performance.now() - started), version: "1.1.0" },
     { status: db === "ok" ? 200 : 503 },
   );
 }

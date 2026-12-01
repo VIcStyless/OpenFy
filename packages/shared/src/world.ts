@@ -63,3 +63,45 @@ export const genreFromSlug = (slug: string) => WORLD_GENRES.find((g) => genreSlu
 
 /** Audius stream endpoint (redirects to a CORS-enabled content node; supports range requests). */
 export const audiusStreamUrl = (id: string) => `https://api.audius.co/v1/tracks/${encodeURIComponent(id)}/stream?app_name=OpenFy`;
+
+// ── YouTube videos → songs ───────────────────────────────────────
+const NOISE = /(official|video|vídeo|audio|lyric|lyrics|letra|visuali[sz]er|oficial|videoclip|\bclip\b|\bmv\b|\bm\/v\b|\bhd\b|\b4k\b|\bhq\b|color coded)/i;
+
+/**
+ * Turns a music video's title and channel into a song title and artist, the way a music app
+ * shows them: "Artist - Song (Official Video)" on "ArtistVEVO" → { title: "Song", artist: "Artist" }.
+ */
+export function cleanMusicTitle(rawTitle: string, rawChannel: string): { title: string; artist: string } {
+  let channel = rawChannel.trim();
+  const topic = / - Topic$/i.test(channel);
+  channel = channel.replace(/ - Topic$/i, "").replace(/\s*VEVO$/i, "").replace(/\s*Official$/i, "").trim() || rawChannel.trim();
+  // Bracketed noise: (Official Music Video), [Lyrics], 【MV】 …
+  let title = rawTitle.replace(/\s*[(\[【「][^)\]】」]*[)\]】」]/g, (m) => (NOISE.test(m) ? "" : m));
+  // Trailing "| Official Video" / "// Lyrics" segments.
+  title = title.replace(/\s*(\||｜|\/\/)\s*[^|｜]*$/u, (m) => (NOISE.test(m) ? "" : m));
+  title = title.replace(/\s+/g, " ").trim();
+  let artist = channel;
+  const PIPE = /\s+[|｜]\s+/; // a single pipe separates "Artist | Song | Album"; "||" is part of titles
+  if (!topic) {
+    const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(title);
+    if (m) {
+      artist = m[1]!.trim();
+      title = m[2]!.trim();
+    } else {
+      const parts = title.split(PIPE);
+      if (parts.length >= 2 && channel && parts[0]!.toLowerCase().includes(channel.toLowerCase())) {
+        artist = parts[0]!.trim();
+        title = parts[1]!.trim();
+      }
+    }
+  }
+  // "Song | Album": keep the song.
+  const parts = title.split(PIPE);
+  if (parts.length >= 2 && parts[0]!.trim()) title = parts[0]!.trim();
+  title = title.replace(/^["“']|["”']$/g, "").trim();
+  return { title: title || rawTitle.trim(), artist: artist || channel };
+}
+
+/** Link to an artist page in the world catalog (Audius user or YouTube channel). */
+export const worldArtistHref = (t: { provider: WorldProvider | string; artistId: string | null | undefined }) =>
+  !t.artistId ? null : t.provider === "youtube" ? `/world/youtube/${encodeURIComponent(t.artistId)}` : `/world/artist/${encodeURIComponent(t.artistId)}`;

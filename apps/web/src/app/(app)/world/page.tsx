@@ -14,7 +14,7 @@ import { useApi } from "@/lib/api";
 import { useMe } from "@/lib/session";
 
 interface Home { trending: WorldTrackDTO[]; underground: WorldTrackDTO[]; playlists: WorldPlaylistDTO[]; artists: WorldArtistDTO[]; youtubeChart: WorldTrackDTO[] | null }
-interface Results { tracks: WorldTrackDTO[]; artists: WorldArtistDTO[]; playlists: WorldPlaylistDTO[]; youtube: WorldTrackDTO[] | null; youtubeAvailable: boolean; youtubeNeedsSignIn: boolean }
+interface Results { tracks: WorldTrackDTO[]; artists: WorldArtistDTO[]; playlists: WorldPlaylistDTO[]; youtube: WorldTrackDTO[] | null; youtubeAvailable: boolean }
 
 const region = () => {
   try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
@@ -43,6 +43,30 @@ function FromFollowed() {
   );
 }
 
+const regionName = (r: string) => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(r) ?? r; } catch { return r; }
+};
+
+/** YouTube Music's most popular songs in the visitor's country: top 10 list + the rest as cards. */
+function TopSongs({ list, region: r }: { list: WorldTrackDTO[]; region: string }) {
+  const ctx = { type: "world-chart", id: `youtube:${r}`, label: `Top songs · ${regionName(r)}`, href: "/world" };
+  return (
+    <>
+      <Section title="Top songs" subtitle={`YouTube Music · ${regionName(r)}`} action={<PlayAll tracks={list} context={ctx} className="!size-11" />}>
+        <div className="grid gap-x-6 lg:grid-cols-2">
+          <WorldTrackList tracks={list.slice(0, 5)} numbered context={ctx} all={list} />
+          <WorldTrackList tracks={list.slice(5, 10)} numbered startAt={5} context={ctx} all={list} />
+        </div>
+      </Section>
+      {list.length > 10 && (
+        <Section title="More hits" subtitle="YouTube Music">
+          <Shelf>{list.slice(10).map((t, i) => <WorldTrackCard key={t.id} list={list} index={i + 10} context={ctx} />)}</Shelf>
+        </Section>
+      )}
+    </>
+  );
+}
+
 function HomeView() {
   const [r, setR] = useState<string | null>(null);
   useEffect(() => setR(region()), []);
@@ -53,11 +77,12 @@ function HomeView() {
   return (
     <div className="space-y-10">
       <FromFollowed />
-      {data.youtubeChart && data.youtubeChart.length > 0 && (
-        <Section title="Music videos chart" subtitle={`YouTube · top in ${r}`}>
-          <Shelf>{data.youtubeChart.map((t, i) => <WorldTrackCard key={t.id} list={data.youtubeChart!} index={i} context={{ type: "world-chart", id: "youtube", label: "YouTube music chart", href: "/world" }} />)}</Shelf>
-        </Section>
-      )}
+      {data.youtubeChart && data.youtubeChart.length > 0 && <TopSongs list={data.youtubeChart} region={r!} />}
+      <div className="flex items-center gap-3 pt-2">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Independent artists · Audius</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
       <Section title="Trending this week" subtitle="Audius charts" href="/world/genre/all" action={<div className="flex items-center gap-3"><Link href="/world/genre/all" className="text-xs font-semibold text-muted hover:text-fg">Show all</Link><PlayAll tracks={top} context={{ type: "world-chart", id: "trending", label: "Trending this week", href: "/world" }} className="!size-11" /></div>}>
         <WorldTrackList tracks={top} numbered showGenre context={{ type: "world-chart", id: "trending", label: "Trending this week", href: "/world" }} />
       </Section>
@@ -73,8 +98,7 @@ function HomeView() {
 }
 
 function ResultsView({ q }: { q: string }) {
-  const { me } = useMe();
-  const { data, error, isLoading } = useApi<Results>(`world/search?q=${encodeURIComponent(q)}${me ? "&youtube=1" : ""}`);
+  const { data, error, isLoading } = useApi<Results>(`world/search?q=${encodeURIComponent(q)}`);
   if (error) return <ErrorState error={error} />;
   if (isLoading || !data) return <div className="space-y-3">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14" />)}</div>;
   const empty = !data.tracks.length && !data.artists.length && !data.playlists.length && !data.youtube?.length;
@@ -82,9 +106,9 @@ function ResultsView({ q }: { q: string }) {
   const ctx = { type: "world-search", id: q, label: `“${q}”`, href: `/world?q=${encodeURIComponent(q)}` };
   return (
     <div className="space-y-10">
-      {data.tracks.length > 0 && <Section title="Songs" subtitle="Audius"><WorldTrackList tracks={data.tracks} showGenre context={ctx} /></Section>}
-      {data.youtube && data.youtube.length > 0 && <Section title="Videos" subtitle="YouTube"><WorldTrackList tracks={data.youtube} context={{ ...ctx, id: `yt:${q}` }} /></Section>}
-      {data.youtubeNeedsSignIn && <p className="text-sm text-muted">Sign in to include YouTube results.</p>}
+      {data.youtube && data.youtube.length > 0 && <Section title="Songs" subtitle="YouTube Music"><WorldTrackList tracks={data.youtube} context={{ ...ctx, id: `yt:${q}` }} /></Section>}
+      {data.youtube && !data.youtube.length && !data.youtubeAvailable && <p className="text-sm text-muted">YouTube search has reached today&apos;s limit on this server, so these results come from Audius only. Top songs and artist pages still work.</p>}
+      {data.tracks.length > 0 && <Section title={data.youtube?.length ? "From independent artists" : "Songs"} subtitle="Audius"><WorldTrackList tracks={data.tracks} showGenre context={ctx} /></Section>}
       {data.artists.length > 0 && <Section title="Artists"><Shelf>{data.artists.map((a) => <WorldArtistCard key={a.id} artist={a} />)}</Shelf></Section>}
       {data.playlists.length > 0 && <Section title="Playlists & albums"><Shelf>{data.playlists.map((p) => <WorldPlaylistCard key={p.id} playlist={p} />)}</Shelf></Section>}
     </div>
@@ -106,7 +130,7 @@ function WorldPage() {
   return (
     <div className="space-y-8 pt-2">
       <PageHeader eyebrow="World catalog" title="Millions of songs">
-        Full tracks from the Audius open music network, plus YouTube&apos;s music charts. Everything plays in your OpenFy queue.
+        The songs everyone is listening to on YouTube Music, plus full tracks from independent artists on Audius. Everything plays in your OpenFy queue.
       </PageHeader>
       <form onSubmit={submit} role="search" className="glass hairline flex items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-accent/60">
         <Search className="size-4 shrink-0 text-muted" />
@@ -129,10 +153,10 @@ function WorldPage() {
         <div className="space-y-1.5">
           <p className="flex items-center gap-1.5 font-medium text-fg"><Globe2 className="size-4" />Where this music comes from</p>
           <p>
-            <b className="text-fg">Audius</b> is an open music network where artists upload their own music and allow it to be streamed by apps like OpenFy. Tracks stream straight from Audius to your browser, so the equalizer, crossfade and visualizer work. Paid or gated tracks aren&apos;t shown. Rights questions about a track go to <a className="text-accent hover:underline" href="https://audius.co" target="_blank" rel="noopener noreferrer">Audius</a>.
+            <b className="text-fg">YouTube Music</b> songs come from YouTube&apos;s official Data API (top songs, search and artist pages) and play through YouTube&apos;s official player — on Now Playing it takes the place of the cover art, elsewhere it&apos;s the mini player in the corner. YouTube doesn&apos;t allow apps to play its audio any other way, so the equalizer and visualizer don&apos;t apply to these songs. OpenFy never downloads or re-hosts anything.
           </p>
           <p>
-            <b className="text-fg">YouTube</b> charts and search appear when the server has a YouTube Data API key. Those videos play in YouTube&apos;s official player in the corner. OpenFy never downloads or re-hosts anything, and these plays don&apos;t count toward your OpenFy stats.
+            <b className="text-fg">Audius</b> is an open music network where artists upload their own music and allow it to be streamed by apps like OpenFy. Tracks stream straight from Audius to your browser, so the equalizer, crossfade and visualizer work. Paid or gated tracks aren&apos;t shown. Rights questions about a track go to <a className="text-accent hover:underline" href="https://audius.co" target="_blank" rel="noopener noreferrer">Audius</a>.
           </p>
         </div>
       </aside>

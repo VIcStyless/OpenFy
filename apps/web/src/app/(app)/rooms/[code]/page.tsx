@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 // OpenFy Rooms — synchronized listening. The server owns the clock; each client corrects drift.
-import type { RoomState, TrackDTO } from "@openfy/shared";
+import type { RoomState, TrackDTO, WorldTrackDTO } from "@openfy/shared";
 import { ChevronUp, Copy, Crown, LogOut, Pause, Play, Search, Send, SkipForward, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,8 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Badge, Button, Cover, Empty, IconButton, Skeleton, Switch, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
-import { fromDTO, usePlayer } from "@/lib/player";
+import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
+import { TrackSearchResults } from "@/components/track-search";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
@@ -67,8 +68,12 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
     const expected = (cur.playing ? cur.positionMs + (serverNow - cur.startedAt) : cur.positionMs) / 1000;
     const local = p.queue[p.index];
     if (!local || local.id !== cur.trackId || p.context?.type !== "room") {
-      const { track } = await api<{ track: TrackDTO }>(`tracks/${cur.trackId}`);
-      p.playTracks([fromDTO(track)], 0, { type: "room", id: st.code, label: `Room · ${st.name}`, href: `/rooms/${st.code}` });
+      // World-catalog songs are queued as "youtube:<id>" / "audius:<id>" (the player uses the same ids).
+      const world = /^(audius|youtube):(.+)$/.exec(cur.trackId);
+      const next = world
+        ? fromWorld((await api<{ track: WorldTrackDTO }>(`world/track/${world[1]}/${encodeURIComponent(world[2]!)}`)).track)
+        : fromDTO((await api<{ track: TrackDTO }>(`tracks/${cur.trackId}`)).track);
+      p.playTracks([next], 0, { type: "room", id: st.code, label: `Room · ${st.name}`, href: `/rooms/${st.code}` });
       setTimeout(() => usePlayer.getState().seek(expected + 0.4), 400);
       if (!cur.playing) setTimeout(() => usePlayer.getState().pause(), 450);
       return;
@@ -171,18 +176,11 @@ function RoomQueue({ state, me, canControl, emit }: { state: State; me: string; 
 
 function AddTrack({ emit }: { emit: (e: string, p?: Record<string, unknown>) => void }) {
   const [q, setQ] = useState("");
-  const [d, setD] = useState("");
-  useEffect(() => { const t = setTimeout(() => setD(q.trim()), 250); return () => clearTimeout(t); }, [q]);
-  const { data } = useApi<{ tracks: TrackDTO[] }>(d ? `search?type=tracks&q=${encodeURIComponent(d)}` : null);
   return (
     <div className="hairline space-y-3 rounded-3xl bg-card p-4">
       <h3 className="text-sm font-semibold">Add to the room</h3>
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs" aria-label="Search songs to add to room" className="h-10 w-full rounded-xl bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>
-      <div className="space-y-1">{data?.tracks.slice(0, 5).map((t) => (
-        <button key={t.id} onClick={() => { emit("queue:add", { trackId: t.id }); toast.success(`Queued “${t.title}”`); setQ(""); }} className="flex w-full items-center gap-3 rounded-xl p-1.5 text-left hover:bg-white/[0.06]">
-          <Cover src={t.coverUrl} alt="" className="size-9" rounded="rounded-md" /><span className="min-w-0 flex-1 truncate text-sm">{t.title} <span className="text-muted">· {t.artist.name}</span></span>
-        </button>
-      ))}</div>
+      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs on YouTube, OpenFy and Audius" aria-label="Search songs to add to room" className="h-10 w-full rounded-xl bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>
+      <TrackSearchResults q={q} onPick={(t) => { emit("queue:add", { trackId: t.ref }); toast.success(`Queued “${t.title}”`); setQ(""); }} />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { AlbumDTO, PlaylistDTO, TrackDTO, WorldArtistDTO, WorldPlaylistDTO, WorldTrackDTO } from "@openfy/shared";
+import { worldArtistHref, type AlbumDTO, type PlaylistDTO, type TrackDTO, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { Dna, Globe2, Pause, Play, Radio, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/components/music";
@@ -25,14 +26,20 @@ interface Home {
   yourPlaylists: PlaylistDTO[];
 }
 
-interface WorldHome { trending: WorldTrackDTO[]; underground: WorldTrackDTO[]; playlists: WorldPlaylistDTO[]; artists: WorldArtistDTO[] }
+interface WorldHome { trending: WorldTrackDTO[]; underground: WorldTrackDTO[]; playlists: WorldPlaylistDTO[]; artists: WorldArtistDTO[]; youtubeChart: WorldTrackDTO[] | null }
+
+const visitorRegion = () => {
+  try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
+};
+const regionName = (r: string) => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(r) ?? r; } catch { return r; }
+};
 
 /** Big animated banner for the #1 track on the world chart. */
-function Spotlight({ list }: { list: WorldTrackDTO[] }) {
+function Spotlight({ list, label, ctx }: { list: WorldTrackDTO[]; label: string; ctx: { type: string; id: string; label: string; href: string } }) {
   const { isPlaying, play } = usePlayWorld();
   const t = list[0];
   if (!t) return null;
-  const ctx = { type: "world-chart", id: "trending", label: "Trending worldwide", href: "/world" };
   return (
     <motion.section
       initial={{ opacity: 0, y: 16, scale: 0.98 }}
@@ -47,9 +54,9 @@ function Spotlight({ list }: { list: WorldTrackDTO[] }) {
           <Cover src={t.artworkUrl} alt={t.title} className="size-36 shadow-2xl shadow-black/60 sm:size-44" rounded="rounded-2xl" priority />
         </motion.div>
         <div className="min-w-0 space-y-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent"><Globe2 className="size-3.5" />#1 worldwide this week</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-accent"><Globe2 className="size-3.5" />{label}</p>
           <h2 className="line-clamp-2 text-2xl font-black tracking-tight sm:text-4xl">{t.title}</h2>
-          <p className="text-sm text-muted">{t.artistId ? <Link href={`/world/artist/${t.artistId}`} className="hover:text-fg hover:underline">{t.artist}</Link> : t.artist}{t.genre ? ` · ${t.genre}` : ""}</p>
+          <p className="text-sm text-muted">{worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="hover:text-fg hover:underline">{t.artist}</Link> : t.artist}{t.genre ? ` · ${t.genre}` : ""}</p>
           <div className="flex flex-wrap gap-2 pt-2">
             <button onClick={() => play(list, 0, ctx)} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-accent-fg shadow-lg shadow-accent/30 transition hover:scale-[1.03] active:scale-95">
               {isPlaying(t) ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}{isPlaying(t) ? "Pause" : "Play the chart"}
@@ -76,7 +83,15 @@ function FollowedShelf() {
 export default function HomePage() {
   const { me } = useMe();
   const { data, error, mutate } = useApi<Home>("home");
-  const { data: world } = useApi<WorldHome>("world/home");
+  const [region, setRegion] = useState<string | null>(null);
+  useEffect(() => setRegion(visitorRegion()), []);
+  const { data: world } = useApi<WorldHome>(region ? `world/home?region=${region}` : null);
+  // YouTube Music's chart leads when the server has a YouTube key; Audius otherwise.
+  const yt = world?.youtubeChart?.length ? world.youtubeChart : null;
+  const top = yt ?? world?.trending ?? [];
+  const topCtx = yt
+    ? { type: "world-chart", id: `youtube:${region}`, label: `Top songs · ${regionName(region!)}`, href: "/world" }
+    : { type: "world-chart", id: "trending", label: "Trending worldwide", href: "/world" };
   const playDTOs = usePlayer((s) => s.playDTOs);
 
   if (error) return <div className="pt-6"><ErrorState error={error} retry={() => mutate()} /></div>;
@@ -108,7 +123,7 @@ export default function HomePage() {
           </motion.div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Welcome to OpenFy</p>
           <h2 className="mt-2 max-w-xl text-2xl font-black sm:text-3xl">Music belongs to everyone. So does the platform.</h2>
-          <p className="mt-2 max-w-xl text-sm text-muted">Millions of songs from independent artists, your own files, and music from YouTube and SoundCloud, in one free, open-source player. Create a free account for playlists, stats, your Musical DNA and listening rooms.</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">The songs everyone is listening to on YouTube Music, millions more from independent artists, and your own files, in one free, open-source player. Create a free account for playlists, stats, your Musical DNA and listening rooms.</p>
           <div className="mt-5 flex gap-2">
             <Link href="/register" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Get started</Link>
             <Link href="/world" className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold text-fg hover:bg-white/5">Explore first</Link>
@@ -116,16 +131,22 @@ export default function HomePage() {
         </div>
       )}
 
-      {world ? <Spotlight list={world.trending} /> : <Skeleton className="h-56 rounded-3xl" />}
+      {world ? <Spotlight list={top} ctx={topCtx} label={yt ? `#1 in ${regionName(region!)} on YouTube Music` : "#1 worldwide this week"} /> : <Skeleton className="h-56 rounded-3xl" />}
 
       <FollowedShelf />
 
-      {world && world.trending.length > 1 && (
-        <Section title="Trending worldwide" subtitle="World catalog" href="/world/genre/all">
+      {top.length > 1 && (
+        <Section title={yt ? "Top songs" : "Trending worldwide"} subtitle={yt ? `YouTube Music · ${regionName(region!)}` : "World catalog"} href="/world">
           <div className="grid gap-x-6 lg:grid-cols-2">
-            <WorldTrackList tracks={world.trending.slice(1, 6)} context={{ type: "world-chart", id: "trending-home-a", label: "Trending worldwide", href: "/world" }} />
-            <div className="hidden lg:block"><WorldTrackList tracks={world.trending.slice(6, 11)} context={{ type: "world-chart", id: "trending-home-b", label: "Trending worldwide", href: "/world" }} /></div>
+            <WorldTrackList tracks={top.slice(1, 6)} numbered startAt={1} all={top} context={topCtx} />
+            <div className="hidden lg:block"><WorldTrackList tracks={top.slice(6, 11)} numbered startAt={6} all={top} context={topCtx} /></div>
           </div>
+        </Section>
+      )}
+
+      {yt && world && world.trending.length > 0 && (
+        <Section title="Independent artists" subtitle="Trending on Audius" href="/world/genre/all">
+          <Shelf>{world.trending.slice(0, 20).map((t, i) => <WorldTrackCard key={t.id} list={world.trending} index={i} context={{ type: "world-chart", id: "trending", label: "Trending on Audius", href: "/world" }} />)}</Shelf>
         </Section>
       )}
 

@@ -115,8 +115,9 @@ export const reportSchema = z.object({
 
 export const battleCreateSchema = z.object({
   title: z.string().trim().min(3).max(80),
-  trackAId: z.string().max(40),
-  trackBId: z.string().max(40),
+  /** OpenFy track id, or "audius:<id>" / "youtube:<id>" for world-catalog songs. */
+  trackAId: z.string().max(48),
+  trackBId: z.string().max(48),
   durationHours: z.number().int().min(1).max(24 * 14).default(72),
 });
 

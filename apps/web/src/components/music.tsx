@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Track lists, cards and music actions.
 
-import { formatDuration, PROVIDER_LABEL, type AlbumDTO, type ArtistDTO, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
+import { formatDuration, PROVIDER_LABEL, worldArtistHref, type AlbumDTO, type ArtistDTO, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { motion } from "framer-motion";
 import { BadgeCheck, Disc3, Flag, GripVertical, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Pause, Play, Radio, Trash2, User } from "lucide-react";
 import Link from "next/link";
@@ -208,7 +208,7 @@ function WorldTrackRow({ track, index, all, context, showAlbum, onRemove, dragga
           <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{track.title}</button>
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", track.provider === "youtube" ? "bg-[#ff3b30]" : "bg-[#cc0fe0]")} />
-            {track.artistId ? <Link href={`/world/artist/${track.artistId}`} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+            {worldArtistHref(track) ? <Link href={worldArtistHref(track)!} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
           </div>
         </div>
       </div>

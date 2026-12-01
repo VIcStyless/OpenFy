@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-12-01
+
+### New
+- **YouTube Music is the main source**: top songs in your country lead the home page and the world catalog, search shows YouTube Music songs first, and YouTube channels have artist pages you can follow.
+- Videos are shown as **songs**: clean titles and artists ("Artist - Song (Official Video)" → "Song" by "Artist"), square artwork, durations and play counts.
+- **OpenFy's own player for YouTube**: on Now Playing the official YouTube player takes the place of the cover art; elsewhere it's a mini player with OpenFy controls (previous, play/pause, next, progress, expand). Full screen keeps it visible.
+- **Listening Rooms and Battles work with the world catalog**: queue or battle any YouTube Music, Audius or OpenFy song, picked from one search box.
+- When a YouTube queue ends, OpenFy keeps playing your country's top songs.
+
+### Changed
+- YouTube searches are budgeted per day (`YOUTUBE_SEARCHES_PER_DAY`) and cached for 6 hours, and now work without signing in.
+
+### Database
+- Migration `0004_world_battles`: battle sides reference an OpenFy track or a world-catalog song.
+
 ## 1.0.0 — 2026-12-01
 
 The first official release. [openfy.fly.dev](https://openfy.fly.dev) now runs as a production instance: the synthetic demo catalog and demo accounts are gone, and the world catalog is the main source of music.

@@ -111,6 +111,9 @@ export interface PlaylistDTO {
   items?: PlaylistItemDTO[];
 }
 
+/** A song from either catalog. */
+export type AnyTrackDTO = { kind: "catalog"; track: TrackDTO } | { kind: "world"; track: WorldTrackDTO };
+
 export type PlaylistItemDTO =
   | { kind: "catalog"; entryId: string; addedAt: string; track: TrackDTO }
   | { kind: "world"; entryId: string; addedAt: string; track: WorldTrackDTO };

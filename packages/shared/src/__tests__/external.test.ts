@@ -38,3 +38,17 @@ describe("SoundCloud helpers", () => {
     expect(cleanSoundCloudTitle("Song", "Someone")).toBe("Song");
   });
 });
+
+import { cleanMusicTitle } from "../world";
+
+describe("cleanMusicTitle", () => {
+  it("turns music-video titles into song titles", () => {
+    expect(cleanMusicTitle("Bad Bunny - DtMF (Official Video)", "BadBunnyVEVO")).toEqual({ title: "DtMF", artist: "Bad Bunny" });
+    expect(cleanMusicTitle("Shakira || BZRP Music Sessions #53", "Bizarrap")).toEqual({ title: "Shakira || BZRP Music Sessions #53", artist: "Bizarrap" });
+    expect(cleanMusicTitle("Blinding Lights", "The Weeknd - Topic")).toEqual({ title: "Blinding Lights", artist: "The Weeknd" });
+    expect(cleanMusicTitle("Anuel AA ft Cosculluela - LO QUE PIENSO [Video Oficial]", "Anuel AA")).toEqual({ title: "LO QUE PIENSO", artist: "Anuel AA ft Cosculluela" });
+    expect(cleanMusicTitle("Song Name (Remix) | Official Lyric Video", "Some Channel")).toEqual({ title: "Song Name (Remix)", artist: "Some Channel" });
+    expect(cleanMusicTitle("Anuel AA ft Cosculluela, Chris Jedi | LOS DIABLOS | R.H.L.M 2", "Anuel AA")).toEqual({ title: "LOS DIABLOS", artist: "Anuel AA ft Cosculluela, Chris Jedi" });
+    expect(cleanMusicTitle("Anuel AA ft De la Rose - SEXO NAMA | R.H.L.M 2", "Anuel AA")).toEqual({ title: "SEXO NAMA", artist: "Anuel AA ft De la Rose" });
+  });
+});

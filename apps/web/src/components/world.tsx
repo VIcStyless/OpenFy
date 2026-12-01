@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Building blocks for the world catalog (Audius + YouTube): track rows, cards and the save hook.
 
-import { formatDuration, type ExternalItemDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
+import { formatDuration, worldArtistHref, type ExternalItemDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { BadgeCheck, Bookmark, BookmarkCheck, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { ProviderDot } from "@/components/embed-dock";
@@ -56,11 +56,15 @@ export function usePlayWorld() {
   };
 }
 
-export function WorldTrackList({ tracks, context, numbered, showGenre }: { tracks: WorldTrackDTO[]; context: PlayContext; numbered?: boolean; showGenre?: boolean }) {
+export function WorldTrackList({ tracks, context, numbered, showGenre, startAt = 0, all }: {
+  tracks: WorldTrackDTO[]; context: PlayContext; numbered?: boolean; showGenre?: boolean;
+  /** Index of the first row within `all` (for numbering and for playing on from the full list). */
+  startAt?: number; all?: WorldTrackDTO[];
+}) {
   const { keys, save } = useWorldSaves();
   return (
     <div role="list" className="space-y-0.5">
-      {tracks.map((t, i) => <WorldListRow key={worldKey(t)} t={t} i={i} tracks={tracks} context={context} numbered={numbered} showGenre={showGenre} saved={keys.has(worldKey(t))} onSave={() => void save(t)} />)}
+      {tracks.map((t, i) => <WorldListRow key={worldKey(t)} t={t} i={i + startAt} tracks={all ?? tracks} context={context} numbered={numbered} showGenre={showGenre} saved={keys.has(worldKey(t))} onSave={() => void save(t)} />)}
     </div>
   );
 }
@@ -81,7 +85,7 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
     >
       {numbered && <span className={cn("hidden w-6 shrink-0 text-right text-sm tabular-nums sm:block", cur ? "text-accent" : "text-muted")}>{i + 1}</span>}
       <button onClick={() => play(tracks, i, context)} aria-label={playing ? `Pause ${t.title}` : `Play ${t.title}`} className="relative shrink-0">
-        <Cover src={t.artworkUrl} alt="" className={cn("h-12 transition-transform duration-300 group-hover:scale-[1.04]", t.provider === "youtube" ? "aspect-video" : "aspect-square")} rounded="rounded-lg" />
+        <Cover src={t.artworkUrl} alt="" className="aspect-square h-12 transition-transform duration-300 group-hover:scale-[1.04]" rounded="rounded-lg" />
         <span className={cn("absolute inset-0 grid place-items-center rounded-lg bg-black/50 transition", playing ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
           {playing ? <><EqBars className="group-hover:hidden" /><Pause className="hidden size-4 fill-current group-hover:block" /></> : <Play className="size-4 fill-current" />}
         </span>
@@ -90,7 +94,7 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
         <button onClick={() => play(tracks, i, context)} className={cn("block max-w-full truncate text-left text-sm font-medium", cur ? "text-accent" : "text-fg")}>{t.title}</button>
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <ProviderDot provider={t.provider} />
-          {t.artistId ? <Link href={`/world/artist/${t.artistId}`} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
+          {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
           {showGenre && t.genre && <span className="hidden truncate md:inline">· {t.genre}</span>}
         </p>
       </div>
@@ -106,15 +110,14 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
   );
 }
 
-/** Square (Audius) or 16:9 (YouTube) card that plays the track when clicked. */
+/** Square song card that plays the track when clicked. */
 export function WorldTrackCard({ list, index, context }: { list: WorldTrackDTO[]; index: number; context: PlayContext }) {
   const { isPlaying, isCurrent, play } = usePlayWorld();
   const t = list[index]!;
-  const yt = t.provider === "youtube";
   return (
-    <div className={cn("group w-40 shrink-0 snap-start rounded-2xl p-2.5 transition duration-300 hover:bg-white/[0.06] sm:w-44", yt && "w-64 sm:w-72")}>
+    <div className="group w-40 shrink-0 snap-start rounded-2xl p-2.5 transition duration-300 hover:bg-white/[0.06] sm:w-44">
       <button onClick={() => play(list, index, context)} aria-label={isPlaying(t) ? `Pause ${t.title}` : `Play ${t.title}`} className="relative block w-full text-left transition-transform duration-300 ease-out group-hover:-translate-y-1">
-        <Cover src={t.artworkUrl} alt="" className={cn("w-full shadow-lg shadow-black/30 transition-shadow duration-300 group-hover:shadow-2xl group-hover:shadow-black/50 [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.06]", yt ? "aspect-video" : "aspect-square")} rounded="rounded-xl" />
+        <Cover src={t.artworkUrl} alt="" className={cn("w-full shadow-lg shadow-black/30 transition-shadow duration-300 group-hover:shadow-2xl group-hover:shadow-black/50 [&_img]:transition-transform [&_img]:duration-500 group-hover:[&_img]:scale-[1.06] aspect-square")} rounded="rounded-xl" />
         <span className="absolute bottom-2 right-2 grid size-11 translate-y-3 scale-90 place-items-center rounded-full bg-accent text-accent-fg opacity-0 shadow-lg shadow-black/40 transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
           {isPlaying(t) ? <Pause className="size-5 fill-current" /> : <Play className="size-5 translate-x-[1px] fill-current" />}
         </span>
@@ -124,7 +127,7 @@ export function WorldTrackCard({ list, index, context }: { list: WorldTrackDTO[]
         <p className={cn("truncate text-sm font-semibold", isCurrent(t) && "text-accent")}>{t.title}</p>
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <ProviderDot provider={t.provider} />
-          {t.artistId ? <Link href={`/world/artist/${t.artistId}`} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
+          {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
         </p>
       </div>
     </div>
@@ -154,10 +157,10 @@ export function WorldPlaylistCard({ playlist }: { playlist: WorldPlaylistDTO }) 
   );
 }
 
-export function WorldArtistCard({ artist }: { artist: { id: string; name: string; avatarUrl: string; followers: number; verified: boolean } }) {
+export function WorldArtistCard({ artist }: { artist: { id: string; name: string; avatarUrl: string; followers: number; verified: boolean; provider?: "audius" | "youtube" } }) {
   return (
     <MediaCard
-      href={`/world/artist/${artist.id}`}
+      href={worldArtistHref({ provider: artist.provider ?? "audius", artistId: artist.id })!}
       cover={artist.avatarUrl}
       round
       title={artist.name}
@@ -167,14 +170,14 @@ export function WorldArtistCard({ artist }: { artist: { id: string; name: string
 }
 
 /** Follow state + toggle for an Audius artist. */
-export function useWorldFollow(artistId: string) {
+export function useWorldFollow(artistId: string, provider: "audius" | "youtube" = "audius") {
   const { me } = useMe();
   const guard = useRequireAuth();
-  const follows = useApi<{ items: { artistId: string }[] }>(me ? "world/follows" : null);
-  const following = !!follows.data?.items.some((f) => f.artistId === artistId);
+  const follows = useApi<{ items: { artistId: string; provider: string }[] }>(me ? "world/follows" : null);
+  const following = !!follows.data?.items.some((f) => f.artistId === artistId && f.provider === provider);
   const toggle = guard(async () => {
     try {
-      await api(`world/follows/${encodeURIComponent(artistId)}`, { method: following ? "DELETE" : "PUT" });
+      await api(`world/follows/${encodeURIComponent(artistId)}?provider=${provider}`, { method: following ? "DELETE" : "PUT" });
       await follows.mutate();
       toast.success(following ? "Unfollowed" : "Following — their new tracks will show up on your home page");
     } catch (e) {

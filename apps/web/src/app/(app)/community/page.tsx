@@ -1,6 +1,6 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
-import { timeAgo, type PublicUserDTO, type TrackDTO } from "@openfy/shared";
+import { timeAgo, type AnyTrackDTO, type PublicUserDTO, type TrackDTO } from "@openfy/shared";
 import { Plus, Radio, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,9 @@ import { useEffect, useState } from "react";
 import { EqBars, PlayFab } from "@/components/music";
 import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Section, Skeleton, Switch, Tabs, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
-import { usePlayer } from "@/lib/player";
+import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
+import { ProviderDot } from "@/components/embed-dock";
+import { pickFromAny, TrackSearchResults, type PickedTrack } from "@/components/track-search";
 import { useMe, useRequireAuth } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
@@ -116,22 +118,19 @@ function Rooms() {
   );
 }
 
-type Battle = { id: string; title: string; endsAt: string; active: boolean; createdBy: { displayName: string }; a: TrackDTO; b: TrackDTO; votesA: number; votesB: number; myVote: "A" | "B" | null };
+type Battle = { id: string; title: string; endsAt: string; active: boolean; createdBy: { displayName: string }; a: AnyTrackDTO; b: AnyTrackDTO; votesA: number; votesB: number; myVote: "A" | "B" | null };
 
-function TrackPicker({ label, value, onChange }: { label: string; value: TrackDTO | null; onChange: (t: TrackDTO) => void }) {
+function TrackPicker({ label, value, onChange }: { label: string; value: PickedTrack | null; onChange: (t: PickedTrack | null) => void }) {
   const [q, setQ] = useState("");
-  const [d, setD] = useState("");
-  useEffect(() => { const t = setTimeout(() => setD(q.trim()), 250); return () => clearTimeout(t); }, [q]);
-  const { data } = useApi<{ tracks: TrackDTO[] }>(d ? `search?type=tracks&q=${encodeURIComponent(d)}` : null);
   return (
     <div className="space-y-2">
       <p className="text-xs font-medium text-muted">{label}</p>
       {value ? (
-        <div className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-2"><Cover src={value.coverUrl} alt="" className="size-10" rounded="rounded-md" /><span className="min-w-0 flex-1 truncate text-sm">{value.title} · {value.artist.name}</span><Button size="sm" variant="ghost" onClick={() => onChange(null as unknown as TrackDTO)}>Change</Button></div>
+        <div className="flex items-center gap-3 rounded-xl bg-white/[0.06] p-2"><Cover src={value.cover} alt="" className="size-10" rounded="rounded-md" /><span className="min-w-0 flex-1 truncate text-sm">{value.title} · {value.artist}</span><Button size="sm" variant="ghost" onClick={() => onChange(null)}>Change</Button></div>
       ) : (
         <>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a track" aria-label={label} className="h-10 w-full rounded-xl bg-white/[0.06] px-3 text-sm outline-none ring-1 ring-line focus:ring-accent" />
-          <div className="max-h-40 space-y-1 overflow-y-auto">{data?.tracks.slice(0, 6).map((t) => <button key={t.id} type="button" onClick={() => onChange(t)} className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm hover:bg-white/[0.06]"><Cover src={t.coverUrl} alt="" className="size-8" rounded="rounded" />{t.title} <span className="text-muted">· {t.artist.name}</span></button>)}</div>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a song" aria-label={label} className="h-10 w-full rounded-xl bg-white/[0.06] px-3 text-sm outline-none ring-1 ring-line focus:ring-accent" />
+          <TrackSearchResults q={q} onPick={(t) => { onChange(t); setQ(""); }} className="max-h-48 space-y-1 overflow-y-auto" />
         </>
       )}
     </div>
@@ -141,17 +140,17 @@ function TrackPicker({ label, value, onChange }: { label: string; value: TrackDT
 function Battles() {
   const { data, mutate } = useApi<{ items: Battle[] }>("battles");
   const guard = useRequireAuth();
-  const playDTOs = usePlayer((s) => s.playDTOs);
+  const playTracks = usePlayer((s) => s.playTracks);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [a, setA] = useState<TrackDTO | null>(null);
-  const [b, setB] = useState<TrackDTO | null>(null);
+  const [a, setA] = useState<PickedTrack | null>(null);
+  const [b, setB] = useState<PickedTrack | null>(null);
   const vote = guard(async (id: string, choice: "A" | "B") => {
     try { await api(`battles/${id}/vote`, { body: { choice } }); await mutate(); } catch (e) { toast.error(e); }
   }, "Sign in to vote");
   const create = async () => {
     if (!a || !b) return;
-    try { await api("battles", { body: { title, trackAId: a.id, trackBId: b.id } }); setOpen(false); setTitle(""); setA(null); setB(null); await mutate(); toast.success("Battle started!"); } catch (e) { toast.error(e); }
+    try { await api("battles", { body: { title, trackAId: a.ref, trackBId: b.ref } }); setOpen(false); setTitle(""); setA(null); setB(null); await mutate(); toast.success("Battle started!"); } catch (e) { toast.error(e); }
   };
   return (
     <div className="space-y-6">
@@ -160,15 +159,18 @@ function Battles() {
         <div className="grid gap-4 lg:grid-cols-2">
           {data.items.map((bt) => {
             const total = bt.votesA + bt.votesB || 1;
-            const side = (t: TrackDTO, c: "A" | "B", votes: number) => (
+            const side = (any: AnyTrackDTO, c: "A" | "B", votes: number) => {
+              const t = pickFromAny(any);
+              return (
               <div className={cn("relative flex flex-1 flex-col items-center gap-2 rounded-2xl p-3 text-center transition", bt.myVote === c ? "bg-accent/15 ring-1 ring-accent" : "bg-white/[0.03]")}>
-                <div className="relative"><Cover src={t.coverUrl} alt="" className="size-24" rounded="rounded-xl" /><PlayFab className="absolute -bottom-2 -right-2 size-9 [&>svg]:size-4" onClick={() => playDTOs([t], 0, { type: "battle", label: bt.title })} /></div>
+                <div className="relative"><Cover src={t.cover} alt="" className="size-24" rounded="rounded-xl" /><PlayFab className="absolute -bottom-2 -right-2 size-9 [&>svg]:size-4" onClick={() => playTracks([any.kind === "world" ? fromWorld(any.track) : fromDTO(any.track)], 0, { type: "battle", label: bt.title })} /></div>
                 <p className="line-clamp-1 text-sm font-semibold">{t.title}</p>
-                <p className="line-clamp-1 text-xs text-muted">{t.artist.name}</p>
+                <p className="flex items-center justify-center gap-1.5 text-xs text-muted">{any.kind === "world" && <ProviderDot provider={any.track.provider} />}<span className="line-clamp-1">{t.artist}</span></p>
                 <p className="text-2xl font-black tabular-nums">{Math.round((votes / total) * 100)}%</p>
                 <Button size="sm" variant={bt.myVote === c ? "primary" : "outline"} disabled={!bt.active} onClick={() => vote(bt.id, c)}>{bt.myVote === c ? "Your pick" : "Vote"}</Button>
               </div>
-            );
+              );
+            };
             return (
               <div key={bt.id} className="hairline space-y-3 rounded-3xl bg-card p-4">
                 <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{bt.title}</h3><Badge tone={bt.active ? "accent" : "default"}>{bt.active ? `Ends ${new Date(bt.endsAt).toLocaleDateString("en", { month: "short", day: "numeric" })}` : "Ended"}</Badge></div>
@@ -185,7 +187,7 @@ function Battles() {
           <Input label="Question" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Best song for a rainy day" required minLength={3} maxLength={80} />
           <TrackPicker label="Track A" value={a} onChange={setA} />
           <TrackPicker label="Track B" value={b} onChange={setB} />
-          <Button type="submit" variant="primary" className="w-full" disabled={!a || !b || title.trim().length < 3 || a?.id === b?.id}>Start battle (72 h)</Button>
+          <Button type="submit" variant="primary" className="w-full" disabled={!a || !b || title.trim().length < 3 || a?.ref === b?.ref}>Start battle (72 h)</Button>
         </form>
       </Dialog>
     </div>

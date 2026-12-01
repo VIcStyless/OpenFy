@@ -6,10 +6,10 @@
 // Only metadata passes through this server, and responses are cached to be gentle on both APIs.
 import "server-only";
 import { prisma, type WorldTrack } from "@openfy/database";
-import { type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
+import { cleanMusicTitle, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, notFound } from "../http";
-import { resolveExternal, searchYouTube } from "./external";
+import { resolveExternal } from "./external";
 
 const AUDIUS = "https://api.audius.co/v1";
 const APP = "OpenFy";
@@ -175,49 +175,133 @@ export async function resolveAudius(pageUrl: string): Promise<WorldTrackDTO> {
   return toTrack(t);
 }
 
-// ── YouTube music charts (official Data API) ─────────────────────
-interface YtVideos {
-  items?: { id?: string; snippet?: { title?: string; channelTitle?: string; channelId?: string }; contentDetails?: { duration?: string }; status?: { embeddable?: boolean }; statistics?: { viewCount?: string } }[];
+// ── YouTube as a music source (official Data API v3) ─────────────
+// Videos are presented as songs (cleaned title/artist, square artwork) and always play in
+// YouTube's official embedded player. Costs per call: videos/channels/playlistItems 1 unit,
+// search 100 units; the free quota is 10,000 units a day, so searches are budgeted below.
+const YT = "https://www.googleapis.com/youtube/v3";
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
+interface YtVideo {
+  id?: string;
+  snippet?: { title?: string; channelTitle?: string; channelId?: string; categoryId?: string; liveBroadcastContent?: string };
+  contentDetails?: { duration?: string };
+  status?: { embeddable?: boolean; privacyStatus?: string };
+  statistics?: { viewCount?: string };
 }
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const isoDuration = (d = "") => {
-  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d);
-  return m ? ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000 : 0;
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d);
+  return m ? (((Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 60 + Number(m[4] ?? 0)) * 1000 : 0;
 };
+export const youtubeArtwork = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
-/** Most popular music videos in a region, or null when no API key is configured. */
+async function yt<T>(path: string, params: Record<string, string>): Promise<T> {
+  if (!env.youtubeApiKey) throw new ApiError(501, "YouTube isn't configured on this server.", "not_configured");
+  let res: Response;
+  try {
+    res = await fetch(`${YT}/${path}?${new URLSearchParams({ ...params, key: env.youtubeApiKey })}`, { signal: AbortSignal.timeout(8000) });
+  } catch {
+    throw new ApiError(502, "Couldn't reach YouTube. Try again in a moment.", "upstream");
+  }
+  if (res.status === 403) throw new ApiError(503, "YouTube's daily limit for this server has been reached. Try again tomorrow.", "quota");
+  if (!res.ok) throw new ApiError(res.status === 404 ? 404 : 502, "YouTube couldn't answer that request.", "upstream");
+  return (await res.json()) as T;
+}
+
+/** A playable song from a video, or null if it can't be embedded or isn't a finished upload. */
+function videoToSong(v: YtVideo): WorldTrackDTO | null {
+  if (!v.id || !YT_ID.test(v.id) || v.status?.embeddable === false || v.status?.privacyStatus === "private") return null;
+  if (v.snippet?.liveBroadcastContent && v.snippet.liveBroadcastContent !== "none") return null;
+  const durationMs = isoDuration(v.contentDetails?.duration);
+  if (!durationMs) return null;
+  const { title, artist } = cleanMusicTitle(decode(v.snippet?.title ?? "Untitled"), decode(v.snippet?.channelTitle ?? "YouTube"));
+  const channel = v.snippet?.channelId && CHANNEL_ID.test(v.snippet.channelId) ? v.snippet.channelId : null;
+  return {
+    provider: "youtube", id: v.id, title: title.slice(0, 300), artist: artist.slice(0, 200), artistId: channel, artworkUrl: youtubeArtwork(v.id),
+    durationMs, genre: null, mood: null, bpm: null, musicalKey: null, plays: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null,
+    url: `https://music.youtube.com/watch?v=${v.id}`,
+  };
+}
+
+/** Full details for up to 50 videos per call (1 unit). Keeps input order; drops unplayable ones. */
+async function videos(ids: string[], musicOnly = false): Promise<WorldTrackDTO[]> {
+  const out: WorldTrackDTO[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50).filter((x) => YT_ID.test(x));
+    if (!chunk.length) continue;
+    const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics", id: chunk.join(","), maxResults: "50" });
+    const byId = new Map((data.items ?? []).map((v) => [v.id, v]));
+    for (const id of chunk) {
+      const v = byId.get(id);
+      if (!v || (musicOnly && v.snippet?.categoryId !== "10")) continue;
+      const song = videoToSong(v);
+      if (song) out.push(song);
+    }
+  }
+  return out;
+}
+
+/** Most popular music in a region, or null when no API key is configured. */
 export async function youtubeChart(region: string): Promise<WorldTrackDTO[] | null> {
   if (!env.youtubeApiKey) return null;
   const regionCode = /^[A-Z]{2}$/.test(region) ? region : "US";
   return cached(`yt-chart:${regionCode}`, 3600, async () => {
-    const params = new URLSearchParams({ part: "snippet,contentDetails,status,statistics", chart: "mostPopular", videoCategoryId: "10", regionCode, maxResults: "30", key: env.youtubeApiKey });
-    let res: Response;
     try {
-      res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params}`, { signal: AbortSignal.timeout(8000) });
+      const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics", chart: "mostPopular", videoCategoryId: "10", regionCode, maxResults: "50" });
+      return (data.items ?? []).map(videoToSong).filter((x): x is WorldTrackDTO => !!x);
     } catch {
       return [];
     }
-    if (!res.ok) return [];
-    const data = (await res.json()) as YtVideos;
-    return (data.items ?? [])
-      .filter((v) => v.id && /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.status?.embeddable !== false)
-      .map((v): WorldTrackDTO => ({
-        provider: "youtube", id: v.id!, title: decode(v.snippet?.title ?? "Untitled"), artist: decode(v.snippet?.channelTitle ?? "YouTube"), artistId: null,
-        artworkUrl: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, durationMs: isoDuration(v.contentDetails?.duration), genre: null, mood: null, bpm: null, musicalKey: null,
-        plays: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null, url: `https://www.youtube.com/watch?v=${v.id}`,
-      }));
   });
 }
 
-/** YouTube search results in the world-catalog shape (needs the API key). */
-export async function youtubeSearch(q: string): Promise<WorldTrackDTO[]> {
-  const items = await searchYouTube(q);
-  return items.map((i) => ({
-    provider: "youtube", id: i.externalId, title: i.title, artist: i.author, artistId: null, artworkUrl: i.thumbnailUrl, durationMs: 0,
-    genre: null, mood: null, bpm: null, musicalKey: null, plays: null, url: i.url,
-  }));
+// Search costs 100 units: keep a daily budget so charts, songs and artist pages keep working.
+const SEARCH_BUDGET = Number(process.env.YOUTUBE_SEARCHES_PER_DAY) || 80;
+let budget = { day: "", used: 0 };
+export const youtubeSearchAvailable = () => {
+  const day = new Date().toISOString().slice(0, 10);
+  if (budget.day !== day) budget = { day, used: 0 };
+  return !!env.youtubeApiKey && budget.used < SEARCH_BUDGET;
+};
+
+/** YouTube songs for a query (search + details, cached 6 h). Empty when the budget is spent. */
+export async function youtubeSearch(q: string, allowNew: () => boolean = () => true): Promise<WorldTrackDTO[]> {
+  const query = q.trim().slice(0, 120);
+  const key = `yt-search:${query.toLowerCase()}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value as WorldTrackDTO[];
+  if (!youtubeSearchAvailable() || !allowNew()) return [];
+  budget.used++;
+  return cached(key, 6 * 3600, async () => {
+    const data = await yt<{ items?: { id?: { videoId?: string } }[] }>("search", { part: "id", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "25", q: query });
+    return videos((data.items ?? []).map((i) => i.id?.videoId ?? ""));
+  });
 }
 
+/** A YouTube channel as an artist page: popular and latest music uploads (about 3 units, cached 1 h). */
+export async function youtubeArtist(channelId: string) {
+  if (!CHANNEL_ID.test(channelId)) throw notFound("Artist");
+  return cached(`yt-artist:${channelId}`, 3600, async () => {
+    const ch = await yt<{ items?: { id: string; snippet?: { title?: string; description?: string; thumbnails?: Record<string, { url?: string }> }; statistics?: { subscriberCount?: string; videoCount?: string; hiddenSubscriberCount?: boolean }; contentDetails?: { relatedPlaylists?: { uploads?: string } } }[] }>(
+      "channels", { part: "snippet,statistics,contentDetails", id: channelId },
+    );
+    const c = ch.items?.[0];
+    if (!c) throw notFound("Artist");
+    const uploads = c.contentDetails?.relatedPlaylists?.uploads;
+    const items = uploads ? await yt<{ items?: { contentDetails?: { videoId?: string } }[] }>("playlistItems", { part: "contentDetails", playlistId: uploads, maxResults: "50" }).catch(() => ({ items: [] })) : { items: [] };
+    const latest = await videos((items.items ?? []).map((i) => i.contentDetails?.videoId ?? ""), true);
+    const thumb = c.snippet?.thumbnails;
+    const name = cleanMusicTitle("x", decode(c.snippet?.title ?? "YouTube")).artist;
+    const artist: WorldArtistDTO = {
+      id: c.id, handle: c.id, name, avatarUrl: https(thumb?.high?.url) ?? https(thumb?.medium?.url) ?? https(thumb?.default?.url) ?? art(c.id),
+      coverUrl: null,
+      bio: c.snippet?.description?.slice(0, 1000) || null, followers: c.statistics?.hiddenSubscriberCount ? 0 : Number(c.statistics?.subscriberCount ?? 0),
+      trackCount: latest.length, verified: false, url: `https://music.youtube.com/channel/${c.id}`,
+    };
+    return { artist, popular: [...latest].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)).slice(0, 20), latest: latest.slice(0, 20), albums: [] as WorldPlaylistDTO[], playlists: [] as WorldPlaylistDTO[] };
+  });
+}
 
 // ── persistence: verified metadata shared by playlists, plays and follows ──
 
@@ -236,10 +320,17 @@ export async function verifyWorld(provider: "audius" | "youtube", id: string): P
       return toTrack(t);
     });
   }
-  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw notFound("Video");
+  if (!YT_ID.test(id)) throw notFound("Song");
   return cached(`yt:${id}`, 3600, async () => {
+    if (env.youtubeApiKey) {
+      const [song] = await videos([id]);
+      if (!song) throw new ApiError(400, "That YouTube song can't be played here (it may be private, live or not embeddable).", "unplayable");
+      return song;
+    }
+    // Without an API key: oEmbed metadata (no duration).
     const item = await resolveExternal(`https://www.youtube.com/watch?v=${id}`);
-    return { provider: "youtube", id, title: item.title, artist: item.author, artistId: null, artworkUrl: item.thumbnailUrl, durationMs: 0, genre: null, mood: null, bpm: null, musicalKey: null, plays: null, url: item.url } satisfies WorldTrackDTO;
+    const { title, artist } = cleanMusicTitle(item.title, item.author);
+    return { provider: "youtube", id, title, artist, artistId: null, artworkUrl: youtubeArtwork(id), durationMs: 0, genre: null, mood: null, bpm: null, musicalKey: null, plays: null, url: item.url } satisfies WorldTrackDTO;
   });
 }
 
@@ -276,7 +367,12 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) |
  * An endless station from an Audius track, artist or genre. Each round mixes the seed's genre
  * charts (rotating week → month → all time) with the artist's own tracks, minus `exclude`.
  */
-export async function radio(type: "track" | "artist" | "genre", id: string, round: number, exclude: Set<string>): Promise<WorldTrackDTO[]> {
+export async function radio(type: "track" | "artist" | "genre" | "youtube", id: string, round: number, exclude: Set<string>): Promise<WorldTrackDTO[]> {
+  if (type === "youtube") {
+    // YouTube has no "related songs" API any more: continue with the region's top songs.
+    const chart = (await youtubeChart(id)) ?? [];
+    return seededShuffle(chart, hash(`yt:${id}:${round}`)).filter((t) => !exclude.has(t.id)).slice(0, 25);
+  }
   let genre: string | null = null;
   let artistId: string | null = null;
   let seed: WorldTrackDTO | null = null;
@@ -311,8 +407,11 @@ export async function radio(type: "track" | "artist" | "genre", id: string, roun
 
 /** Latest tracks from the Audius artists a user follows (newest artists first). */
 export async function newFromFollowed(userId: string): Promise<WorldTrackDTO[]> {
-  const follows = await prisma.worldFollow.findMany({ where: { userId, provider: "audius" }, orderBy: { createdAt: "desc" }, take: 30 });
-  const lists = await Promise.all(follows.map((f) => artist(f.artistId).then((a) => a.latest.slice(0, 4)).catch(() => [] as WorldTrackDTO[])));
+  const follows = await prisma.worldFollow.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 30 });
+  const lists = await Promise.all(follows.map((f) =>
+    (f.provider === "youtube" ? (env.youtubeApiKey ? youtubeArtist(f.artistId) : Promise.reject(new Error("no key"))) : artist(f.artistId))
+      .then((a) => a.latest.slice(0, 4))
+      .catch(() => [] as WorldTrackDTO[])));
   // Interleave so one prolific artist doesn't fill the shelf.
   const out: WorldTrackDTO[] = [];
   for (let i = 0; i < 4; i++) for (const l of lists) if (l[i]) out.push(l[i]!);

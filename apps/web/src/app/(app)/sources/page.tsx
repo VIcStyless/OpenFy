@@ -40,7 +40,7 @@ function ItemRow({ item, list, index, saved, onSave, onRemove }: {
       className={cn("group flex items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.05]", isCurrent && "bg-white/[0.04]")}
     >
       <button onClick={play} aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`} className="relative shrink-0">
-        <Cover src={item.thumbnailUrl || `/api/v1/art/album/${encodeURIComponent(item.externalId)}`} alt="" className={cn("h-12 shrink-0", item.provider === "youtube" ? "aspect-video" : "aspect-square")} rounded="rounded-lg" />
+        <Cover src={item.thumbnailUrl || `/api/v1/art/album/${encodeURIComponent(item.externalId)}`} alt="" className="aspect-square h-12 shrink-0" rounded="rounded-lg" />
         <span className={cn("absolute inset-0 grid place-items-center rounded-lg bg-black/50 transition", playing ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
           {playing ? <><EqBars className="group-hover:hidden" /><Pause className="hidden size-4 fill-current group-hover:block" /></> : <Play className="size-4 fill-current" />}
         </span>
@@ -178,7 +178,7 @@ export default function SourcesPage() {
         <Section title="YouTube results" action={<Button size="sm" variant="ghost" onClick={() => setResults(null)}>Clear</Button>}>
           {results.length ? (
             <div className="space-y-0.5"><AnimatePresence initial={false}>{results.map((it, i) => <ItemRow key={keyOf(it)} item={it} list={results} index={i} saved={savedKeys.has(keyOf(it))} onSave={() => void save(it)} />)}</AnimatePresence></div>
-          ) : <p className="text-sm text-muted">No embeddable videos found for &ldquo;{q}&rdquo;.</p>}
+          ) : <p className="text-sm text-muted">No playable songs found for &ldquo;{q}&rdquo;.</p>}
         </Section>
       )}
 
