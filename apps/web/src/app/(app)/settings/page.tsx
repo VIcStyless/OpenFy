@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Select, Switch, Textarea, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { contrast, exportTheme, selectedTheme } from "@/lib/appearance";
+import { VIZ_MODES } from "@/components/visualizer";
 import { usePlayer } from "@/lib/player";
 import { usePlugins } from "@/lib/plugins";
 import { useMe } from "@/lib/session";
@@ -247,6 +248,7 @@ export default function SettingsPage() {
             <Button size="sm" variant="ghost" onClick={() => { void saveSettings({ eqPreset: player.eqPreset, eqGains: player.eqGains }); toast.success("Current EQ saved as default"); }}>Save current</Button>
           </div>
         </Row>
+        <Row title="Gapless playback" hint="Load the next song in advance so it starts with no gap (OpenFy catalog and Audius)"><Switch label="Gapless playback" checked={st.gapless} onChange={(v) => { usePlayer.setState({ gapless: v }); void saveSettings({ gapless: v }); }} /></Row>
         <Row title="Normalize volume" hint="Gentle compression to even out loudness"><Switch label="Normalize volume" checked={st.normalize} onChange={(v) => { player.setNormalize(v); void saveSettings({ normalize: v }); }} /></Row>
         <Row title="Autoplay" hint="Keep playing similar music when your queue ends"><Switch label="Autoplay" checked={st.autoplayRadio} onChange={(v) => { usePlayer.setState({ autoplayRadio: v }); void saveSettings({ autoplayRadio: v }); }} /></Row>
       </Card>
@@ -255,7 +257,7 @@ export default function SettingsPage() {
         <AppearanceSettings settings={st} themes={themes?.items ?? []} save={saveSettings} />
         <Row title="Reduce motion" hint="Minimise animations across OpenFy"><Switch label="Reduce motion" checked={st.reduceMotion} onChange={(v) => void saveSettings({ reduceMotion: v })} /></Row>
         <Row title="Default visualizer">
-          <Select aria-label="Visualizer" value={st.visualizer} onChange={(e) => void saveSettings({ visualizer: e.target.value as UserSettings["visualizer"] })}><option value="radial">Radial</option><option value="bars">Bars</option><option value="wave">Wave</option></Select>
+          <Select aria-label="Visualizer" value={st.visualizer} onChange={(e) => void saveSettings({ visualizer: e.target.value as UserSettings["visualizer"] })}>{VIZ_MODES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</Select>
         </Row>
       </Card>
 

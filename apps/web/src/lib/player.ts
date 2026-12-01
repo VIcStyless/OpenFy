@@ -3,7 +3,7 @@
 "use client";
 
 import { AudioEngine, EQ_PRESETS, type EngineState } from "@openfy/audio-engine";
-import { audiusStreamUrl, type ExternalItemDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
+import { audiusStreamUrl, smartShuffle, type ExternalItemDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
@@ -104,6 +104,12 @@ interface PlayerState {
   eqPreset: string;
   eqGains: number[];
   normalize: boolean;
+  /** Preload the next song so it starts with no loading gap (OpenFy catalog and Audius). */
+  gapless: boolean;
+  /** Bass boost in dB (0–12), balance (−1 left … 1 right) and mono: per device. */
+  bass: number;
+  balance: number;
+  mono: boolean;
   autoplayRadio: boolean;
   privateSession: boolean;
   context: PlayContext | null;
@@ -134,9 +140,12 @@ interface PlayerState {
   setCrossfade: (s: number) => void;
   setEq: (preset: string, gains?: number[]) => void;
   setNormalize: (on: boolean) => void;
+  setBass: (db: number) => void;
+  setBalance: (pan: number) => void;
+  setMono: (on: boolean) => void;
   setPanel: (p: PlayerState["panel"]) => void;
   startRadio: (seed: RadioSeed) => Promise<void>;
-  applySettings: (s: Partial<{ crossfadeSec: number; eqPreset: string; eqGains: number[]; normalize: boolean; defaultSpeed: number; autoplayRadio: boolean; privateSession: boolean }>, loggedIn: boolean) => void;
+  applySettings: (s: Partial<{ crossfadeSec: number; eqPreset: string; eqGains: number[]; normalize: boolean; gapless: boolean; defaultSpeed: number; autoplayRadio: boolean; privateSession: boolean }>, loggedIn: boolean) => void;
 }
 
 // ── Engine singleton ─────────────────────────────────────────────
@@ -144,6 +153,15 @@ let engine: AudioEngine | null = null;
 let currentObjectUrl: string | null = null;
 const listened = { key: "", ms: 0, lastPos: 0 };
 let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+let sleepFade: { base: number; timer: ReturnType<typeof setInterval> } | null = null;
+/** Stops a sleep-timer fade and puts the volume back where the listener had it. */
+function cancelSleepFade() {
+  if (!sleepFade) return;
+  clearInterval(sleepFade.timer);
+  getEngine()?.setVolume(sleepFade.base);
+  embeds.setVolume(sleepFade.base);
+  sleepFade = null;
+}
 
 export function getEngine(): AudioEngine | null {
   if (typeof window === "undefined") return null;
@@ -156,6 +174,9 @@ export function getEngine(): AudioEngine | null {
     engine.setCrossfade(s.crossfade);
     engine.setEq(s.eqGains);
     engine.setNormalize(s.normalize);
+    engine.setBass(s.bass);
+    engine.setBalance(s.balance);
+    engine.setMono(s.mono);
     const ext = () => isExternal(usePlayer.getState().queue[usePlayer.getState().index]);
     engine.on("time", ({ current, duration, buffered }) => {
       if (ext()) return;
@@ -163,6 +184,8 @@ export function getEngine(): AudioEngine | null {
       if (delta > 0 && delta < 1.5 && usePlayer.getState().status === "playing") listened.ms += delta * 1000;
       listened.lastPos = current;
       usePlayer.setState({ position: current, duration: duration || (usePlayer.getState().queue[usePlayer.getState().index]?.durationMs ?? 0) / 1000, buffered });
+      if (duration > 0 && duration - current < 20) preloadNext();
+      reportPosition(current, duration);
     });
     engine.on("state", (status) => !ext() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }));
     engine.on("nearEnd", () => {
@@ -196,6 +219,7 @@ if (typeof window !== "undefined") {
       if (delta > 0 && delta < 1.5 && usePlayer.getState().status === "playing") listened.ms += delta * 1000;
       listened.lastPos = current;
       usePlayer.setState({ position: current, duration, buffered: 0 });
+      reportPosition(current, duration);
     },
     state: (status) => active() && usePlayer.setState({ status, ...(status === "playing" ? { error: null } : {}) }),
     ended: () => {
@@ -213,6 +237,33 @@ if (typeof window !== "undefined") {
       if (s.index < s.queue.length - 1) setTimeout(() => { if (usePlayer.getState().error === message) usePlayer.getState().next({ auto: true }); }, 2500);
     },
   });
+}
+
+/** Gapless: near the end of a song, load the next one on the engine's idle deck. */
+let preloadedFor: string | null = null;
+function preloadNext() {
+  const s = usePlayer.getState();
+  const cur = s.queue[s.index];
+  if (!s.gapless || s.crossfade > 0 || !cur || preloadedFor === cur.key || s.repeat === "one" || s.sleep.endOfTrack) return;
+  const next = s.queue[s.index + 1] ?? (s.repeat === "all" ? s.queue[0] : undefined);
+  preloadedFor = cur.key;
+  // Local files load instantly from IndexedDB; embedded players can't be preloaded.
+  if (!next || (next.source !== "catalog" && next.source !== "audius")) return;
+  const src = next.source === "catalog" ? next.streamUrl ?? `/api/v1/tracks/${next.id}/stream` : next.streamUrl ?? audiusStreamUrl(next.externalId ?? "");
+  getEngine()?.preload(src);
+}
+
+/** Lock-screen / system media controls: keep the position and duration up to date (≈1/s). */
+let lastPositionReport = 0;
+function reportPosition(current: number, duration: number) {
+  if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState || !(duration > 0)) return;
+  const now = Date.now();
+  if (now - lastPositionReport < 1000) return;
+  lastPositionReport = now;
+  const s = usePlayer.getState();
+  try {
+    navigator.mediaSession.setPositionState({ duration, position: Math.min(current, duration), playbackRate: isExternal(s.queue[s.index]) ? 1 : s.rate });
+  } catch { /* invalid state while switching tracks */ }
 }
 
 async function resolveSrc(t: PlayerTrack): Promise<string | null> {
@@ -305,14 +356,6 @@ function maybeExtendRadio() {
     .finally(() => (radioLoading = false));
 }
 
-function shuffled<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-}
 
 export const usePlayer = create<PlayerState>()(
   persist(
@@ -321,19 +364,39 @@ export const usePlayer = create<PlayerState>()(
       setSleep: (v) => {
         if (sleepTimer) clearTimeout(sleepTimer);
         sleepTimer = null;
+        cancelSleepFade();
         if (v === null) return set({ sleep: { until: null, endOfTrack: false } });
         if (v === "track") return set({ sleep: { until: null, endOfTrack: true } });
-        const until = Date.now() + v * 60_000;
+        const total = v * 60_000;
+        const fade = Math.min(15_000, total / 2);
+        const until = Date.now() + total;
+        // Fade out over the last seconds instead of cutting the music off.
         sleepTimer = setTimeout(() => {
           sleepTimer = null;
-          get().pause();
-          set({ sleep: { until: null, endOfTrack: false } });
-          toast.info("Sleep timer: playback paused. Good night!");
-        }, v * 60_000);
+          const base = get().volume;
+          const steps = 30;
+          let i = 0;
+          sleepFade = { base, timer: setInterval(() => {
+            i++;
+            const v2 = base * (1 - i / steps);
+            getEngine()?.setVolume(v2);
+            embeds.setVolume(v2);
+            if (i < steps) return;
+            const done = sleepFade!;
+            sleepFade = null;
+            clearInterval(done.timer);
+            get().pause(); // pause first, then restore the volume for next time (no blip)
+            getEngine()?.setVolume(done.base);
+            embeds.setVolume(done.base);
+            set({ sleep: { until: null, endOfTrack: false } });
+            toast.info("Sleep timer: playback paused. Good night!");
+          }, fade / steps) };
+        }, total - fade);
         set({ sleep: { until, endOfTrack: false } });
       },
       queue: [], index: 0, unshuffled: null, shuffle: false, repeat: "off", status: "idle", position: 0, duration: 0, buffered: 0,
       volume: 0.8, muted: false, rate: 1, crossfade: 0, eqPreset: "flat", eqGains: EQ_PRESETS.flat!.gains, normalize: false,
+      gapless: true, bass: 0, balance: 0, mono: false,
       autoplayRadio: true, privateSession: false, context: null, radio: null, panel: null, sessionHistory: [], error: null, loggedIn: false,
 
       playTracks: (tracks, start = 0, context = null) => {
@@ -345,7 +408,7 @@ export const usePlayer = create<PlayerState>()(
         if (get().shuffle) {
           const first = queue[index]!;
           unshuffled = queue;
-          queue = [first, ...shuffled(queue.filter((_, i) => i !== index))];
+          queue = [first, ...smartShuffle(queue.filter((_, i) => i !== index), (t) => (t.artistId ?? t.artist).toLowerCase())];
           index = 0;
         }
         set({ queue, index, unshuffled, context, radio: null });
@@ -465,7 +528,8 @@ export const usePlayer = create<PlayerState>()(
         const current = s.queue[s.index];
         if (!current) { set({ shuffle: !s.shuffle }); return; }
         if (!s.shuffle) {
-          const rest = shuffled(s.queue.filter((_, i) => i !== s.index));
+          // Smart shuffle: random, but the same artist doesn't come up twice in a row.
+          const rest = smartShuffle(s.queue.filter((_, i) => i !== s.index), (t) => (t.artistId ?? t.artist).toLowerCase());
           set({ shuffle: true, unshuffled: s.queue, queue: [...s.queue.slice(0, 0), current, ...rest], index: 0 });
         } else {
           const base = s.unshuffled ?? s.queue;
@@ -483,6 +547,9 @@ export const usePlayer = create<PlayerState>()(
         set({ eqPreset: preset, eqGains: g });
       },
       setNormalize: (on) => { getEngine()?.setNormalize(on); set({ normalize: on }); },
+      setBass: (db) => { getEngine()?.setBass(db); set({ bass: db }); },
+      setBalance: (pan) => { getEngine()?.setBalance(pan); set({ balance: pan }); },
+      setMono: (on) => { getEngine()?.setMono(on); set({ mono: on }); },
       setPanel: (panel) => set({ panel: get().panel === panel ? null : panel }),
 
       startRadio: async (seed) => {
@@ -502,6 +569,7 @@ export const usePlayer = create<PlayerState>()(
         if (st.crossfadeSec !== undefined) { patch.crossfade = st.crossfadeSec; e?.setCrossfade(st.crossfadeSec); }
         if (st.eqGains) { patch.eqGains = st.eqGains; patch.eqPreset = st.eqPreset ?? "custom"; e?.setEq(st.eqGains); }
         if (st.normalize !== undefined) { patch.normalize = st.normalize; e?.setNormalize(st.normalize); }
+        if (st.gapless !== undefined) patch.gapless = st.gapless;
         if (st.autoplayRadio !== undefined) patch.autoplayRadio = st.autoplayRadio;
         if (st.privateSession !== undefined) patch.privateSession = st.privateSession;
         if (st.defaultSpeed !== undefined && get().rate === 1) { patch.rate = st.defaultSpeed; e?.setRate(st.defaultSpeed); }
@@ -517,6 +585,7 @@ export const usePlayer = create<PlayerState>()(
         index: Math.max(0, s.queue.filter((t, i) => t.source !== "local" && i <= s.index).length - 1),
         position: s.position, volume: s.volume, muted: s.muted, shuffle: s.shuffle, repeat: s.repeat, rate: s.rate,
         crossfade: s.crossfade, eqPreset: s.eqPreset, eqGains: s.eqGains, normalize: s.normalize, context: s.context, panel: s.panel,
+        bass: s.bass, balance: s.balance, mono: s.mono,
       }),
     },
   ),

@@ -16,12 +16,14 @@ const APP = "OpenFy";
 
 // ── tiny TTL cache ───────────────────────────────────────────────
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
-async function cached<T>(key: string, ttlSec: number, fn: () => Promise<T>): Promise<T> {
+/** `fn` may call `degraded()` when part of the answer failed: that result is kept for 1 minute only. */
+async function cached<T>(key: string, ttlSec: number, fn: (degraded: () => void) => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
-  const value = await fn();
+  let partial = false;
+  const value = await fn(() => { partial = true; });
   if (cache.size > 800) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), ttl: ttlSec * 1000, value });
+  cache.set(key, { at: Date.now(), ttl: (partial ? Math.min(60, ttlSec) : ttlSec) * 1000, value });
   return value;
 }
 
@@ -103,12 +105,12 @@ export function trending(genre: string | null, time: TrendingTime = "week", limi
 }
 
 export async function home() {
-  return cached("home", 900, async () => {
+  return cached("home", 900, async (degraded) => {
     const [top, under, lists, people] = await Promise.all([
       audius<ATrack[]>("/tracks/trending", { time: "week", limit: 50 }),
-      audius<ATrack[]>("/tracks/trending/underground", { limit: 30 }).catch(() => [] as ATrack[]),
-      audius<APlaylist[]>("/playlists/trending", { time: "week", limit: 20 }).catch(() => [] as APlaylist[]),
-      audius<AUser[]>("/users/top", { limit: 20 }).catch(() => [] as AUser[]),
+      audius<ATrack[]>("/tracks/trending/underground", { limit: 30 }).catch(() => { degraded(); return [] as ATrack[]; }),
+      audius<APlaylist[]>("/playlists/trending", { time: "week", limit: 20 }).catch(() => { degraded(); return [] as APlaylist[]; }),
+      audius<AUser[]>("/users/top", { limit: 20 }).catch(() => { degraded(); return [] as AUser[]; }),
     ]);
     const featured = people.filter((u) => !u.is_deactivated && (u.track_count ?? 0) > 0).map(toArtist);
     return {
@@ -123,11 +125,11 @@ export async function home() {
 
 export async function search(q: string) {
   const query = q.trim().slice(0, 120);
-  return cached(`search:${query.toLowerCase()}`, 600, async () => {
+  return cached(`search:${query.toLowerCase()}`, 600, async (degraded) => {
     const [t, a, p] = await Promise.all([
       audius<ATrack[]>("/tracks/search", { query, limit: 30 }),
-      audius<AUser[]>("/users/search", { query, limit: 12 }).catch(() => [] as AUser[]),
-      audius<APlaylist[]>("/playlists/search", { query, limit: 12 }).catch(() => [] as APlaylist[]),
+      audius<AUser[]>("/users/search", { query, limit: 12 }).catch(() => { degraded(); return [] as AUser[]; }),
+      audius<APlaylist[]>("/playlists/search", { query, limit: 12 }).catch(() => { degraded(); return [] as APlaylist[]; }),
     ]);
     return { tracks: tracks(t), artists: a.filter((u) => !u.is_deactivated).map(toArtist), playlists: playlists(p) };
   });
@@ -135,13 +137,13 @@ export async function search(q: string) {
 
 export async function artist(id: string) {
   checkId(id);
-  return cached(`artist:${id}`, 900, async () => {
+  return cached(`artist:${id}`, 900, async (degraded) => {
     const u = await audius<AUser>(`/users/${id}`);
     if (!u || u.is_deactivated) throw notFound("Artist");
     const [t, albums, lists] = await Promise.all([
-      audius<ATrack[]>(`/users/${id}/tracks`, { limit: 50 }).catch(() => [] as ATrack[]),
-      audius<APlaylist[]>(`/users/${id}/albums`, { limit: 20 }).catch(() => [] as APlaylist[]),
-      audius<APlaylist[]>(`/users/${id}/playlists`, { limit: 20 }).catch(() => [] as APlaylist[]),
+      audius<ATrack[]>(`/users/${id}/tracks`, { limit: 50 }).catch(() => { degraded(); return [] as ATrack[]; }),
+      audius<APlaylist[]>(`/users/${id}/albums`, { limit: 20 }).catch(() => { degraded(); return [] as APlaylist[]; }),
+      audius<APlaylist[]>(`/users/${id}/playlists`, { limit: 20 }).catch(() => { degraded(); return [] as APlaylist[]; }),
     ]);
     const all = tracks(t);
     const popular = [...all].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
@@ -254,11 +256,12 @@ async function videos(ids: string[], musicOnly = false): Promise<WorldTrackDTO[]
 export async function youtubeChart(region: string): Promise<WorldTrackDTO[] | null> {
   if (!env.youtubeApiKey) return null;
   const regionCode = /^[A-Z]{2}$/.test(region) ? region : "US";
-  return cached(`yt-chart:${regionCode}`, 3600, async () => {
+  return cached(`yt-chart:${regionCode}`, 3600, async (degraded) => {
     try {
       const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics,topicDetails", chart: "mostPopular", videoCategoryId: "10", regionCode, maxResults: "50" });
       return (data.items ?? []).map(videoToSong).filter((x): x is WorldTrackDTO => !!x);
     } catch {
+      degraded(); // retry after a minute instead of showing no chart for an hour
       return [];
     }
   });

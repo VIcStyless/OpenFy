@@ -66,10 +66,11 @@ export const settingsSchema = z
     privateSession: z.boolean(),
     notifyFollows: z.boolean(),
     notifyRooms: z.boolean(),
-    visualizer: z.enum(["bars", "radial", "wave"]),
+    visualizer: z.enum(["bars", "radial", "wave", "spectrum", "particles"]),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
     density: z.enum(["compact", "default", "large"]),
     customTheme: themeSchema.nullable(),
+    eqProfiles: z.array(z.object({ name: z.string().trim().min(1).max(40), gains: z.array(z.number().min(-12).max(12)).length(10) })).max(12),
   })
   .partial();
 

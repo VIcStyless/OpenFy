@@ -135,7 +135,8 @@ function ReportDialog() {
 
 const SHORTCUTS: [string, string][] = [
   ["Space", "Play / pause"], ["← / →", "Seek 5 seconds"], ["Shift + ← / →", "Previous / next track"], ["↑ / ↓", "Volume"],
-  ["M", "Mute"], ["S", "Shuffle"], ["R", "Repeat mode"], ["L", "Like current track"], ["Q", "Toggle queue"], ["F", "Full screen player"],
+  ["0 – 9", "Jump to 0 – 90% of the song"], ["M", "Mute"], ["S", "Smart shuffle"], ["R", "Repeat mode"], ["L", "Like current track"],
+  ["Q", "Toggle queue"], ["Y", "Toggle lyrics"], ["N", "Now Playing"], ["F", "Full screen player"],
   ["P", "Plugin commands"], ["/", "Search"], ["?", "This help"],
 ];
 
@@ -199,6 +200,11 @@ function KeyboardShortcuts() {
         case "s": case "S": p.toggleShuffle(); toast.info(usePlayer.getState().shuffle ? "Shuffle on" : "Shuffle off"); break;
         case "r": case "R": p.cycleRepeat(); toast.info(`Repeat: ${usePlayer.getState().repeat}`); break;
         case "q": case "Q": p.setPanel("queue"); break;
+        case "y": case "Y": p.setPanel("lyrics"); break;
+        case "n": case "N": router.push("/now-playing"); break;
+        case "0": case "1": case "2": case "3": case "4": case "5": case "6": case "7": case "8": case "9":
+          if (p.duration > 0) { handled(); p.seek((Number(e.key) / 10) * p.duration); }
+          break;
         case "f": case "F": router.push("/now-playing?fs=1"); break;
         case "p": case "P": usePlugins.getState().setPalette(true); break;
         case "l": case "L": {
@@ -244,6 +250,8 @@ function SettingsSync() {
     navigator.mediaSession.setActionHandler("nexttrack", () => p().next());
     navigator.mediaSession.setActionHandler("previoustrack", () => p().previous());
     navigator.mediaSession.setActionHandler("seekto", (d) => d.seekTime != null && p().seek(d.seekTime));
+    navigator.mediaSession.setActionHandler("seekbackward", (d) => p().seek(Math.max(0, p().position - (d.seekOffset ?? 10))));
+    navigator.mediaSession.setActionHandler("seekforward", (d) => p().seek(Math.min(p().duration || Infinity, p().position + (d.seekOffset ?? 10))));
     // Restore last session paused at its position (no autoplay).
     const s = p();
     if (s.queue.length && s.status === "idle") usePlayer.setState({ duration: (s.queue[s.index]?.durationMs ?? 0) / 1000 });

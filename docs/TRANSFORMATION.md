@@ -52,7 +52,7 @@ listening is YouTube Music and Audius):
 | A | Synced lyrics for every source (LRCLIB, server-side, cached, can be disabled); lyrics view with follow-along and tap-to-seek; lyrics on Now Playing | **done** |
 | B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | **done** |
 | C | Personalization: light themes, custom accent, compact density, theme import/export | **done** |
-| D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | planned |
+| D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | **done** |
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | planned |
 | F | Playlists: folders, M3U/XSPF/JSON export, import, version history | planned |
 | G | Rooms: reactions, host moderation | planned |
@@ -86,3 +86,12 @@ listening is YouTube Music and Audius):
 - `lib/appearance.ts`: resolve theme + accent (auto `accent-fg` by WCAG contrast) + interface size; applied on `<html>`, cached, re-applied by an inline pre-paint script; mobile `theme-color` follows the theme.
 - Settings → Appearance: previews with light/dark labels, accent presets + color picker + contrast warning, interface size, theme import (validated) / export, remove imported theme. Settings schema gains `accent`, `density`, `customTheme`.
 - Verified: typecheck, new `e2e/appearance.spec.ts` (switch, persistence before hydration, accent, size, export download, import valid/invalid), screenshots of Home/World/Album/Now Playing/Settings in Daylight and Paper.
+
+### D — Player and audio (done)
+- Engine: low-shelf bass (110 Hz) ahead of the EQ; mono downmix node and stereo panner after the master; `preload()` loads the next track on the idle deck and `load()` swaps to it with no network wait (crossfade reuses it). The stored `gapless` setting was unused before — now wired (player preloads in the last 20 s for catalog/Audius).
+- Player: bass/balance/mono per device (persisted locally), smart shuffle (`packages/shared/src/algorithms/shuffle.ts`, 4 unit tests), Media Session `setPositionState` and ±10 s seek actions, sleep timer fade-out (pauses before restoring volume, cancel restores volume).
+- UI: Sound panel with EQ profiles (account setting `eqProfiles`, max 12), bass, balance, mono; Settings → Playback gapless switch; visualizers Spectrum and Particles; `ArtBackdrop` reacting to bass; shortcuts 0–9, Y, N in the reference dialog.
+- Bug fixed: radial visualizer canvas covered the visualizer tabs and intercepted clicks (now `pointer-events: none`).
+- Bug fixed (found by a failing world test): `cached()` stored partially failed Audius/YouTube answers for the full TTL (up to 1 h); now 1 minute.
+- Full browser suite: 23/23 (two failures on the first run were my EQ label rename — reverted — and the caching bug above).
+- Verified: typecheck, 42 shared unit tests, new `e2e/player-audio.spec.ts` (next stream requested before the end, next song starts, settings persist after reload), screenshots of Spectrum, Particles and the Sound panel.

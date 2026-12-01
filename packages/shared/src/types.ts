@@ -133,13 +133,15 @@ export interface UserSettings {
   privateSession: boolean;
   notifyFollows: boolean;
   notifyRooms: boolean;
-  visualizer: "bars" | "radial" | "wave";
+  visualizer: "bars" | "radial" | "wave" | "spectrum" | "particles";
   /** Custom accent color (#RRGGBB) on top of the theme, or null for the theme's own. */
   accent: string | null;
   /** Interface size: scales text and spacing (respects the browser's font size). */
   density: "compact" | "default" | "large";
   /** A theme imported by the user (used when `theme` is "custom"). */
   customTheme: ThemeDef | null;
+  /** Named equalizer settings saved by the user. */
+  eqProfiles: { name: string; gains: number[] }[];
 }
 
 export const THEME_TOKENS = ["bg", "surface", "card", "elevated", "line", "fg", "muted", "accent", "accent-2", "accent-fg", "danger", "success", "glow", "ink"] as const;
@@ -171,6 +173,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   accent: null,
   density: "default",
   customTheme: null,
+  eqProfiles: [],
 };
 
 // ── Smart playlists ─────────────────────────────────────────────

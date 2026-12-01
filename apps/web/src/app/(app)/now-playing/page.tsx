@@ -11,7 +11,7 @@ import { LyricsView } from "@/components/lyrics";
 import { LikeButton } from "@/components/music";
 import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeControl } from "@/components/player-bar";
 import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
-import { Visualizer, type VizMode } from "@/components/visualizer";
+import { ArtBackdrop, VIZ_MODES, Visualizer, type VizMode } from "@/components/visualizer";
 import { artistHref, currentTrack, isExternal, usePlayer } from "@/lib/player";
 import { useEmbedSlot } from "@/lib/embed-slot";
 import { useMe } from "@/lib/session";
@@ -76,11 +76,11 @@ function NowPlayingInner() {
 
   return (
     <div ref={root} className={cn("relative isolate -mx-4 -mt-16 min-h-[calc(100dvh-10rem)] overflow-hidden px-4 pt-16 sm:-mx-6 sm:px-6", fs && "fixed inset-0 z-[55] !m-0 flex min-h-dvh flex-col overflow-y-auto bg-bg p-8")}>
-      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40"><Cover src={track.coverUrl} alt="" className="animate-drift size-full scale-150 blur-3xl" rounded="" /></div>
+      <ArtBackdrop src={track.coverUrl} reactive={!isExternal(track)} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-bg/30 via-bg/70 to-bg" />
       <div className="flex items-center justify-between py-2">
         <IconButton label="Close" onClick={() => (fs ? document.exitFullscreen() : router.back())}><ChevronDown className="size-5" /></IconButton>
-        {yt ? <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">YouTube Music</span> : <Tabs<VizMode> value={mode} onChange={setMode} tabs={[{ id: "radial", label: "Radial" }, { id: "bars", label: "Bars" }, { id: "wave", label: "Wave" }]} />}
+        {yt ? <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">YouTube Music</span> : <div className="no-scrollbar min-w-0 overflow-x-auto"><Tabs<VizMode> value={mode} onChange={setMode} tabs={VIZ_MODES} /></div>}
         <div className="flex items-center gap-1">
           <IconButton label={lyricsOn ? "Hide lyrics" : "Show lyrics"} active={lyricsOn} onClick={toggleView}><MicVocal className="size-5" /></IconButton>
           <IconButton label={fs ? "Exit full screen" : "Full screen"} onClick={() => (fs ? void document.exitFullscreen() : enterFs())}>{fs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}</IconButton>
@@ -95,15 +95,15 @@ function NowPlayingInner() {
             </motion.div>
           ) : (
           <div className={cn("relative aspect-square w-full", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}>
-            {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
+            {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" || mode === "particles" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
             <motion.div
               key={track.key}
               initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: playing ? [1, 1.025, 1] : 1 }}
               transition={playing ? { scale: { duration: (60 / (track.bpm || 100)) * 2, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.4 } } : { type: "spring", bounce: 0.3, duration: 0.6 }}
-              className={cn("absolute transition-[inset]", mode === "radial" && !isExternal(track) ? "inset-[24%]" : "inset-[10%]")}
+              className={cn("absolute transition-[inset]", (mode === "radial" || mode === "particles") && !isExternal(track) ? "inset-[24%]" : "inset-[10%]")}
             >
-              <Cover src={track.coverUrl} alt={track.title} className={cn("size-full shadow-2xl shadow-black/70", mode === "radial" && !isExternal(track) && "!rounded-full")} rounded={mode === "radial" && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
+              <Cover src={track.coverUrl} alt={track.title} className={cn("size-full shadow-2xl shadow-black/70", (mode === "radial" || mode === "particles") && !isExternal(track) && "!rounded-full")} rounded={(mode === "radial" || mode === "particles") && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
             </motion.div>
           </div>
           )}

@@ -53,6 +53,9 @@ export class AudioEngine {
   private active = 0;
   private filters: BiquadFilterNode[] = [];
   private compressor: DynamicsCompressorNode | null = null;
+  private bassFilter: BiquadFilterNode | null = null;
+  private monoNode: GainNode | null = null;
+  private panner: StereoPannerNode | null = null;
   private eqInput: GainNode | null = null;
   private master: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
@@ -66,6 +69,11 @@ export class AudioEngine {
   private _crossfade = 0;
   private _eq: number[] = new Array(EQ_BANDS.length).fill(0);
   private _normalize = false;
+  private _bass = 0;
+  private _balance = 0;
+  private _mono = false;
+  /** Source loaded on the idle deck for a gapless start of the next track. */
+  private preloadedSrc: string | null = null;
   private _state: EngineState = "idle";
 
   constructor() {
@@ -99,6 +107,11 @@ export class AudioEngine {
       return;
     }
     this.cancelFade();
+    if (this.preloadedSrc === src && !opts.startAt) {
+      await this.startPreloaded(opts.autoplay !== false);
+      return;
+    }
+    this.preloadedSrc = null;
     const deck = this.decks[this.active]!;
     const other = this.decks[1 - this.active]!;
     other.el.pause();
@@ -134,6 +147,7 @@ export class AudioEngine {
   toggle() { if (this.el.paused) void this.play(); else this.pause(); }
 
   stop() {
+    this.preloadedSrc = null;
     this.pause();
     for (const d of this.decks) { d.el.removeAttribute("src"); d.el.load(); }
     this.setState("idle");
@@ -170,6 +184,39 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.filters.forEach((f, i) => f.gain.setTargetAtTime(this._eq[i]!, t, 0.03));
+  }
+
+  /**
+   * Loads the next track on the idle deck (without playing it) so it can start the moment the
+   * current one ends — no network wait between songs. Ignored during a crossfade.
+   */
+  preload(src: string) {
+    if (this.fadeTimer || this.preloadedSrc === src) return;
+    const other = this.decks[1 - this.active]!;
+    other.el.pause();
+    if (other.gain) other.gain.gain.value = 0;
+    else other.el.volume = 0;
+    other.el.src = src;
+    other.el.playbackRate = this._rate;
+    this.preloadedSrc = src;
+  }
+
+  /** Low-shelf bass boost in dB (0–12), on top of the equalizer. */
+  setBass(db: number) {
+    this._bass = Math.max(0, Math.min(12, db));
+    if (this.bassFilter && this.ctx) this.bassFilter.gain.setTargetAtTime(this._bass, this.ctx.currentTime, 0.05);
+  }
+
+  /** Stereo balance from −1 (left) to 1 (right). */
+  setBalance(pan: number) {
+    this._balance = Math.max(-1, Math.min(1, pan));
+    if (this.panner && this.ctx) this.panner.pan.setTargetAtTime(this._balance, this.ctx.currentTime, 0.05);
+  }
+
+  /** Mixes both channels into one (for single earbuds or hearing in one ear). */
+  setMono(on: boolean) {
+    this._mono = on;
+    this.rewireOutput();
   }
 
   setNormalize(on: boolean) {
@@ -244,14 +291,27 @@ export class AudioEngine {
       this.compressor.attack.value = 0.01;
       this.compressor.release.value = 0.25;
       this.master = ctx.createGain();
+      this.bassFilter = ctx.createBiquadFilter();
+      this.bassFilter.type = "lowshelf";
+      this.bassFilter.frequency.value = 110;
+      this.bassFilter.gain.value = this._bass;
+      this.monoNode = ctx.createGain();
+      this.monoNode.channelCount = 1;
+      this.monoNode.channelCountMode = "explicit";
+      this.monoNode.channelInterpretation = "speakers";
+      this.panner = ctx.createStereoPanner();
+      this.panner.pan.value = this._balance;
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.82;
       let node: AudioNode = this.eqInput;
+      node.connect(this.bassFilter);
+      node = this.bassFilter;
       for (const f of this.filters) { node.connect(f); node = f; }
       this.ctx = ctx;
       this.rewireDynamics();
-      this.master.connect(this.analyser);
+      this.rewireOutput();
+      this.panner.connect(this.analyser);
       this.analyser.connect(ctx.destination);
       this.decks.forEach((d, i) => {
         d.source = ctx.createMediaElementSource(d.el);
@@ -275,6 +335,31 @@ export class AudioEngine {
     else last.connect(this.master);
   }
 
+  private rewireOutput() {
+    if (!this.ctx || !this.master || !this.monoNode || !this.panner) return;
+    this.master.disconnect();
+    this.monoNode.disconnect();
+    if (this._mono) { this.master.connect(this.monoNode); this.monoNode.connect(this.panner); }
+    else this.master.connect(this.panner);
+  }
+
+  /** Starts the deck prepared by `preload()`. */
+  private async startPreloaded(autoplay: boolean) {
+    const prev = this.decks[this.active]!;
+    this.active = 1 - this.active;
+    const deck = this.decks[this.active]!;
+    this.preloadedSrc = null;
+    if (deck.gain && this.ctx) deck.gain.gain.setValueAtTime(1, this.ctx.currentTime);
+    else deck.el.volume = this.elementVolume();
+    if (prev.gain) prev.gain.gain.value = 0;
+    prev.el.pause();
+    prev.el.removeAttribute("src");
+    prev.el.load();
+    if (deck.el.currentTime) deck.el.currentTime = 0;
+    this.setState(deck.el.readyState >= 3 ? "paused" : "loading");
+    if (autoplay) await this.play();
+  }
+
   private elementVolume() { return this._muted ? 0 : this._volume * this._volume; }
 
   private applyVolume() {
@@ -290,7 +375,8 @@ export class AudioEngine {
     const to = this.decks[toIdx]!;
     const remaining = Math.max(0.5, this.duration - this.currentTime);
     const len = Math.min(this._crossfade, remaining);
-    to.el.src = src;
+    if (this.preloadedSrc !== src) to.el.src = src; // already loading on that deck otherwise
+    this.preloadedSrc = null;
     to.el.playbackRate = this._rate;
     if (startAt) to.el.currentTime = startAt;
     this.active = toIdx; // new deck drives UI state from now on

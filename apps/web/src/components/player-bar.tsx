@@ -11,14 +11,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useApi } from "@/lib/api";
+import { api, useApi } from "@/lib/api";
+import { useMe } from "@/lib/session";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
 import { ProviderDot, useDockState } from "./embed-dock";
 import { LyricsView } from "./lyrics";
 import { useEmbedSlot } from "@/lib/embed-slot";
 import { LikeButton, Menu } from "./music";
 import { toast } from "@/lib/toast";
-import { Badge, Cover, IconButton, Select, Switch, cn } from "./ui";
+import { Badge, Button, Cover, IconButton, Select, Switch, cn } from "./ui";
 
 function useProgress() {
   return usePlayer(useShallow((s) => ({ position: s.position, duration: s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000 })));
@@ -135,16 +136,34 @@ export function SleepTimer() {
 
 export function SoundPanel() {
   const s = usePlayer();
+  const { me, mutate } = useMe();
   const cur = s.queue[s.index];
+  const profiles = me?.settings.eqProfiles ?? [];
+  const [naming, setNaming] = useState<string | null>(null);
+  const activeProfile = profiles.findIndex((p) => p.gains.every((g, i) => g === s.eqGains[i]));
+  const presetValue = s.eqPreset in EQ_PRESETS ? s.eqPreset : activeProfile >= 0 ? `profile:${activeProfile}` : "custom";
+  const saveProfiles = async (next: { name: string; gains: number[] }[], message: string) => {
+    try {
+      const r = await api<{ user: NonNullable<typeof me> }>("me/settings", { method: "PATCH", body: { eqProfiles: next } });
+      await mutate({ user: r.user }, { revalidate: false });
+      toast.success(message);
+    } catch (e) { toast.error(e); }
+  };
+  const balanceLabel = Math.abs(s.balance) < 0.03 ? "Centre" : `${s.balance < 0 ? "L" : "R"} ${Math.round(Math.abs(s.balance) * 100)}%`;
   return (
     <div className="space-y-5">
       {isExternal(cur) && (
         <p className="rounded-xl bg-white/[0.05] p-3 text-xs text-muted">
-          This track plays inside {PROVIDER_LABEL[cur.source]}&apos;s own player, so the equalizer, crossfade, speed and normalization below don&apos;t apply to it. They work for the OpenFy catalog and your local files.
+          This song plays inside {PROVIDER_LABEL[cur.source]}&apos;s own player, so the sound settings below don&apos;t apply to it. They work for the OpenFy catalog, Audius and your local files.
         </p>
       )}
-      <Select label="Equalizer preset" value={s.eqPreset in EQ_PRESETS ? s.eqPreset : "custom"} onChange={(e) => e.target.value !== "custom" && s.setEq(e.target.value)}>
-        {Object.entries(EQ_PRESETS).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}
+      <Select label="Equalizer preset" value={presetValue} onChange={(e) => {
+        const v = e.target.value;
+        if (v.startsWith("profile:")) { const p = profiles[Number(v.slice(8))]; if (p) s.setEq("custom", p.gains); }
+        else if (v !== "custom") s.setEq(v);
+      }}>
+        <optgroup label="Presets">{Object.entries(EQ_PRESETS).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}</optgroup>
+        {profiles.length > 0 && <optgroup label="My profiles">{profiles.map((p, i) => <option key={i} value={`profile:${i}`}>{p.name}</option>)}</optgroup>}
         <option value="custom" disabled>Custom</option>
       </Select>
       <div className="flex h-40 items-end justify-between gap-1">
@@ -165,6 +184,31 @@ export function SoundPanel() {
           </label>
         ))}
       </div>
+      {me && (naming === null ? (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" disabled={profiles.length >= 12} onClick={() => setNaming("")}>Save as profile</Button>
+          {activeProfile >= 0 && <Button size="sm" variant="ghost" onClick={() => void saveProfiles(profiles.filter((_, i) => i !== activeProfile), `Deleted "${profiles[activeProfile]!.name}"`)}>Delete profile</Button>}
+        </div>
+      ) : (
+        <form className="flex gap-2" onSubmit={(e) => {
+          e.preventDefault();
+          const name = naming.trim().slice(0, 40);
+          if (!name) return;
+          void saveProfiles([...profiles.filter((p) => p.name !== name), { name, gains: [...s.eqGains] }].slice(-12), `Saved "${name}"`).then(() => setNaming(null));
+        }}>
+          <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} maxLength={40} placeholder="Profile name" aria-label="Profile name" className="h-9 min-w-0 flex-1 rounded-lg bg-white/[0.06] px-3 text-sm outline-none ring-1 ring-line focus:ring-accent" />
+          <Button size="sm" variant="primary" type="submit" disabled={!naming.trim()}>Save</Button>
+          <Button size="sm" variant="ghost" type="button" onClick={() => setNaming(null)}>Cancel</Button>
+        </form>
+      ))}
+      <label className="block space-y-1.5">
+        <span className="flex justify-between text-xs font-medium text-muted"><span>Bass boost</span><span>{s.bass ? `+${s.bass} dB` : "Off"}</span></span>
+        <input type="range" min={0} max={12} step={1} value={s.bass} onChange={(e) => s.setBass(Number(e.target.value))} className="w-full accent-[var(--ofy-accent)]" aria-label="Bass boost" />
+      </label>
+      <label className="block space-y-1.5">
+        <span className="flex justify-between text-xs font-medium text-muted"><span>Balance</span><button type="button" className="hover:text-fg" onClick={() => s.setBalance(0)} title="Centre">{balanceLabel}</button></span>
+        <input type="range" min={-1} max={1} step={0.05} value={s.balance} onChange={(e) => s.setBalance(Number(e.target.value))} onDoubleClick={() => s.setBalance(0)} className="w-full accent-[var(--ofy-accent)]" aria-label="Stereo balance" />
+      </label>
       <label className="block space-y-1.5">
         <span className="flex justify-between text-xs font-medium text-muted"><span>Crossfade</span><span>{s.crossfade ? `${s.crossfade}s` : "Off"}</span></span>
         <input type="range" min={0} max={12} step={1} value={s.crossfade} onChange={(e) => s.setCrossfade(Number(e.target.value))} className="w-full accent-[var(--ofy-accent)]" aria-label="Crossfade seconds" />
@@ -177,7 +221,11 @@ export function SoundPanel() {
         <span><span className="block font-medium">Normalize volume</span><span className="text-xs text-muted">Dynamic compression for even loudness</span></span>
         <Switch checked={s.normalize} onChange={s.setNormalize} label="Normalize volume" />
       </div>
-      <p className="text-xs text-muted">Changes apply instantly. Save them as defaults in Settings → Playback.</p>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span><span className="block font-medium">Mono</span><span className="text-xs text-muted">Both channels in each ear (one earbud, one-sided hearing)</span></span>
+        <Switch checked={s.mono} onChange={s.setMono} label="Mono audio" />
+      </div>
+      <p className="text-xs text-muted">Changes apply instantly. Bass, balance and mono are kept on this device; save the rest as defaults in Settings → Playback.</p>
     </div>
   );
 }

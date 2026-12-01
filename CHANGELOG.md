@@ -10,12 +10,22 @@
 - **Describe a vibe searches the world catalog**: words like "reggaeton para el gym" or "música tranquila para estudiar" find YouTube Music and Audius songs (matching words, plus the charts of the genres that fit the mood), ranked by how well they fit, at most two per artist, songs rather than hour-long mixes. Save the result as a playlist.
 - YouTube songs get a genre from YouTube's own music topics (Latin, Hip-Hop/Rap, Pop…), used in DNA, Vibe and recommendations.
 - **Light themes**: Daylight and Paper join the four dark themes. Every surface, overlay, scrollbar and slider adapts (themes can now set `ink`, `line`, `danger`, `success` and `scheme`).
+- **Gapless playback**: near the end of a song the next one (OpenFy catalog or Audius) loads on the engine's second deck, so it starts the moment the current one ends instead of waiting for the network. On by default; Settings → Playback. (The setting existed before but did nothing.)
+- **More sound controls** in the Sound panel: a dedicated bass boost, stereo balance and mono (for one earbud or one-sided hearing), kept per device; **saved EQ profiles** with your own names, synced to your account.
+- **Smart shuffle**: random, but the same artist doesn't come up twice in a row when another order allows it, and prolific artists are spread evenly.
+- **New visualizers**: Spectrum (smooth log-frequency curve with falling peaks) and Particles, plus a Now Playing background that breathes with the bass.
+- New shortcuts: **0–9** jump to 0–90% of the song, **Y** toggles lyrics, **N** opens Now Playing. Lock-screen controls get ±10 s seeking and a live position bar.
+- The sleep timer fades the music out over its last 15 seconds instead of cutting it off.
 - **Personal appearance** in Settings: theme previews, a custom accent colour (presets or any colour, with a warning when it's hard to read), interface size (compact, default, large), and theme **import/export** as JSON files. The saved look is applied before the page paints, so there's no flash of the default theme, and the mobile browser bar follows the theme.
 
 ### Changed
 - Now Playing no longer opens the global side panel next to its own queue/sound/details panel.
 - The top bar gets a solid backdrop once the page scrolls under it (content no longer shows through the logo and search on phones).
 - AI Music's Discover tab leads with picks from the world catalog; catalog picks follow when the instance has its own catalog.
+
+### Fixed
+- The visualizer canvas on Now Playing extended over the visualizer tabs and swallowed clicks on them.
+- A brief Audius or YouTube hiccup could leave world-catalog sections (playlists, artists, the YouTube chart) empty for up to an hour, because the partial answer was cached; partial answers are now retried after a minute.
 
 ### Security
 - The per-account sign-in lockout (8 attempts per 15 minutes) now counts only wrong passwords and resets after a successful sign-in, so signing in on several devices can't lock you out; password guessing is throttled exactly as before.
