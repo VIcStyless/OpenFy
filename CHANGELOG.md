@@ -5,9 +5,18 @@
 ### New
 - **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files. The current line is highlighted and follows the music (smooth timing even with YouTube's player), tapping a line jumps there, scrolling by hand pauses following, and each song's timing can be nudged earlier or later. Lyrics come from the artist, from a local file's own tags (read on your device), or from the open LRCLIB database through the OpenFy server (your IP never reaches it; local files only when you opt in). Timed lyrics made for a different recording (e.g. a music video with an intro) are shown untimed unless you ask for the timing anyway. Turn lookups off with `LYRICS_PROVIDER=none`.
 - **Lyrics view on Now Playing**: lyrics beside the cover art or the YouTube video on large screens, under it on phones, also in full screen.
+- **Your Daily Mix and "Made for you" on Home**, built from what you actually play on YouTube Music and Audius: more from the artists you play, artists similar to them, new songs from artists you follow, what's trending in your genres and what's popular in your country. Every song says why it was picked ("Because you like…", "New from…", "Popular in Spain"). At most two songs per artist, never the same artist twice in a row, about 40% artists you haven't played, nothing you played this week; the order stays stable for the day. Plus "Discover something new" (only new artists) and "Because you listen to…" shelves. Save any mix as a playlist.
+- **OpenFy DNA includes YouTube Music and Audius listening**: genres, top artists (linked to their pages), sound profile and listening patterns now reflect everything you play.
+- **Describe a vibe searches the world catalog**: words like "reggaeton para el gym" or "música tranquila para estudiar" find YouTube Music and Audius songs (matching words, plus the charts of the genres that fit the mood), ranked by how well they fit, at most two per artist, songs rather than hour-long mixes. Save the result as a playlist.
+- YouTube songs get a genre from YouTube's own music topics (Latin, Hip-Hop/Rap, Pop…), used in DNA, Vibe and recommendations.
 
 ### Changed
 - Now Playing no longer opens the global side panel next to its own queue/sound/details panel.
+- The top bar gets a solid backdrop once the page scrolls under it (content no longer shows through the logo and search on phones).
+- AI Music's Discover tab leads with picks from the world catalog; catalog picks follow when the instance has its own catalog.
+
+### Security
+- The per-account sign-in lockout (8 attempts per 15 minutes) now counts only wrong passwords and resets after a successful sign-in, so signing in on several devices can't lock you out; password guessing is throttled exactly as before.
 
 ## 1.1.1 — 2026-12-01
 

@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // AI Music: OpenFy DNA, Discover, "Describe a vibe" and OpenFy Mix. All algorithms run on the
 // OpenFy server (see packages/shared/src/algorithms) — no third-party AI service is involved.
-import { GENRES, MOODS, type PlaylistDTO, type TrackDTO } from "@openfy/shared";
+import { GENRES, MOODS, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { Dna, Sparkles, Shuffle, Wand2, Waves } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Radar, ShareBars } from "@/components/charts";
+import { ForYouList, SaveAsPlaylist } from "@/components/for-you";
 import { PlayFab, TrackList } from "@/components/music";
 import { Badge, Button, Cover, Empty, PageHeader, Section, Select, Skeleton, Tabs } from "@/components/ui";
+import { PlayAll, WorldTrackList } from "@/components/world";
 import { api, tzOffset, useApi } from "@/lib/api";
 import { usePlayer } from "@/lib/player";
 import { useMe, useRequireAuth } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-interface DnaResp { profile: { totalListens: number; confidence: number; genres: { key: string; weight: number }[]; moods: { key: string; weight: number }[]; energy: number; valence: number; danceability: number; acousticness: number; tempo: number; avgBpm: number | null; diversity: number; discovery: number; peakHour: number | null; archetype: { name: string; description: string }; traits: string[] }; topArtists: { id: string; name: string; slug: string; imageUrl: string; weight: number }[] }
+interface DnaResp { profile: { totalListens: number; confidence: number; genres: { key: string; weight: number }[]; moods: { key: string; weight: number }[]; energy: number; valence: number; danceability: number; acousticness: number; tempo: number; avgBpm: number | null; diversity: number; discovery: number; peakHour: number | null; archetype: { name: string; description: string }; traits: string[] }; topArtists: { id: string; name: string; href: string | null; imageUrl: string; weight: number }[] }
 const gName = (s: string) => GENRES.find((g) => g.slug === s)?.name ?? s;
 const mName = (s: string) => MOODS.find((g) => g.slug === s)?.name ?? s;
 
@@ -45,20 +47,40 @@ function DnaSection() {
       <div className="space-y-6">
         <div className="hairline rounded-3xl bg-card p-6"><h4 className="mb-4 text-sm font-semibold">Genre DNA</h4><ShareBars caption="Genre share" data={p.genres.slice(0, 6).map((g) => ({ label: gName(g.key), value: g.weight, display: `${Math.round(g.weight * 100)}%` }))} /></div>
         <div className="hairline rounded-3xl bg-card p-6"><h4 className="mb-4 text-sm font-semibold">Mood DNA</h4><ShareBars caption="Mood share" data={p.moods.slice(0, 5).map((g) => ({ label: mName(g.key), value: g.weight, display: `${Math.round(g.weight * 100)}%` }))} /></div>
-        <div className="flex flex-wrap gap-3">{data.topArtists.map((a) => <Link key={a.id} href={`/artist/${a.slug}`} className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-3 text-sm hover:bg-white/10"><Cover src={a.imageUrl} alt="" className="size-7" rounded="rounded-full" />{a.name}</Link>)}</div>
+        <div className="flex flex-wrap gap-3">{data.topArtists.map((a) => {
+          const chip = <><Cover src={a.imageUrl} alt="" className="size-7" rounded="rounded-full" />{a.name}</>;
+          return a.href
+            ? <Link key={a.id} href={a.href} className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-3 text-sm hover:bg-white/10">{chip}</Link>
+            : <span key={a.id} className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-3 text-sm">{chip}</span>;
+        })}</div>
       </div>
     </div>
   );
 }
 
 function DiscoverSection() {
+  const [region, setRegion] = useState<string | null>(null);
+  useEffect(() => {
+    try { setRegion(new Intl.Locale(navigator.language).maximize().region ?? "US"); } catch { setRegion("US"); }
+  }, []);
+  return (
+    <div className="space-y-10">
+      {region && <ForYouList region={region} />}
+      <CatalogDiscover />
+    </div>
+  );
+}
+
+function CatalogDiscover() {
   const { data, mutate, isValidating } = useApi<{ items: { track: TrackDTO; score: number; reasons: string[] }[] }>("recommendations/discover?limit=20");
   const playDTOs = usePlayer((s) => s.playDTOs);
   if (!data) return <Skeleton className="h-80" />;
+  if (!data.items.length) return null;
   const tracks = data.items.map((i) => i.track);
   const reasons = new Map(data.items.map((i) => [i.track.id, i.reasons]));
   return (
     <div className="space-y-4">
+      <h3 className="text-lg font-bold">From the OpenFy catalog</h3>
       <div className="flex gap-2"><PlayFab onClick={() => playDTOs(tracks, 0, { type: "discover", label: "OpenFy Discover", href: "/ai" })} /><Button variant="outline" icon={<Shuffle className="size-4" />} loading={isValidating} onClick={() => void mutate()}>Refresh</Button></div>
       <TrackList tracks={tracks} context={{ type: "discover", label: "OpenFy Discover", href: "/ai" }} extraMeta={(t) => reasons.get(t.id)?.[0] ? <span className="hidden text-accent/90 sm:inline">· {reasons.get(t.id)![0]}</span> : null} />
     </div>
@@ -67,7 +89,7 @@ function DiscoverSection() {
 
 function VibeSection() {
   const [q, setQ] = useState("");
-  const [result, setResult] = useState<{ vibe: { matched: string[]; title: string }; tracks: TrackDTO[] } | null>(null);
+  const [result, setResult] = useState<{ vibe: { matched: string[]; title: string }; tracks: TrackDTO[]; world: WorldTrackDTO[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const guard = useRequireAuth();
@@ -92,14 +114,25 @@ function VibeSection() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xl font-bold">{result.vibe.title}</h3>
-            {result.vibe.matched.length ? result.vibe.matched.map((m) => <Badge key={m} tone="accent">{m}</Badge>) : <Badge>No keywords recognised — showing popular tracks</Badge>}
+            {result.vibe.matched.length ? result.vibe.matched.map((m) => <Badge key={m} tone="accent">{m}</Badge>) : <Badge>Matched by words</Badge>}
           </div>
+          {result.world.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <PlayAll tracks={result.world} context={{ type: "vibe", id: q, label: result.vibe.title, href: "/ai" }} />
+                <SaveAsPlaylist title={result.vibe.title} description={`Generated from: “${q}”`} tracks={result.world} />
+                <span className="text-xs text-muted">YouTube Music and Audius</span>
+              </div>
+              <WorldTrackList tracks={result.world} context={{ type: "vibe", id: q, label: result.vibe.title, href: "/ai" }} numbered showGenre />
+            </div>
+          )}
+          {result.tracks.length > 0 && <h4 className="pt-2 text-sm font-semibold text-muted">From the OpenFy catalog</h4>}
           {result.tracks.length ? (
             <>
               <div className="flex gap-2"><PlayFab onClick={() => playDTOs(result.tracks, 0, { type: "vibe", label: result.vibe.title, href: "/ai" })} /><Button variant="outline" onClick={save}>Save as playlist</Button></div>
               <TrackList tracks={result.tracks} context={{ type: "vibe", label: result.vibe.title, href: "/ai" }} compact />
             </>
-          ) : <Empty title="Nothing fits that vibe yet">Try different words — moods, genres, activities or a BPM.</Empty>}
+          ) : !result.world.length && <Empty title="Nothing fits that vibe yet">Try different words — moods, genres, activities or a BPM.</Empty>}
         </div>
       )}
     </div>

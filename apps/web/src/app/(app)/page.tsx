@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Dna, Globe2, Pause, Play, Radio, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/components/music";
+import { ForYouHome } from "@/components/for-you";
 import { Footer, LogoMark } from "@/components/shell";
 import { Cover, ErrorState, Section, Shelf, Skeleton } from "@/components/ui";
 import { playWorldPlaylist, usePlayWorld, WorldArtistCard, WorldPlaylistCard, WorldTrackCard, WorldTrackList } from "@/components/world";
@@ -133,6 +134,8 @@ export default function HomePage() {
 
       {world ? <Spotlight list={top} ctx={topCtx} label={yt ? `#1 in ${regionName(region!)} on YouTube Music` : "#1 worldwide this week"} /> : <Skeleton className="h-56 rounded-3xl" />}
 
+      {me && region && <ForYouHome region={region} />}
+
       <FollowedShelf />
 
       {top.length > 1 && (
@@ -150,7 +153,7 @@ export default function HomePage() {
         </Section>
       )}
 
-      {(!data || data.forYou.length > 0) && <Section title={me ? "Made for you" : "Popular right now"} subtitle={me ? "OpenFy Discover" : undefined} href="/ai">
+      {(!data || data.forYou.length > 0) && <Section title={me ? "Picked from the OpenFy catalog" : "Popular on OpenFy"} subtitle={me ? "OpenFy Discover" : undefined} href="/ai">
         <Shelf>
           {!data && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56 w-44 shrink-0" />)}
           {data?.forYou.map((t, i) => (

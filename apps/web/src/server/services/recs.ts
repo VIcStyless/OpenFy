@@ -3,10 +3,11 @@
 import "server-only";
 import { prisma } from "@openfy/database";
 import {
-  computeTasteProfile, evaluateSmartPlaylist, orderMix, parseVibe, radioStation, rankByVibe, recommendForProfile,
-  type EnergyCurve, type RadioSeed, type SmartPlaylistRules, type TasteProfile,
+  GENRES, MOOD_GENRES, computeTasteProfile, evaluateSmartPlaylist, orderMix, parseVibe, primaryArtist, radioStation, rankByVibe, recommendForProfile, worldTrackFeatures,
+  type EnergyCurve, type ListenSignal, type WorldTrackDTO, type RadioSeed, type SmartPlaylistRules, type TasteProfile, type TrackFeatures,
 } from "@openfy/shared";
 import { catalogFeatures } from "./features";
+import { search as worldSearch, trending as trendingWorld, youtubeSearch, youtubeSearchAvailable } from "./world";
 
 const DAY = 86_400_000;
 
@@ -23,9 +24,47 @@ export async function listeningSignals(userId: string, days = 180) {
   return { plays, likedIds: likes.map((l) => l.trackId) };
 }
 
+/** Key that groups a world artist's songs: the provider's artist id (YouTube channel, Audius user), else the name. */
+export const worldArtistKey = (provider: string, artistId: string | null, name: string) => `world:${provider}:${artistId ?? name.trim().toLowerCase()}`;
+
+export interface WorldArtistRef { key: string; provider: "youtube" | "audius"; artistId: string | null; name: string; imageUrl: string }
+
+/** World-catalog plays (YouTube Music, Audius) as listening signals, with genre-based features. */
+export async function worldSignals(userId: string, days = 180) {
+  const rows = await prisma.worldPlay.findMany({
+    where: { userId, playedAt: { gte: new Date(Date.now() - days * DAY) } },
+    orderBy: { playedAt: "desc" },
+    take: 2000,
+    select: {
+      playedAt: true, msPlayed: true, completed: true, skipped: true,
+      worldTrack: { select: { provider: true, externalId: true, title: true, artist: true, artistId: true, artworkUrl: true, genre: true, durationMs: true } },
+    },
+  });
+  const features = new Map<string, TrackFeatures>();
+  const artists = new Map<string, WorldArtistRef>();
+  const listens: ListenSignal[] = [];
+  for (const r of rows) {
+    const t = r.worldTrack;
+    const key = `world:${t.provider}:${t.externalId}`;
+    const artistKey = worldArtistKey(t.provider, t.artistId, t.artist);
+    if (!features.has(key)) features.set(key, worldTrackFeatures({ key, artistKey, genre: t.genre, durationMs: t.durationMs }));
+    if (!artists.has(artistKey)) artists.set(artistKey, { key: artistKey, provider: t.provider as WorldArtistRef["provider"], artistId: t.artistId, name: primaryArtist(t.artist), imageUrl: t.artworkUrl });
+    listens.push({ trackId: key, playedAt: r.playedAt, msPlayed: r.msPlayed, completed: r.completed, skipped: r.skipped });
+  }
+  return { features, artists, listens, rows };
+}
+
+/** Taste profile from everything the user plays: OpenFy catalog, likes, YouTube Music and Audius. */
+export async function tasteProfileWithArtists(userId: string, tzOffset = 0) {
+  const [{ byId }, { plays, likedIds }, world] = await Promise.all([catalogFeatures(), listeningSignals(userId), worldSignals(userId)]);
+  const tracks = new Map<string, TrackFeatures>(byId);
+  for (const [k, f] of world.features) tracks.set(k, f);
+  const profile = computeTasteProfile({ tracks, listens: [...plays, ...world.listens], likedTrackIds: likedIds, timezoneOffsetMinutes: tzOffset });
+  return { profile, worldArtists: world.artists };
+}
+
 export async function tasteProfile(userId: string, tzOffset = 0): Promise<TasteProfile> {
-  const [{ byId }, { plays, likedIds }] = await Promise.all([catalogFeatures(), listeningSignals(userId)]);
-  return computeTasteProfile({ tracks: byId, listens: plays, likedTrackIds: likedIds, timezoneOffsetMinutes: tzOffset });
+  return (await tasteProfileWithArtists(userId, tzOffset)).profile;
 }
 
 export async function discover(userId: string | null, limit = 30, exclude: string[] = []) {
@@ -64,6 +103,49 @@ export async function mix(trackIds: string[], curve: EnergyCurve) {
   const { byId } = await catalogFeatures();
   const feats = trackIds.map((id) => byId.get(id)).filter((t) => !!t) as NonNullable<ReturnType<typeof byId.get>>[];
   return orderMix(feats, curve);
+}
+
+/**
+ * Vibe over the world catalog: songs matching the words (Audius search, and YouTube Music search
+ * within the server's budget) plus the charts of the genres the text mentions, ranked by how well
+ * their genre fits the mood, tempo and energy described. At most two songs per artist.
+ */
+export async function vibeWorld(text: string, allowYoutubeSearch: () => boolean, limit = 30) {
+  const v = parseVibe(text);
+  const q = text.trim().slice(0, 120);
+  // Genres named in the text, then genres that usually fit the moods it describes.
+  const genres = [...new Set([...v.genres.map((g) => GENRES.find((x) => x.slug === g)?.name ?? g), ...v.moods.flatMap((m) => MOOD_GENRES[m] ?? [])])].slice(0, 3);
+  const [audiusHits, ytHits, ...charts] = await Promise.all([
+    q.length >= 2 ? worldSearch(q).then((r) => r.tracks).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+    q.length >= 2 && youtubeSearchAvailable() ? youtubeSearch(q, allowYoutubeSearch).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+    ...genres.map((g) => trendingWorld(g, "month", 40).catch(() => [] as WorldTrackDTO[])),
+  ]);
+  const pool = new Map<string, { t: WorldTrackDTO; bonus: number }>();
+  // Songs, not hour-long DJ mixes or compilations.
+  const put = (list: WorldTrackDTO[], weight: number) => list.filter((t) => !t.durationMs || t.durationMs <= 12 * 60_000).forEach((t, i) => {
+    const key = `world:${t.provider}:${t.id}`;
+    const bonus = weight * (1 - i / Math.max(1, list.length));
+    const prev = pool.get(key);
+    if (!prev || prev.bonus < bonus) pool.set(key, { t, bonus });
+  });
+  put(ytHits ?? [], 1.6);
+  put(audiusHits, 1.2);
+  for (const c of charts) put(c, 0.6);
+  const feats = [...pool.entries()].map(([key, { t }]) => worldTrackFeatures({ key, artistKey: `${t.provider}:${t.artistId ?? t.artist}`, genre: t.genre, durationMs: t.durationMs, bpm: t.bpm, plays: t.plays }));
+  const fit = new Map(rankByVibe(feats, v, feats.length).map((r) => [r.trackId, r.score]));
+  const ranked = feats
+    .map((f) => ({ f, score: (fit.get(f.id) ?? 0) + pool.get(f.id)!.bonus }))
+    .sort((a, b) => b.score - a.score);
+  const perArtist = new Map<string, number>();
+  const out: WorldTrackDTO[] = [];
+  for (const { f } of ranked) {
+    const n = perArtist.get(f.artistId) ?? 0;
+    if (n >= 2) continue;
+    perArtist.set(f.artistId, n + 1);
+    out.push(pool.get(f.id)!.t);
+    if (out.length >= limit) break;
+  }
+  return { vibe: v, tracks: out };
 }
 
 export async function vibe(text: string, limit = 25) {

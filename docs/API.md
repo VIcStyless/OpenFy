@@ -64,9 +64,10 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 |---|---|---|
 | GET | `/recommendations/discover?limit=` | Personalised, with reasons |
 | GET | `/recommendations/radio?type=track\|artist\|genre\|mood\|dna&id=&exclude=&round=` | Endless station pages |
-| GET | `/recommendations/dna?tz=` | Taste profile |
+| GET | `/recommendations/dna?tz=` | Taste profile from catalog, YouTube Music and Audius listening; `topArtists` with links |
 | POST | `/recommendations/mix` | `{trackIds, curve: wave\|rise\|steady\|cooldown}` |
-| GET | `/recommendations/vibe?q=` | Text → ranked tracks |
+| GET | `/recommendations/vibe?q=[&world=0]` | Text → ranked catalog tracks (`tracks`) and world-catalog songs (`world`) |
+| GET | `/recommendations/for-you?region=` | Session. Personal world-catalog picks: `daily`, `fresh` (new artists), `because` shelves; each item `{ track, reason, isNewArtist }`; `coldStart` when there is no history yet |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
 
 ### Lyrics

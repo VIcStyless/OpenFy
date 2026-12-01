@@ -105,3 +105,18 @@ export function cleanMusicTitle(rawTitle: string, rawChannel: string): { title: 
 /** Link to an artist page in the world catalog (Audius user or YouTube channel). */
 export const worldArtistHref = (t: { provider: WorldProvider | string; artistId: string | null | undefined }) =>
   !t.artistId ? null : t.provider === "youtube" ? `/world/youtube/${encodeURIComponent(t.artistId)}` : `/world/artist/${encodeURIComponent(t.artistId)}`;
+
+// YouTube's official music topics (topicDetails.topicCategories, Wikipedia URLs) → genre. The
+// most specific topic wins: a reggaeton video is usually tagged both "Latin" and "Hip hop".
+const YT_TOPIC_GENRES: [string, string][] = [
+  ["Music_of_Latin_America", "Latin"], ["Reggae", "Reggae"], ["Christian_music", "Devotional"], ["Classical_music", "Classical"],
+  ["Jazz", "Jazz"], ["Country_music", "Country"], ["Soul_music", "R&B/Soul"], ["Rhythm_and_blues", "R&B/Soul"],
+  ["Hip_hop_music", "Hip-Hop/Rap"], ["Electronic_music", "Electronic"], ["Heavy_metal_music", "Metal"], ["Rock_music", "Rock"],
+  ["Music_of_Asia", "World"], ["Independent_music", "Alternative"], ["Pop_music", "Pop"],
+];
+
+/** Genre for a YouTube video from its topic categories, or null when it has none we know. */
+export function youtubeTopicGenre(topicCategories: readonly string[] | null | undefined): string | null {
+  const topics = new Set((topicCategories ?? []).map((u) => u.split("/").pop() ?? ""));
+  return YT_TOPIC_GENRES.find(([topic]) => topics.has(topic))?.[1] ?? null;
+}

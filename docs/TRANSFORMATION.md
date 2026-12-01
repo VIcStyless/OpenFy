@@ -50,7 +50,7 @@ listening is YouTube Music and Audius):
 | # | Workstream | Status |
 |---|---|---|
 | A | Synced lyrics for every source (LRCLIB, server-side, cached, can be disabled); lyrics view with follow-along and tap-to-seek; lyrics on Now Playing | **done** |
-| B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | planned |
+| B | World-aware intelligence: DNA, "For you" mixes with explanations and artist diversity, Vibe over the world catalog | **done** |
 | C | Personalization: light themes, custom accent, compact density, theme import/export | planned |
 | D | Player: balance/mono/bass, saved EQ profiles, smart shuffle, new visualizers, art-reactive background, shortcut reference | planned |
 | E | Installable PWA (manifest, icons, service worker for the app shell and an offline page) | planned |
@@ -70,3 +70,12 @@ listening is YouTube Music and Audius):
 - `components/lyrics.tsx`: follow-along (rAF-interpolated position, works with YouTube's 250 ms polling), tap-to-seek, manual scroll pauses following, per-song timing offset, mismatched-recording detection, embedded tags for local files (USLT/SYLT via music-metadata, on device), opt-in online lookup for local files, skeleton/empty/error/instrumental states.
 - Now Playing lyrics view (beside art/video on desktop, below on phones, full screen); global side panel hidden on Now Playing.
 - Verified: typecheck, 39 unit tests, production build, 19/19 browser tests (new `e2e/lyrics.spec.ts`), manual screenshots on desktop and phone with live YouTube chart songs.
+
+### B — World-aware intelligence (done)
+- `packages/shared/src/algorithms/world-features.ts`: genre normalization shared by catalog and providers, genre priors (energy/valence/danceability/acousticness/BPM) for world songs, mood→genre hints, `buildForYou` ranker (recent/repeat filter, per-artist cap, no back-to-back artist with a repair pass, new-artist share, day-stable seed). `youtubeTopicGenre` maps YouTube music topics to genres (same quota cost). 7 unit tests.
+- DNA merges world plays (`worldSignals`), top artists link to YouTube/Audius pages.
+- `server/services/foryou.ts` + `GET /recommendations/for-you`: candidates from played artists (YouTube uploads, Audius tracks), Audius related artists, followed artists, genre charts, region chart; cold start falls back to charts; 30-minute per-user cache; DJ sets over 12 minutes excluded.
+- Vibe over the world catalog (Audius search, budgeted YouTube search, genre charts incl. mood-implied genres), ranked by genre-prior fit.
+- UI: Daily Mix card + "Discover something new" + "Because you listen to…" on Home; Discover tab and Vibe results with world songs and "Save as playlist"; top bar backdrop on scroll.
+- Verified: typecheck, shared unit tests, new `e2e/intelligence.spec.ts`, screenshots (desktop + phone), full browser suite 21/21 (plugin test needed one rerun: known flake on the first compile after a dev restart), production build.
+- Security fix found while testing: per-account sign-in lockout counted successful sign-ins too; now counts wrong passwords only (new test in `e2e/api-security.spec.ts`).

@@ -175,6 +175,16 @@ export function TopBar() {
   const { me, mutate } = useMe();
   const [q, setQ] = useState(params.get("q") ?? "");
   useEffect(() => { if (path === "/search") setQ(params.get("q") ?? ""); }, [path, params]);
+  // Once the page scrolls under it, the bar gets a solid backdrop so content doesn't show through.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const main = document.getElementById("main");
+    if (!main) return;
+    const on = () => setScrolled(main.scrollTop > 8);
+    on();
+    main.addEventListener("scroll", on, { passive: true });
+    return () => main.removeEventListener("scroll", on);
+  }, [path]);
   useEffect(() => {
     if (path !== "/search") return;
     const t = setTimeout(() => router.replace(q ? `/search?q=${encodeURIComponent(q)}` : "/search"), 250);
@@ -187,7 +197,7 @@ export function TopBar() {
     toast.info("Signed out");
   };
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 px-4 sm:px-6">
+    <header className={cn("sticky top-0 z-30 flex h-16 items-center gap-2 px-4 transition-[background-color,box-shadow,backdrop-filter] duration-300 sm:px-6", scrolled && "bg-surface/80 shadow-[0_1px_0_var(--ofy-line)] backdrop-blur-xl")}>
       <div className="hidden gap-1 md:flex">
         <IconButton label="Back" size="sm" className="bg-black/30" onClick={() => router.back()}><ChevronLeft className="size-4" /></IconButton>
         <IconButton label="Forward" size="sm" className="bg-black/30" onClick={() => router.forward()}><ChevronRight className="size-4" /></IconButton>

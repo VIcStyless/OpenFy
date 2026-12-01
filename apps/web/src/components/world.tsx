@@ -56,21 +56,23 @@ export function usePlayWorld() {
   };
 }
 
-export function WorldTrackList({ tracks, context, numbered, showGenre, startAt = 0, all }: {
+export function WorldTrackList({ tracks, context, numbered, showGenre, startAt = 0, all, notes }: {
   tracks: WorldTrackDTO[]; context: PlayContext; numbered?: boolean; showGenre?: boolean;
   /** Index of the first row within `all` (for numbering and for playing on from the full list). */
   startAt?: number; all?: WorldTrackDTO[];
+  /** Short explanation per song (by `worldKey`), e.g. why it was recommended. */
+  notes?: Map<string, string>;
 }) {
   const { keys, save } = useWorldSaves();
   return (
     <div role="list" className="@container space-y-0.5">
-      {tracks.map((t, i) => <WorldListRow key={worldKey(t)} t={t} i={i + startAt} tracks={all ?? tracks} context={context} numbered={numbered} showGenre={showGenre} saved={keys.has(worldKey(t))} onSave={() => void save(t)} />)}
+      {tracks.map((t, i) => <WorldListRow key={worldKey(t)} t={t} i={i + startAt} tracks={all ?? tracks} context={context} numbered={numbered} showGenre={showGenre} note={notes?.get(worldKey(t))} saved={keys.has(worldKey(t))} onSave={() => void save(t)} />)}
     </div>
   );
 }
 
-function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSave }: {
-  t: WorldTrackDTO; i: number; tracks: WorldTrackDTO[]; context: PlayContext; numbered?: boolean; showGenre?: boolean; saved: boolean; onSave: () => void;
+function WorldListRow({ t, i, tracks, context, numbered, showGenre, note, saved, onSave }: {
+  t: WorldTrackDTO; i: number; tracks: WorldTrackDTO[]; context: PlayContext; numbered?: boolean; showGenre?: boolean; note?: string; saved: boolean; onSave: () => void;
 }) {
   const { isCurrent, isPlaying, play } = usePlayWorld();
   const menu = useWorldTrackMenu(t);
@@ -95,7 +97,8 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <ProviderDot provider={t.provider} />
           {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
-          {showGenre && t.genre && <span className="hidden truncate @lg:inline">· {t.genre}</span>}
+          {showGenre && t.genre && !note && <span className="hidden truncate @lg:inline">· {t.genre}</span>}
+          {note && <span className="hidden truncate text-accent/90 @md:inline">· {note}</span>}
         </p>
       </div>
       {t.plays != null && <span className="hidden w-20 shrink-0 text-right text-xs tabular-nums text-muted @xl:block" title={`${t.plays.toLocaleString("en")} plays`}>{formatCount(t.plays)} plays</span>}
@@ -111,7 +114,7 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, saved, onSav
 }
 
 /** Square song card that plays the track when clicked. */
-export function WorldTrackCard({ list, index, context }: { list: WorldTrackDTO[]; index: number; context: PlayContext }) {
+export function WorldTrackCard({ list, index, context, note }: { list: WorldTrackDTO[]; index: number; context: PlayContext; note?: string }) {
   const { isPlaying, isCurrent, play } = usePlayWorld();
   const t = list[index]!;
   return (
@@ -129,6 +132,7 @@ export function WorldTrackCard({ list, index, context }: { list: WorldTrackDTO[]
           <ProviderDot provider={t.provider} />
           {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
         </p>
+        {note && <p className="line-clamp-2 text-[11px] leading-snug text-accent/90">{note}</p>}
       </div>
     </div>
   );

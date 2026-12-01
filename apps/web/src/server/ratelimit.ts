@@ -20,3 +20,18 @@ export function rateLimit(key: string, max: number, windowSec: number): { ok: bo
   b.count++;
   return { ok: b.count <= max, remaining: Math.max(0, max - b.count), retryAfterSec: Math.ceil((b.resetAt - now) / 1000) };
 }
+
+/**
+ * A limiter that counts only failures (e.g. wrong passwords): `blocked()` checks without counting,
+ * `fail()` records one, `clear()` resets after a success.
+ */
+export function failureLimiter(key: string, max: number, windowSec: number) {
+  return {
+    blocked: () => {
+      const b = buckets.get(key);
+      return !!b && b.resetAt > Date.now() && b.count >= max;
+    },
+    fail: () => { rateLimit(key, max, windowSec); },
+    clear: () => { buckets.delete(key); },
+  };
+}

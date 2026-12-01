@@ -6,7 +6,7 @@
 // Only metadata passes through this server, and responses are cached to be gentle on both APIs.
 import "server-only";
 import { prisma, type WorldTrack } from "@openfy/database";
-import { cleanMusicTitle, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
+import { cleanMusicTitle, youtubeTopicGenre, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, notFound } from "../http";
 import { resolveExternal } from "./external";
@@ -149,6 +149,13 @@ export async function artist(id: string) {
   });
 }
 
+/** Artists Audius considers similar to `id` (by shared listeners). */
+export async function relatedArtists(id: string, limit = 8) {
+  checkId(id);
+  return cached(`related:${id}:${limit}`, 3600, async () =>
+    (await audius<AUser[]>(`/users/${id}/related`, { limit }).catch(() => [] as AUser[])).filter((u) => !u.is_deactivated && (u.track_count ?? 0) > 0).map(toArtist));
+}
+
 export async function playlist(id: string) {
   checkId(id);
   return cached(`playlist:${id}`, 900, async () => {
@@ -188,6 +195,7 @@ interface YtVideo {
   contentDetails?: { duration?: string };
   status?: { embeddable?: boolean; privacyStatus?: string };
   statistics?: { viewCount?: string };
+  topicDetails?: { topicCategories?: string[] };
 }
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const isoDuration = (d = "") => {
@@ -219,7 +227,7 @@ function videoToSong(v: YtVideo): WorldTrackDTO | null {
   const channel = v.snippet?.channelId && CHANNEL_ID.test(v.snippet.channelId) ? v.snippet.channelId : null;
   return {
     provider: "youtube", id: v.id, title: title.slice(0, 300), artist: artist.slice(0, 200), artistId: channel, artworkUrl: youtubeArtwork(v.id),
-    durationMs, genre: null, mood: null, bpm: null, musicalKey: null, plays: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null,
+    durationMs, genre: youtubeTopicGenre(v.topicDetails?.topicCategories), mood: null, bpm: null, musicalKey: null, plays: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null,
     url: `https://music.youtube.com/watch?v=${v.id}`,
   };
 }
@@ -230,7 +238,7 @@ async function videos(ids: string[], musicOnly = false): Promise<WorldTrackDTO[]
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50).filter((x) => YT_ID.test(x));
     if (!chunk.length) continue;
-    const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics", id: chunk.join(","), maxResults: "50" });
+    const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics,topicDetails", id: chunk.join(","), maxResults: "50" });
     const byId = new Map((data.items ?? []).map((v) => [v.id, v]));
     for (const id of chunk) {
       const v = byId.get(id);
@@ -248,7 +256,7 @@ export async function youtubeChart(region: string): Promise<WorldTrackDTO[] | nu
   const regionCode = /^[A-Z]{2}$/.test(region) ? region : "US";
   return cached(`yt-chart:${regionCode}`, 3600, async () => {
     try {
-      const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics", chart: "mostPopular", videoCategoryId: "10", regionCode, maxResults: "50" });
+      const data = await yt<{ items?: YtVideo[] }>("videos", { part: "snippet,contentDetails,status,statistics,topicDetails", chart: "mostPopular", videoCategoryId: "10", regionCode, maxResults: "50" });
       return (data.items ?? []).map(videoToSong).filter((x): x is WorldTrackDTO => !!x);
     } catch {
       return [];

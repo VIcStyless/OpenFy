@@ -50,3 +50,15 @@ test("admin can load the dashboard data", async ({ request, baseURL }) => {
   expect((await request.get("/api/v1/admin/storage")).status()).toBe(200);
   expect((await request.get("/api/v1/admin/reports")).status()).toBe(200);
 });
+
+test("per-account lockout counts wrong passwords only", async ({ request, baseURL }) => {
+  test.skip(!!process.env.E2E_BASE_URL, "Registers an account; local stack only");
+  const H = { Origin: baseURL! };
+  const id = `e2e_${Date.now().toString(36)}`;
+  expect((await request.post("/api/v1/auth/register", { headers: H, data: { email: `${id}@example.com`, username: id, displayName: "Lock Test", password: "correct-horse-battery" } })).ok()).toBeTruthy();
+  // Many successful sign-ins never lock the account.
+  for (let i = 0; i < 10; i++) expect((await request.post("/api/v1/auth/login", { headers: H, data: { identifier: id, password: "correct-horse-battery" } })).status()).toBe(200);
+  // Eight wrong passwords do, even for the right one afterwards.
+  for (let i = 0; i < 8; i++) expect((await request.post("/api/v1/auth/login", { headers: H, data: { identifier: id, password: "wrong-password-123" } })).status()).toBe(401);
+  expect((await request.post("/api/v1/auth/login", { headers: H, data: { identifier: id, password: "correct-horse-battery" } })).status()).toBe(429);
+});
