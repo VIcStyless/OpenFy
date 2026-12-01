@@ -1,6 +1,6 @@
 # Roadmap & implementation status
 
-Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
+Status as of v1.1.1 plus the unreleased work on the `next/transformation` branch (see CHANGELOG → Unreleased). "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
 
 ## Done
 - Monorepo (pnpm), Prisma/PostgreSQL schema + migration, zero-setup embedded Postgres for development
@@ -19,7 +19,14 @@ Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-en
 - World catalog in playlists (mixed with OpenFy tracks), world plays in stats and Wrapped, following Audius artists, world radio, sleep timer
 - World catalog: a large browsable music database from the Audius open network (charts per genre, search, artists, playlists, full streams through the OpenFy engine) plus YouTube music charts and search with an API key
 - YouTube / YouTube Music / SoundCloud links in the queue via the official embedded players (link import, optional YouTube search with an API key, saved items); oEmbed metadata only, no audio downloading or proxying
-- Plugins (sandbox + permissions + 3 examples), themes (4), public API docs, Docker files, CI workflow
+- Plugins (sandbox + permissions + 3 examples), themes (6, dark and light, with personal accent/size and import/export), public API docs, Docker files, CI workflow
+- Synced lyrics for every source (artist, file tags, LRCLIB), lyrics view on Now Playing
+- World-aware intelligence: Daily Mix with reasons, DNA and Vibe from YouTube Music and Audius listening
+- Gapless playback, bass/balance/mono, saved EQ profiles, smart shuffle, spectrum and particle visualizers
+- Installable PWA with offline app shell
+- Playlist folders, version history with restore, export (M3U/XSPF/CSV/JSON) and import
+- Room reactions and host moderation (handover, removal, message deletion)
+- Windowed rendering of long lists; 1 MB JSON body cap
 
 ## Next
 - Payment provider integration (Stripe/Mollie/Open Collective) and plan-gated perks
@@ -31,6 +38,8 @@ Status as of v1.1.0. "Done" means implemented and exercised by unit or end-to-en
 - Podcasts/long-form
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
+- zod 4 migration (clears the remaining zod advisory; currently mitigated by the 1 MB body cap)
+- Shared lyrics timing corrections; YouTube artist "related" picks without search quota
 - Offline playback of streamed music (only local files play offline today; the app itself is installable and opens offline)
 - World catalog: smart-playlist rules for world tracks; YouTube Music albums and playlists (needs playlist ids from the Data API)
 - External items: SoundCloud search (needs an approved SoundCloud API app), YouTube/SoundCloud playlists and sets, mixing external items into OpenFy playlists

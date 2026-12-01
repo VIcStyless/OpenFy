@@ -56,22 +56,27 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 ## Features
 
 ### Listening
-- **A real audio engine** — Web Audio with dual-deck **crossfade**, **10-band EQ** with presets, loudness normalization, playback speed, gapless-style transitions.
+- **A real audio engine** — Web Audio with dual-deck **crossfade**, **gapless playback** (the next song is preloaded), **10-band EQ** with presets and your own saved profiles, bass boost, stereo balance, mono, loudness normalization and playback speed.
 - **Full player** — shuffle, repeat, an editable drag-and-drop queue, keyboard shortcuts, OS media keys (Media Session), mini, expanded and full-screen modes, and playback that keeps going while you browse.
-- **OpenFy Visualizer** — audio-reactive radial, bars and waveform modes.
+- **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files: the current line follows the music, tap a line to jump there, nudge the timing per song. From the artist, the file's own tags, or the open [LRCLIB](https://lrclib.net) database (looked up by the server; local files only if you opt in).
+- **OpenFy Visualizer** — audio-reactive radial, bars, spectrum, waveform and particle modes, and a Now Playing background that breathes with the bass.
 - **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
 - **World catalog** — millions of songs to browse like a big streaming service: charts by genre, search, artist pages, playlists and albums ([details below](#world-catalog)).
-- **Sleep timer** — pause after 15–90 minutes or at the end of the current track.
+- **Sleep timer** — fades out and pauses after 15–90 minutes or at the end of the current track.
+- **Installable app** — install OpenFy on desktop or phone; it opens offline (local files keep playing).
 - **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
 
 ### Discovery
-- **OpenFy DNA** — a taste profile built from your history and likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
-- **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; type a vibe (English or Spanish) and get a playlist.
+- **Your Daily Mix** — personal picks from YouTube Music and Audius based on what you play, each with the reason it was chosen; at most two songs per artist, plenty of artists you haven't heard, plus "Discover something new" and "Because you listen to…" shelves.
+- **OpenFy DNA** — a taste profile built from everything you play (OpenFy, YouTube Music, Audius) and your likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
+- **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; describe a vibe (English or Spanish) and get a playlist from the whole world catalog.
 - **OpenFy Mix** — reorders a playlist for smooth transitions using the Camelot wheel, BPM (including half and double time) and an energy curve.
 - **Smart playlists** — rules (genre, mood, BPM, energy, key, year, liked…) that keep the playlist up to date.
+- **Playlist tools** — folders, version history with restore, export (M3U, XSPF, CSV, OpenFy JSON) and import (OpenFy JSON, M3U, CSV or a plain list of songs, matched with OpenFy, Audius and YouTube Music).
+- **Smart shuffle** — random, without the same artist twice in a row.
 
 ### Social
-- **Rooms** — synchronized listening with a server clock, drift correction, a voting queue, chat and host controls.
+- **Rooms** — synchronized listening with a server clock, drift correction, a voting queue, chat, emoji reactions and host controls (hand over the room, remove listeners, delete messages).
 - **Battles** — two tracks, one vote.
 - **Profiles and feed** — follows, friend activity, public profiles and collaborative playlists.
 - **Stats & Wrapped** — daily minutes, time of day, weekdays, top tracks, artists, genres and moods, and streaks, plus a story-style weekly, monthly or yearly Wrapped.
@@ -79,7 +84,7 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 ### For operators
 - **Admin & Studio** — users and roles, catalog editing, uploads with license capture and file-type checks, a review queue, reports and moderation, error and audit logs, storage stats and health.
 - **Plugins** — run sandboxed with explicit permissions; three examples ship in `plugins/`.
-- **Themes** — JSON token files (Midnight, Aurora, Ember, Sakura).
+- **Themes** — JSON token files, dark and light (Midnight, Aurora, Ember, Sakura Night, Daylight, Paper); listeners can set an accent color, interface size and import/export their own themes ([docs/THEMES.md](docs/THEMES.md)).
 - **Public REST API** — at `/api/v1`, with scoped personal access tokens.
 - **Security** — scrypt password hashes, hashed session tokens, CSRF Origin checks, server-side RBAC on every endpoint, rate limits and a strict CSP.
 
@@ -219,7 +224,7 @@ All three, plus backups, scaling and a hardening checklist, are in **[docs/SELF_
 - **Honest software.** No dark patterns, no fake buttons. [docs/ROADMAP.md](docs/ROADMAP.md) says plainly what isn't built yet.
 
 ## Status
-OpenFy is young and moving fast. Version 1.0.0 is the first official release. These are not implemented yet: payments (every feature is free, paid plans show as "coming soon"), a desktop app, multi-instance realtime (Redis), email verification, automatic BPM and key analysis for uploads, and light themes. The Docker Compose and S3 setups haven't been tested end to end. See the [roadmap](docs/ROADMAP.md).
+OpenFy is young and moving fast. Version 1.0.0 was the first official release; see the [CHANGELOG](CHANGELOG.md) for what's new. These are not implemented yet: payments (every feature is free, paid plans show as "coming soon"), a desktop app (OpenFy installs as a web app instead), multi-instance realtime (Redis), email verification, automatic BPM and key analysis for uploads, and offline playback of streamed music. The Docker Compose and S3 setups haven't been tested end to end. The full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 Issues and pull requests are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).

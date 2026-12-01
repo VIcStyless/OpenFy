@@ -58,7 +58,7 @@ listening is YouTube Music and Audius):
 | G | Rooms: reactions, host moderation | **done** |
 | H | Search: recent searches, suggestions, filters | **done** (filters already existed; live results serve as suggestions) |
 | I | Performance (virtualized long lists) and a second security pass | **done** |
-| J | Docs, API reference, CHANGELOG, tests | ongoing |
+| J | Docs, API reference, CHANGELOG, tests | **done** for A–I |
 
 ## 4. Progress log
 
@@ -127,3 +127,24 @@ listening is YouTube Music and Audius):
 - Security review of everything added in this branch: lyrics (fixed upstream host, input caps, rate limit, server-side so listener IPs aren't sent), for-you/vibe (auth, rate limits, YouTube budget), playlist import (auth, 10/h, 300 KB, budgeted YouTube, provider verification of every reference), export (visibility check, sanitized filename, CSV formula-injection protection), revisions (editors view, owner restores), themes (regex-validated tokens, server schema), rooms (server-side host checks, fixed reaction set), service worker (never caches API/audio; pages hold no personal data).
 - New hardening: JSON bodies capped at 1 MB (`413 too_large`), streamed with the cap enforced (`e2e/api-security.spec.ts`).
 - `pnpm audit --prod`: 8 → 3. Overrides for postcss (≥8.5.23) and ws (≥8.23.0). Remaining: deepmerge-ts and effect (Prisma CLI tooling only), zod 3 memory issue (mitigated by the body cap; needs a zod 4 migration — see "Next").
+
+### J — Documentation (done for A–I)
+- CHANGELOG → Unreleased (New / Changed / Fixed / Performance / Security), README features and status, ROADMAP, API reference (lyrics, for-you, vibe, playlist tools, world search params, realtime events), ENVIRONMENT (`LYRICS_PROVIDER`), THEMES (rewritten).
+
+## 5. Verification summary (branch head)
+- Type checking: clean across the monorepo.
+- Unit tests: 61 (shared 49, realtime 9, plugins 3).
+- Browser tests: 28/28 on the local stack (new: lyrics, intelligence, appearance, player-audio, pwa, playlist-tools, search, long-lists; extended: rooms, api-security).
+- Production build: passes; service worker checked against `next start`.
+- Bugs found and fixed along the way: sign-in lockout counted successful sign-ins; visualizer canvas blocked its own tabs; partial world answers cached for an hour; menus closed on any page scroll; plugins missed the current track when they loaded late (cause of a flaky test); chat scrolled the whole page; YouTube quota spent on every partial search query; unused `gapless` setting.
+
+## 6. Not started / next
+Asked for in the brief but not done in this pass (each needs its own design and verification):
+- A full visual redesign of every screen. This pass kept the existing design system and polished what it touched (light themes, Now Playing lyrics layout, Daily Mix, rooms, top bar).
+- Artist Studio expansion: release scheduling, audience analytics, verification workflow.
+- Plugin registry/marketplace, plugin updates and UI panels; desktop app (the PWA covers installation).
+- Multi-instance scaling (Redis rate limits + Socket.IO adapter); full-text search indexes; zod 4 migration.
+- Social: profile themes, private-room invitations beyond invite links, room discovery improvements.
+- Wrapped share cards as images; music calendar / release tracker; listening goals; webhooks.
+- Local library: tag editing, folder organisation, relocating missing files, library backups.
+- Automatic BPM/key analysis for uploads; email verification and password reset (needs SMTP); offline playback of streamed music.
