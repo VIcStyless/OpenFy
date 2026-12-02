@@ -2,32 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "Related" for the song that's playing: the same station its radio would play (YouTube Music,
 // Audius and OpenFy songs) or SoundCloud's own related tracks — never invented, never mixed.
-import { soundCloudUrnFromWidgetTrack, type SoundCloudTrackDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
+import type { SoundCloudTrackDTO, TrackDTO, WorldTrackDTO } from "@openfy/shared";
 import { Radio } from "lucide-react";
 import { TrackList } from "@/components/music";
 import { SoundCloudTrackList } from "@/components/soundcloud";
 import { Button, Empty, Skeleton } from "@/components/ui";
 import { WorldTrackList } from "@/components/world";
 import { useApi } from "@/lib/api";
-import { usePlayer, type PlayerTrack, type RadioSeed } from "@/lib/player";
+import { usePlayer, type PlayerTrack } from "@/lib/player";
+import { radioSeedFor } from "@/lib/radio";
 import { useProviders } from "@/lib/providers";
 
 const region = () => {
   try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
 };
 
-/** The radio station a song starts, or null when its source has none here. */
-export function radioSeedFor(t: PlayerTrack, soundCloudSearch: boolean): RadioSeed | null {
-  const label = `${t.title} Radio`;
-  if (t.source === "catalog") return { type: "track", id: t.id, label };
-  if (t.source === "youtube" && t.externalId) return { type: "world-ytsong", id: t.externalId, label };
-  if (t.source === "audius" && t.externalId) return { type: "world-track", id: t.externalId, label };
-  if (t.source === "soundcloud" && soundCloudSearch && t.externalId) {
-    const urn = soundCloudUrnFromWidgetTrack(t.externalId);
-    return urn ? { type: "soundcloud", id: urn, label } : null;
-  }
-  return null;
-}
+export { radioSeedFor };
 
 export function StartRadioButton({ track }: { track: PlayerTrack }) {
   const startRadio = usePlayer((s) => s.startRadio);

@@ -45,6 +45,8 @@ function NowPlayingInner() {
   const lyricsOn = view === "lyrics";
   // One lyrics view at a time: beside the art on large screens, under it on small ones.
   const [desktop, setDesktop] = useState(false);
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => { setCoarse(window.matchMedia("(pointer: coarse)").matches); }, []);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     const on = () => setDesktop(mq.matches);
@@ -99,7 +101,15 @@ function NowPlayingInner() {
               <div ref={slotRef} className="aspect-square w-full rounded-3xl bg-black/40" />
             </motion.div>
           ) : (
-          <div className={cn("relative aspect-square w-full", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}>
+          <motion.div
+            // On touch screens, swipe the artwork left/right for the next/previous song.
+            drag={coarse ? "x" : false}
+            dragSnapToOrigin
+            dragElastic={0.3}
+            dragConstraints={{ left: 0, right: 0 }}
+            onDragEnd={(_, info) => { if (info.offset.x < -80) usePlayer.getState().next(); else if (info.offset.x > 80) usePlayer.getState().previous(); }}
+            className={cn("relative aspect-square w-full touch-pan-y", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}
+          >
             {!isExternal(track) && <Visualizer mode={mode} className={cn("absolute", mode === "radial" || mode === "particles" ? "inset-[-12%] size-[124%]" : "inset-x-[-12%] inset-y-0 h-full w-[124%]")} />}
             <motion.div
               key={track.key}
@@ -110,7 +120,7 @@ function NowPlayingInner() {
             >
               <Cover src={shown.coverUrl} alt={shown.title} className={cn("size-full shadow-2xl shadow-black/70", (mode === "radial" || mode === "particles") && !isExternal(track) && "!rounded-full")} rounded={(mode === "radial" || mode === "particles") && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
             </motion.div>
-          </div>
+          </motion.div>
           )}
           {lyricsOn && !desktop && <LyricsView track={track} variant="stage" className="h-[46vh] w-full" />}
           {isExternal(track) && (

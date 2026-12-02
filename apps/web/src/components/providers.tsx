@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { CustomizeDialog } from "./mods";
+import { CommandPalette } from "./command-palette";
 import { reportClientError } from "@/lib/report-error";
 import type { PlaylistDTO, ThemeDef } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
@@ -140,7 +141,7 @@ const SHORTCUTS: [string, string][] = [
   ["Space", "Play / pause"], ["← / →", "Seek 5 seconds"], ["Shift + ← / →", "Previous / next track"], ["↑ / ↓", "Volume"],
   ["0 – 9", "Jump to 0 – 90% of the song"], ["M", "Mute"], ["S", "Smart shuffle"], ["R", "Repeat mode"], ["L", "Like current track"],
   ["Q", "Toggle queue"], ["Y", "Toggle lyrics"], ["N", "Now Playing"], ["F", "Full screen player"],
-  ["P", "Plugin commands"], ["/", "Search"], ["?", "This help"],
+  ["Ctrl / ⌘ + K", "Command palette: go anywhere, play, search"], ["P", "Plugin commands"], ["/", "Search"], ["?", "This help"],
 ];
 
 function ShortcutsDialog() {
@@ -279,6 +280,7 @@ export function GlobalProviders() {
       <ReportDialog />
       <ShortcutsDialog />
       <CustomizeDialog />
+      <CommandPalette />
       <PluginPalette />
       <KeyboardShortcuts />
       <SettingsSync />

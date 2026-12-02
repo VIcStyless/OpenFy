@@ -3,7 +3,7 @@
 
 import { APP_VERSION, REPO_URL, TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, Cloud, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Flame, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Pin, Plus, Radio, Search, Settings,
+  BarChart3, Bell, Cloud, Command, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Flame, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Pin, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -296,6 +296,7 @@ export function TopBar() {
         />
         <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line px-1.5 text-[10px] text-muted">/</kbd>
       </form>
+      <IconButton label="Command palette (Ctrl+K)" size="sm" className="hidden bg-white/[0.07] md:inline-flex" onClick={() => window.dispatchEvent(new Event("openfy:command-palette"))}><Command className="size-4" /></IconButton>
       <div className="ml-auto flex items-center gap-1 sm:ml-2">
         {me ? (
           <>

@@ -263,6 +263,8 @@ function Popover({ open, onClose, children, className }: { open: boolean; onClos
 
 export function PlayerBar() {
   const track = usePlayer(currentTrack);
+  const next = usePlayer((s) => s.next);
+  const previous = usePlayer((s) => s.previous);
   const shown = useDisplay(track ? modKey(track) : null, track ?? { title: "", artist: "", coverUrl: "" });
   const panel = usePlayer((s) => s.panel);
   const setPanel = usePlayer((s) => s.setPanel);
@@ -278,8 +280,22 @@ export function PlayerBar() {
       <div className="px-2 pb-1 lg:hidden">
         {track && (
           <div className="glass hairline relative overflow-hidden rounded-2xl">
-            <div className="flex items-center gap-3 p-2">
-              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => router.push("/now-playing")} aria-label="Open now playing">
+            {/* Swipe left/right for the next/previous song, up to open Now Playing. */}
+            <motion.div
+              className="flex touch-pan-y items-center gap-3 p-2"
+              drag
+              dragDirectionLock
+              dragSnapToOrigin
+              dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
+              dragElastic={0.35}
+              onDragEnd={(_, info) => {
+                const { x, y } = info.offset;
+                if (Math.abs(x) > Math.abs(y)) { if (x < -60) next(); else if (x > 60) previous(); }
+                else if (y < -40) router.push("/now-playing");
+              }}
+            >
+              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => router.push("/now-playing")}>
+                <span className="sr-only">Open now playing: </span>
                 <Cover src={shown.coverUrl} alt="" className="size-11 shrink-0" rounded="rounded-lg" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{shown.title}</span>
@@ -288,7 +304,7 @@ export function PlayerBar() {
               </button>
               <CurrentTrackActions track={track} className="hidden min-[380px]:flex" />
               <MiniPlay />
-            </div>
+            </motion.div>
             <div className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full bg-white/10">
               <div className="h-full bg-fg" style={{ width: `${duration ? (position / duration) * 100 : 0}%` }} />
             </div>
