@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Local Files: your own music, stored only in this browser (IndexedDB). Never uploaded.
 import { formatDuration, formatMinutes, timeAgo } from "@openfy/shared";
-import { AlertTriangle, FileAudio, FileText, FolderOpen, HardDrive, ListPlus, Pause, Play, Plus, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileAudio, FileText, FolderOpen, PencilLine, HardDrive, ListPlus, Pause, Play, Plus, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@/components/music";
 import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Tabs, cn } from "@/components/ui";
@@ -12,6 +12,8 @@ import {
 } from "@/lib/local-db";
 import { useWindowedList } from "@/lib/use-window";
 import { importLyricsFile, loadImportedLyrics, removeImportedLyrics } from "@/lib/local-lyrics";
+import { useMods } from "@/lib/mods";
+import { EditedMark } from "@/components/mods";
 import { fromLocal, usePlayer } from "@/lib/player";
 import { toast } from "@/lib/toast";
 
@@ -135,19 +137,21 @@ export default function LocalPage() {
     setTab("playlists");
   };
   const cur = player.queue[player.index];
+  const mods = useMods((m) => m.mods);
 
   const row = (t: LocalTrack, i: number, list: LocalTrack[], label?: string) => {
     const supported = browserCanPlay(t.mime);
     const isCur = cur?.source === "local" && cur.id === t.id;
+    const mod = mods[`local:${t.id}`];
     return (
       <div key={t.id} className={cn("group grid h-13 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 hover:bg-white/[0.05] md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_auto]", isCur && "bg-white/[0.04]")} onDoubleClick={() => play(list, i, label)}>
         <button aria-label={`Play ${t.title}`} onClick={() => (isCur ? player.toggle() : play(list, i, label))} className="relative">
-          <Cover src={t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${encodeURIComponent(t.album)}`} alt="" className="size-10" rounded="rounded-md" />
+          <Cover src={mod?.cover ?? (t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${encodeURIComponent(t.album)}`)} alt="" className="size-10" rounded="rounded-md" />
           <span className="absolute inset-0 hidden place-items-center rounded-md bg-black/50 group-hover:grid">{isCur && player.status === "playing" ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}</span>
         </button>
         <div className="min-w-0">
-          <p className={cn("truncate text-sm font-medium", isCur && "text-accent")}>{t.title}</p>
-          <p className="flex items-center gap-1.5 truncate text-xs text-muted">{t.artist}{t.missing.length > 0 && <Badge tone="warn">inferred {t.missing.join(", ")}</Badge>}{!supported && <Badge tone="danger">unsupported</Badge>}{t.lossless && <Badge>lossless</Badge>}</p>
+          <p className={cn("truncate text-sm font-medium", isCur && "text-accent")}>{mod?.title ?? t.title}</p>
+          <p className="flex items-center gap-1.5 truncate text-xs text-muted">{mod?.artist ?? t.artist}{mod && <EditedMark original={t} source="local" />}{t.missing.length > 0 && <Badge tone="warn">inferred {t.missing.join(", ")}</Badge>}{!supported && <Badge tone="danger">unsupported</Badge>}{t.lossless && <Badge>lossless</Badge>}</p>
         </div>
         <p className="hidden truncate text-sm text-muted md:block">{t.album}</p>
         <div className="flex items-center gap-1">
@@ -160,6 +164,7 @@ export default function LocalPage() {
             { label: "Add lyrics (.lrc or text)…", icon: <FileText />, onClick: () => pickLyrics(t) },
             { label: "Remove imported lyrics", icon: <FileText />, onClick: () => void removeImportedLyrics(t.id).then(() => toast.info("Imported lyrics removed")), hidden: !loadImportedLyrics(t.id) },
             { label: "File info", icon: <FileAudio />, onClick: () => setInfo(t) },
+            { label: "Customize display…", icon: <PencilLine />, onClick: () => useMods.getState().edit({ key: `local:${t.id}`, title: t.title, artist: t.artist, coverUrl: t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${encodeURIComponent(t.album)}`, source: "local" }) },
             { label: "Remove from library", icon: <Trash2 />, danger: true, onClick: () => void remove([t.id]) },
           ]} />
         </div>

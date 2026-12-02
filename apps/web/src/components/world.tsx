@@ -10,6 +10,8 @@ import { EqBars, MediaCard, Menu, PlayFab } from "@/components/music";
 import { useWorldTrackMenu } from "@/components/world-menu";
 import { Cover, IconButton, Section, Shelf, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
+import { useDisplay } from "@/lib/mods";
+import { EditedMark } from "@/components/mods";
 import { fromWorld, usePlayer, type PlayContext } from "@/lib/player";
 import { useMe, useRequireAuth } from "@/lib/session";
 import { toast } from "@/lib/toast";
@@ -78,6 +80,7 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, note, saved,
   const menu = useWorldTrackMenu(t);
   const cur = isCurrent(t);
   const playing = isPlaying(t);
+  const shown = useDisplay(worldKey(t), { title: t.title, artist: t.artist, coverUrl: t.artworkUrl });
   return (
     <div
       role="listitem"
@@ -87,16 +90,17 @@ function WorldListRow({ t, i, tracks, context, numbered, showGenre, note, saved,
     >
       {numbered && <span className={cn("hidden w-6 shrink-0 text-right text-sm tabular-nums @xs:block", cur ? "text-accent" : "text-muted")}>{i + 1}</span>}
       <button onClick={() => play(tracks, i, context)} aria-label={playing ? `Pause ${t.title}` : `Play ${t.title}`} className="relative shrink-0">
-        <Cover src={t.artworkUrl} alt="" className="aspect-square h-12 transition-transform duration-300 group-hover:scale-[1.04]" rounded="rounded-lg" />
+        <Cover src={shown.coverUrl} alt="" className="aspect-square h-12 transition-transform duration-300 group-hover:scale-[1.04]" rounded="rounded-lg" />
         <span className={cn("absolute inset-0 grid place-items-center rounded-lg bg-black/50 transition", playing ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
           {playing ? <><EqBars className="group-hover:hidden" /><Pause className="hidden size-4 fill-current group-hover:block" /></> : <Play className="size-4 fill-current" />}
         </span>
       </button>
       <div className="min-w-0 flex-1">
-        <button onClick={() => play(tracks, i, context)} className={cn("block max-w-full truncate text-left text-sm font-medium", cur ? "text-accent" : "text-fg")}>{t.title}</button>
+        <button onClick={() => play(tracks, i, context)} className={cn("block max-w-full truncate text-left text-sm font-medium", cur ? "text-accent" : "text-fg")}>{shown.title}</button>
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <ProviderDot provider={t.provider} />
-          {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{t.artist}</Link> : <span className="truncate">{t.artist}</span>}
+          {worldArtistHref(t) ? <Link href={worldArtistHref(t)!} className="truncate hover:text-fg hover:underline">{shown.artist}</Link> : <span className="truncate">{shown.artist}</span>}
+          {shown.edited && <EditedMark original={t} source={t.provider} />}
           {showGenre && t.genre && !note && <span className="hidden truncate @lg:inline">· {t.genre}</span>}
           {note && <span className="hidden truncate text-accent/90 @md:inline">· {note}</span>}
         </p>

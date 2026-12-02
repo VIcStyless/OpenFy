@@ -6,7 +6,7 @@
 // logo (unaltered, white on #121212, linking to soundcloud.com). Songs play only in SoundCloud's
 // official widget and only in SoundCloud-only sessions.
 import { formatDuration, type ExternalItemDTO, type SoundCloudPlaylistDTO, type SoundCloudTrackDTO, type SoundCloudUserDTO } from "@openfy/shared";
-import { Bookmark, BookmarkCheck, ExternalLink, Heart, Link2, ListEnd, ListPlus, Lock, Pause, Play, Radio, Search, Settings2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, ExternalLink, Heart, Link2, ListEnd, ListPlus, Lock, Pause, PencilLine, Play, Radio, Search, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -14,6 +14,7 @@ import { EqBars, MediaCard, Menu, type MenuItem } from "@/components/music";
 import { Cover, IconButton, cn } from "@/components/ui";
 import { formatCount } from "@/components/world";
 import { api, useApi } from "@/lib/api";
+import { useMods } from "@/lib/mods";
 import { fromSoundCloud, usePlayer, type PlayContext } from "@/lib/player";
 import { soundCloudSearchUrl, useProviders } from "@/lib/providers";
 import { useMe, useRequireAuth } from "@/lib/session";
@@ -93,6 +94,7 @@ function useSoundCloudMenu(t: SoundCloudTrackDTO): MenuItem[] {
     { label: "Add to queue", icon: <ListEnd />, onClick: () => addToQueue([fromSoundCloud(t)], "end"), hidden: t.access === "blocked" },
     { label: "Start SoundCloud radio", icon: <Radio />, onClick: () => void startRadio({ type: "soundcloud", id: t.urn, label: `${t.title} Radio` }), hidden: !soundcloud.search },
     { label: `Go to ${t.uploader.username}`, icon: <Link2 />, onClick: () => { if (t.uploader.urn) router.push(`/soundcloud/creator/${encodeURIComponent(t.uploader.urn)}`); else window.open(t.uploader.url, "_blank", "noopener,noreferrer"); }, hidden: !t.uploader.urn && !t.uploader.url },
+    { label: "Customize display…", icon: <PencilLine />, onClick: () => useMods.getState().edit({ key: `soundcloud:${t.id}`, title: t.title, artist: t.artist, coverUrl: t.artworkUrl, source: "soundcloud" }) },
     { label: "Open on SoundCloud", icon: <ExternalLink />, onClick: () => window.open(t.url, "_blank", "noopener,noreferrer") },
   ];
 }

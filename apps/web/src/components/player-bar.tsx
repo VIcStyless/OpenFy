@@ -19,6 +19,8 @@ import { AssistantChat, useAssistantInfo } from "./assistant";
 import { LyricsView } from "./lyrics";
 import { LikeButton, Menu } from "./music";
 import { CurrentTrackActions } from "./track-actions";
+import { EditedMark } from "./mods";
+import { modKey, useDisplay } from "@/lib/mods";
 import { usePeaks } from "@/lib/waveform";
 import { toast } from "@/lib/toast";
 import { Badge, Button, Cover, IconButton, Select, Switch, cn } from "./ui";
@@ -259,6 +261,7 @@ function Popover({ open, onClose, children, className }: { open: boolean; onClos
 
 export function PlayerBar() {
   const track = usePlayer(currentTrack);
+  const shown = useDisplay(track ? modKey(track) : null, track ?? { title: "", artist: "", coverUrl: "" });
   const panel = usePlayer((s) => s.panel);
   const setPanel = usePlayer((s) => s.setPanel);
   const rate = usePlayer((s) => s.rate);
@@ -275,10 +278,10 @@ export function PlayerBar() {
           <div className="glass hairline relative overflow-hidden rounded-2xl">
             <div className="flex items-center gap-3 p-2">
               <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => router.push("/now-playing")} aria-label="Open now playing">
-                <Cover src={track.coverUrl} alt="" className="size-11 shrink-0" rounded="rounded-lg" />
+                <Cover src={shown.coverUrl} alt="" className="size-11 shrink-0" rounded="rounded-lg" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{track.title}</span>
-                  <span className="block truncate text-xs text-muted">{track.artist}</span>
+                  <span className="block truncate text-sm font-semibold">{shown.title}</span>
+                  <span className="block truncate text-xs text-muted">{shown.artist}</span>
                 </span>
               </button>
               <CurrentTrackActions track={track} className="hidden min-[380px]:flex" />
@@ -299,15 +302,16 @@ export function PlayerBar() {
               <Link href="/now-playing" className="group relative size-14 shrink-0" aria-label="Open now playing">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.div key={track.key} initial={{ opacity: 0, scale: 0.7, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.7, rotate: 8 }} transition={{ type: "spring", bounce: 0.3, duration: 0.45 }}>
-                    <Cover src={track.coverUrl} alt="" className="size-14 shadow-lg transition group-hover:brightness-75" rounded="rounded-lg" />
+                    <Cover src={shown.coverUrl} alt="" className="size-14 shadow-lg transition group-hover:brightness-75" rounded="rounded-lg" />
                   </motion.div>
                 </AnimatePresence>
                 <Maximize2 className="absolute right-1 top-1 size-3.5 opacity-0 drop-shadow transition group-hover:opacity-100" />
               </Link>
               <motion.div key={track.key} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }} className="min-w-0">
-                <Link href="/now-playing" className="block truncate text-sm font-semibold hover:underline">{track.title}</Link>
+                <Link href="/now-playing" className="block truncate text-sm font-semibold hover:underline">{shown.title}</Link>
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
-                  {artistHref(track) ? <Link href={artistHref(track)!} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+                  {artistHref(track) ? <Link href={artistHref(track)!} className="truncate hover:text-fg hover:underline">{shown.artist}</Link> : <span className="truncate">{shown.artist}</span>}
+                  {shown.edited && <EditedMark original={track} source={track.source} />}
                   {track.source === "local" && <Badge>Local</Badge>}
                   {isRemote(track) && <Badge><ProviderDot provider={track.source} className="mr-1" />{PROVIDER_LABEL[track.source]}</Badge>}
                 </div>
@@ -411,13 +415,14 @@ export function QueueList() {
 }
 
 function QueueRow({ t, active, onPlay, onRemove, dim }: { t: ReturnType<typeof currentTrack> & object; active?: boolean; onPlay?: () => void; onRemove?: () => void; dim?: boolean }) {
+  const shown = useDisplay(modKey(t), t);
   return (
     <div className={cn("group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.05]", dim && "opacity-60")}>
       <button onClick={onPlay} disabled={!onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Play ${t.title}`}>
-        <Cover src={t.coverUrl} alt="" className="size-10 shrink-0" rounded="rounded-md" />
+        <Cover src={shown.coverUrl} alt="" className="size-10 shrink-0" rounded="rounded-md" />
         <span className="min-w-0">
-          <span className={cn("block truncate text-sm font-medium", active && "text-accent")}>{t.title}</span>
-          <span className="block truncate text-xs text-muted">{t.artist}</span>
+          <span className={cn("block truncate text-sm font-medium", active && "text-accent")}>{shown.title}</span>
+          <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted"><span className="truncate">{shown.artist}</span>{shown.edited && <EditedMark original={t} source={t.source} />}</span>
         </span>
       </button>
       {onRemove && <IconButton label={`Remove ${t.title} from queue`} size="sm" className="opacity-0 group-hover:opacity-100" onClick={onRemove}><Trash2 className="size-3.5" /></IconButton>}

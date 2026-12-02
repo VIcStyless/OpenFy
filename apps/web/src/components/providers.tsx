@@ -1,6 +1,7 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { CustomizeDialog } from "./mods";
 import type { PlaylistDTO, ThemeDef } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Info, Plus, Puzzle, XCircle } from "lucide-react";
@@ -268,6 +269,7 @@ export function GlobalProviders() {
       <AddToPlaylistDialog />
       <ReportDialog />
       <ShortcutsDialog />
+      <CustomizeDialog />
       <PluginPalette />
       <KeyboardShortcuts />
       <SettingsSync />

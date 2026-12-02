@@ -3,13 +3,14 @@
 // OpenFy Rooms — synchronized listening. The server owns the clock; each client corrects drift.
 import { ROOM_REACTIONS, type RoomState, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronUp, Copy, Crown, LogOut, Pause, Play, Search, Send, SkipForward, Trash2, UserX, Users, X } from "lucide-react";
+import { ChevronUp, Copy, Crown, LogOut, Pause, Play, QrCode as QrCodeIcon, Search, Send, Share2, SkipForward, Trash2, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Menu } from "@/components/music";
-import { Badge, Button, Cover, Empty, IconButton, Skeleton, Switch, cn } from "@/components/ui";
+import { QrCode } from "@/components/qr";
+import { Badge, Button, Cover, Dialog, Empty, IconButton, Skeleton, Switch, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
 import { TrackSearchResults } from "@/components/track-search";
@@ -18,6 +19,28 @@ import { useSources } from "@/lib/sources";
 import { toast } from "@/lib/toast";
 
 type State = RoomState & { serverTime: number };
+
+/** Invite friends: the room's link as a QR code to scan, the code to type, copy and share. */
+function InviteDialog({ open, onClose, code, name }: { open: boolean; onClose: () => void; code: string; name: string }) {
+  const url = typeof window === "undefined" ? "" : `${location.origin}/rooms/${code}`;
+  const share = async () => {
+    try { await navigator.share({ title: `Listen with me on OpenFy: ${name}`, url }); } catch { /* cancelled */ }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title="Invite friends">
+      <div className="flex flex-col items-center gap-4 text-center">
+        {url && <div className="rounded-2xl bg-white p-3 shadow-xl"><QrCode value={url} size={208} label={`QR code linking to the room ${name}`} /></div>}
+        <p className="text-sm text-muted">Scan to join, or enter the code at <span className="font-semibold text-fg">Rooms</span>:</p>
+        <p className="font-mono text-3xl font-black tracking-[0.3em]">{code}</p>
+        <div className="flex w-full gap-2">
+          <Button variant="secondary" className="flex-1" icon={<Copy className="size-4" />} onClick={() => { void navigator.clipboard.writeText(url); toast.success("Invite link copied"); }}>Copy link</Button>
+          {typeof navigator !== "undefined" && "share" in navigator && <Button variant="primary" className="flex-1" icon={<Share2 className="size-4" />} onClick={() => void share()}>Share</Button>}
+        </div>
+        <p className="text-xs text-muted">Friends need an OpenFy account on this server. Only the songs from sources that allow listening together are synced.</p>
+      </div>
+    </Dialog>
+  );
+}
 
 export default function RoomPage({ params }: { params: Promise<{ code: string }> }) {
   const code = use(params).code.toUpperCase();
@@ -29,6 +52,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
   const [errMsg, setErrMsg] = useState("");
   const [synced, setSynced] = useState(true);
   const [reactions, setReactions] = useState<{ id: string; emoji: string; username: string; x: number }[]>([]);
+  const [inviting, setInviting] = useState(false);
   const socket = useRef<Socket | null>(null);
   const offset = useRef(0); // serverNow - clientNow
   const stateRef = useRef<State | null>(null);
@@ -116,7 +140,9 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
         <div>
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent"><span className="size-2 animate-pulse rounded-full bg-danger" />Live room</p>
           <h1 className="text-3xl font-black sm:text-4xl">{state.name}</h1>
-          <p className="text-sm text-muted">{state.members.length} listening · code <button onClick={() => { void navigator.clipboard.writeText(`${location.origin}/rooms/${code}`); toast.success("Invite link copied"); }} className="inline-flex items-center gap-1 font-mono font-semibold text-fg hover:text-accent">{code}<Copy className="size-3" /></button></p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{state.members.length} listening · code <button onClick={() => { void navigator.clipboard.writeText(`${location.origin}/rooms/${code}`); toast.success("Invite link copied"); }} className="inline-flex items-center gap-1 font-mono font-semibold text-fg hover:text-accent">{code}<Copy className="size-3" /></button>
+            <button onClick={() => setInviting(true)} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-xs font-semibold text-fg transition hover:bg-white/15"><QrCodeIcon className="size-3.5" />Invite</button></p>
+          <InviteDialog open={inviting} onClose={() => setInviting(false)} code={code} name={state.name} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-muted">Sync my player <Switch label="Sync my player" checked={synced} onChange={setSynced} /></label>

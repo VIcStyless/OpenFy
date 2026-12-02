@@ -3,7 +3,7 @@
 // Expanded player + full-screen mode + OpenFy Visualizer.
 import { PROVIDER_LABEL } from "@openfy/shared";
 import { motion } from "framer-motion";
-import { ChevronDown, ExternalLink, Maximize, MicVocal, Minimize } from "lucide-react";
+import { ChevronDown, ExternalLink, Maximize, MicVocal, Minimize, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -12,6 +12,8 @@ import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeC
 import { RelatedList, StartRadioButton } from "@/components/related";
 import { PoweredBySoundCloud } from "@/components/soundcloud";
 import { CurrentTrackActions } from "@/components/track-actions";
+import { EditedMark } from "@/components/mods";
+import { modKey, useDisplay, useMods } from "@/lib/mods";
 import { Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
 import { ArtBackdrop, VIZ_MODES, Visualizer, type VizMode } from "@/components/visualizer";
 import { artistHref, currentTrack, isExternal, usePlayer } from "@/lib/player";
@@ -20,6 +22,8 @@ import { useMe } from "@/lib/session";
 
 function NowPlayingInner() {
   const track = usePlayer(currentTrack);
+  const shown = useDisplay(track ? modKey(track) : null, track ?? { title: "", artist: "", coverUrl: "" });
+  const editMod = useMods((m) => m.edit);
   const playing = usePlayer((s) => s.status === "playing");
   const { me } = useMe();
   const router = useRouter();
@@ -104,7 +108,7 @@ function NowPlayingInner() {
               transition={playing ? { scale: { duration: (60 / (track.bpm || 100)) * 2, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.4 } } : { type: "spring", bounce: 0.3, duration: 0.6 }}
               className={cn("absolute transition-[inset]", (mode === "radial" || mode === "particles") && !isExternal(track) ? "inset-[24%]" : "inset-[10%]")}
             >
-              <Cover src={track.coverUrl} alt={track.title} className={cn("size-full shadow-2xl shadow-black/70", (mode === "radial" || mode === "particles") && !isExternal(track) && "!rounded-full")} rounded={(mode === "radial" || mode === "particles") && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
+              <Cover src={shown.coverUrl} alt={shown.title} className={cn("size-full shadow-2xl shadow-black/70", (mode === "radial" || mode === "particles") && !isExternal(track) && "!rounded-full")} rounded={(mode === "radial" || mode === "particles") && !isExternal(track) ? "rounded-full" : "rounded-3xl"} priority />
             </motion.div>
           </div>
           )}
@@ -116,10 +120,11 @@ function NowPlayingInner() {
           )}
           <div className="flex w-full max-w-xl items-center gap-4">
             <motion.div key={track.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="min-w-0 flex-1">
-              <h1 className="truncate text-2xl font-black sm:text-3xl">{track.title}</h1>
-              <p className="truncate text-muted">{artistHref(track) ? <Link href={artistHref(track)!} className="hover:underline">{track.artist}</Link> : track.artist}{track.album ? ` · ${track.album}` : ""}</p>
+              <h1 className="truncate text-2xl font-black sm:text-3xl">{shown.title}</h1>
+              <p className="flex min-w-0 items-center gap-2 text-muted"><span className="truncate">{artistHref(track) ? <Link href={artistHref(track)!} className="hover:underline">{shown.artist}</Link> : shown.artist}{track.album ? ` · ${track.album}` : ""}</span>{shown.edited && <EditedMark original={track} source={track.source} />}</p>
             </motion.div>
             <CurrentTrackActions track={track} size="md" />
+            <IconButton label="Customize how this song looks" size="md" onClick={() => editMod({ key: modKey(track), title: track.title, artist: track.artist, coverUrl: track.coverUrl, source: track.source })}><PencilLine className="size-4" /></IconButton>
           </div>
           {track.source === "soundcloud" && (
             // SoundCloud attribution: the uploader, a link to the track's page and SoundCloud's logo.

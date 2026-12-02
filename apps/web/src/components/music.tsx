@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Track lists, cards and music actions.
 
+import { useDisplay, useMods } from "@/lib/mods";
+import { EditedMark } from "./mods";
 import { formatDuration, PROVIDER_LABEL, worldArtistHref, type AlbumDTO, type ArtistDTO, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { motion } from "framer-motion";
-import { BadgeCheck, Disc3, Flag, GripVertical, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Pause, Play, Radio, Trash2, User } from "lucide-react";
+import { BadgeCheck, Disc3, Flag, GripVertical, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Pause, PencilLine, Play, Radio, Trash2, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -116,6 +118,7 @@ export function useTrackMenu(track: TrackDTO, extra: MenuItem[] = []): MenuItem[
     { label: "Add to playlist", icon: <ListPlus />, onClick: guard(() => open({ addToPlaylist: [track.id] }), "Sign in to build playlists") },
     { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: "track", id: track.id, label: `${track.title} Radio` }) },
     { label: "Go to artist", icon: <User />, onClick: () => router.push(`/artist/${track.artist.slug}`) },
+    { label: "Customize display…", icon: <PencilLine />, onClick: () => useMods.getState().edit({ key: `catalog:${track.id}`, title: track.title, artist: track.artist.name, coverUrl: track.coverUrl, source: "catalog" }) },
     { label: "Go to album", icon: <Disc3 />, onClick: () => track.album && router.push(`/album/${track.album.slug}`), hidden: !track.album },
     ...extra,
     { label: "Report", icon: <Flag />, onClick: guard(() => open({ report: { targetType: "track", targetId: track.id, label: track.title } })) },
@@ -195,6 +198,7 @@ function WorldTrackRow({ track, index, all, context, showAlbum, onRemove, dragga
 }) {
   const { isCurrent, playing, play } = usePlayRow(track, index, all, context);
   const menu = useWorldTrackMenu(track, onRemove ? [{ label: "Remove from this playlist", icon: <Trash2 />, onClick: () => onRemove(track), danger: true }] : []);
+  const shown = useDisplay(`${track.provider}:${track.id}`, { title: track.title, artist: track.artist, coverUrl: track.artworkUrl });
   return (
     <div
       role="row"
@@ -215,12 +219,13 @@ function WorldTrackRow({ track, index, all, context, showAlbum, onRemove, dragga
         </button>
       </div>
       <div role="cell" className="flex min-w-0 items-center gap-3">
-        <Cover src={track.artworkUrl} alt="" className={cn("shrink-0", compact ? "size-9" : "size-10")} rounded="rounded-md" />
+        <Cover src={shown.coverUrl} alt="" className={cn("shrink-0", compact ? "size-9" : "size-10")} rounded="rounded-md" />
         <div className="min-w-0">
-          <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{track.title}</button>
+          <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{shown.title}</button>
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
             <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", track.provider === "youtube" ? "bg-[#ff3b30]" : "bg-[#cc0fe0]")} />
-            {worldArtistHref(track) ? <Link href={worldArtistHref(track)!} className="truncate hover:text-fg hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}
+            {worldArtistHref(track) ? <Link href={worldArtistHref(track)!} className="truncate hover:text-fg hover:underline">{shown.artist}</Link> : <span className="truncate">{shown.artist}</span>}
+            {shown.edited && <EditedMark original={track} source={track.provider} />}
           </div>
         </div>
       </div>
@@ -238,6 +243,7 @@ function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, 
 }) {
   const { isCurrent, playing, play } = usePlayRow(track, index, all, context);
   const menu = useTrackMenu(track, onRemove ? [{ label: "Remove from this playlist", icon: <Trash2 />, onClick: () => onRemove(track), danger: true }] : []);
+  const shown = useDisplay(`catalog:${track.id}`, { title: track.title, artist: track.artist.name, coverUrl: track.coverUrl });
 
   return (
     <div
@@ -259,12 +265,13 @@ function TrackRow({ track, index, all, context, numbered, showAlbum, showCover, 
         </button>
       </div>
       <div role="cell" className="flex min-w-0 items-center gap-3">
-        {showCover && <Cover src={track.coverUrl} alt="" className={cn("shrink-0", compact ? "size-9" : "size-10")} rounded="rounded-md" />}
+        {showCover && <Cover src={shown.coverUrl} alt="" className={cn("shrink-0", compact ? "size-9" : "size-10")} rounded="rounded-md" />}
         <div className="min-w-0">
-          <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{track.title}</button>
+          <button onClick={play} className={cn("block max-w-full truncate text-left text-sm font-medium", isCurrent ? "text-accent" : "text-fg")}>{shown.title}</button>
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
             {track.explicit && <span className="rounded-sm bg-muted/30 px-1 text-[9px] font-bold text-fg">E</span>}
-            <Link href={`/artist/${track.artist.slug}`} className="truncate hover:text-fg hover:underline">{track.artist.name}</Link>
+            <Link href={`/artist/${track.artist.slug}`} className="truncate hover:text-fg hover:underline">{shown.artist}</Link>
+            {shown.edited && <EditedMark original={{ title: track.title, artist: track.artist.name }} source="catalog" />}
             {extraMeta?.(track)}
           </div>
         </div>
