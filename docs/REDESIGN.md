@@ -1,6 +1,6 @@
 # Redesign — "next-generation music platform" (round 3)
 
-Working branch: `next/redesign` (from `main` at v1.3.0). This is the checkpoint log: the audit,
+Working branch: `next/redesign` (from `main` at v1.3.0), released as **v1.4.0** on 2026-12-02. This is the checkpoint log: the audit,
 what was built, how it was verified and what remains. Inspiration came from Spotify (navigation,
 library, artwork), SoundCloud (underground discovery, creators, waveforms, orange for SoundCloud
 content) and multi-source players, without copying their logos, layouts or assets: OpenFy keeps its

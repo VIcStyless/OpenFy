@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-02
 
 ### New
 - **Music providers as a registry** (`packages/shared/providers.ts`): every source — OpenFy catalog, your files, YouTube Music, Audius, SoundCloud — declares its playback method (OpenFy's engine or the provider's official player), what the server and listeners need, its capabilities and its rules (mixing with other sources, audio processing, offline, how long the server may keep its data, attribution). `GET /api/v1/providers` shows them with this server's configuration. See docs/PROVIDERS.md.
