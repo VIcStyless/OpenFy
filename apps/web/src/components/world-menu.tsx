@@ -19,8 +19,8 @@ export function useWorldTrackMenu(t: WorldTrackDTO, extra: MenuItem[] = []): Men
   const open = useDialogs((s) => s.open);
   const guard = useRequireAuth();
   return [
-    { label: "Play next", icon: <ListStart />, onClick: () => { addToQueue([fromWorld(t)], "next"); toast.info(`"${t.title}" will play next`); } },
-    { label: "Add to queue", icon: <ListEnd />, onClick: () => { addToQueue([fromWorld(t)]); toast.info("Added to queue"); } },
+    { label: "Play next", icon: <ListStart />, onClick: () => { if (addToQueue([fromWorld(t)], "next")) toast.info(`"${t.title}" will play next`); } },
+    { label: "Add to queue", icon: <ListEnd />, onClick: () => { if (addToQueue([fromWorld(t)])) toast.info("Added to queue"); } },
     { label: "Add to playlist", icon: <ListPlus />, onClick: guard(() => open({ addToPlaylist: [`world:${t.provider}:${t.id}`] }), "Sign in to build playlists") },
     { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: t.provider === "youtube" ? "world-ytsong" : "world-track", id: t.id, label: `${t.title} Radio` }) },
     { label: "Go to artist", icon: <User />, onClick: () => router.push(worldArtistHref(t)!), hidden: !t.artistId },

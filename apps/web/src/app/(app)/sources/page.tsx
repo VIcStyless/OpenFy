@@ -54,7 +54,7 @@ function ItemRow({ item, list, index, saved, onSave, onRemove }: {
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <IconButton label="Add to queue" size="sm" onClick={() => { addToQueue([fromExternal(item)]); toast.info("Added to queue"); }}><ListEnd className="size-4" /></IconButton>
+        <IconButton label="Add to queue" size="sm" onClick={() => { if (addToQueue([fromExternal(item)])) toast.info("Added to queue"); }}><ListEnd className="size-4" /></IconButton>
         {onSave && (
           <IconButton label={saved ? "Saved to your library" : "Save to your library"} size="sm" className={cn(saved && "!text-accent")} onClick={onSave} disabled={saved}>
             {saved ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />}

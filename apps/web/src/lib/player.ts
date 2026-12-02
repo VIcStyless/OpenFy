@@ -158,7 +158,8 @@ interface PlayerState {
   previous: () => void;
   seek: (sec: number) => void;
   jumpTo: (i: number) => void;
-  addToQueue: (tracks: PlayerTrack[], mode?: "next" | "end") => void;
+  /** Adds songs to the queue; false (with an explanation shown) when their source can't join it. */
+  addToQueue: (tracks: PlayerTrack[], mode?: "next" | "end") => boolean;
   removeAt: (i: number) => void;
   move: (from: number, to: number) => void;
   clearUpcoming: () => void;
@@ -532,17 +533,18 @@ export const usePlayer = create<PlayerState>()(
       addToQueue: (tracks, mode = "end") => {
         const s = get();
         const items = tracks.map((t) => ({ ...t, key: newKey() }));
-        if (!s.queue.length) { get().playTracks(items, 0, { type: "queue", label: "Queue" }); return; }
+        if (!s.queue.length) { get().playTracks(items, 0, { type: "queue", label: "Queue" }); return true; }
         if (!canJoinQueue(new Set(s.queue.map((q) => q.source)), items.map((t) => t.source))) {
           toast.info(items.some((t) => t.source === "soundcloud")
             ? "SoundCloud songs can't join a queue with other sources (SoundCloud's terms). Play it now to start a SoundCloud session."
             : "This queue is a SoundCloud session, which can't mix in other sources. Play the song now to start a new queue.");
-          return;
+          return false;
         }
         const queue = [...s.queue];
         if (mode === "next") queue.splice(s.index + 1, 0, ...items);
         else queue.push(...items);
         set({ queue, unshuffled: s.unshuffled ? [...s.unshuffled, ...items] : null });
+        return true;
       },
 
       removeAt: (i) => {

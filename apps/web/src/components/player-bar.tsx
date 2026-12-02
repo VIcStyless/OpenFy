@@ -39,12 +39,11 @@ export function Seekbar({ className, waveform }: { className?: string; waveform?
   const shown = scrub ?? position;
   const pct = duration ? (shown / duration) * 100 : 0;
   return (
-    <div className={cn("flex w-full items-center gap-2 text-[11px] tabular-nums text-muted", className)}>
+    <div className={cn("relative flex w-full items-center gap-2 text-[11px] tabular-nums text-muted", className)}>
       <span className="w-10 text-right">{formatDuration(shown * 1000)}</span>
-      <div className={cn("relative flex flex-1 items-center", peaks && "h-10")}>
       {peaks && (
-        // Local files: the song's own waveform, played part in the accent colour.
-        <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center gap-[2px]">
+        // Local files: the song's own waveform behind the slider, played part in the accent colour.
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-12 right-12 flex items-center gap-[2px]">
           {peaks.map((p, i) => <span key={i} className={cn("flex-1 rounded-full transition-colors", (i + 0.5) / peaks.length * 100 <= pct ? "bg-accent" : "bg-white/20")} style={{ height: `${Math.max(10, (p / 255) * 100)}%` }} />)}
         </div>
       )}
@@ -61,7 +60,6 @@ export function Seekbar({ className, waveform }: { className?: string; waveform?
         className={cn("range h-4 flex-1", peaks && "range-clear relative h-10")}
         style={{ ["--p" as string]: `${pct}%` }}
       />
-      </div>
       <span className="w-10">{formatDuration(duration * 1000)}</span>
     </div>
   );

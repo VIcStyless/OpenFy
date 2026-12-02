@@ -113,8 +113,8 @@ export function useTrackMenu(track: TrackDTO, extra: MenuItem[] = []): MenuItem[
   const open = useDialogs((s) => s.open);
   const guard = useRequireAuth();
   return [
-    { label: "Play next", icon: <ListStart />, onClick: () => { addToQueue([fromDTO(track)], "next"); toast.info(`"${track.title}" will play next`); } },
-    { label: "Add to queue", icon: <ListEnd />, onClick: () => { addToQueue([fromDTO(track)]); toast.info("Added to queue"); } },
+    { label: "Play next", icon: <ListStart />, onClick: () => { if (addToQueue([fromDTO(track)], "next")) toast.info(`"${track.title}" will play next`); } },
+    { label: "Add to queue", icon: <ListEnd />, onClick: () => { if (addToQueue([fromDTO(track)])) toast.info("Added to queue"); } },
     { label: "Add to playlist", icon: <ListPlus />, onClick: guard(() => open({ addToPlaylist: [track.id] }), "Sign in to build playlists") },
     { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: "track", id: track.id, label: `${track.title} Radio` }) },
     { label: "Go to artist", icon: <User />, onClick: () => router.push(`/artist/${track.artist.slug}`) },
