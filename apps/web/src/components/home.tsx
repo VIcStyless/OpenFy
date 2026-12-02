@@ -147,7 +147,7 @@ export function SoundCloudDiscoveries() {
   if (!soundcloud.search) {
     return (
       <Link href="/soundcloud" className="hairline group flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#ff5500]/[0.16] via-card to-card p-4 transition hover:from-[#ff5500]/25">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ff5500] text-white"><Cloud className="size-5" /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ff5500] text-black"><Cloud className="size-5" /></span>
         <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">SoundCloud discoveries</span><span className="block text-xs text-muted">Paste SoundCloud links to play them here; searching SoundCloud needs API access on this server.</span></span>
         <span className="text-xs font-semibold text-[#ff7a33] group-hover:underline">Open</span>
       </Link>

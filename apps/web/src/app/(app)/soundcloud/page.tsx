@@ -97,7 +97,7 @@ function Scenes() {
       <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Scenes">
         {SCENES.map((s) => (
           <button key={s.slug} role="tab" aria-selected={s.slug === scene} onClick={() => router.replace(`/soundcloud?scene=${s.slug}`, { scroll: false })}
-            className={cn("h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition", s.slug === scene ? "bg-[#ff5500] text-white" : "bg-white/[0.06] text-fg/80 hover:bg-[#ff5500]/20")}>
+            className={cn("h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition", s.slug === scene ? "bg-[#ff5500] text-black" : "bg-white/[0.06] text-fg/80 hover:bg-[#ff5500]/20")}>
             {s.name}
           </button>
         ))}
@@ -129,7 +129,7 @@ function YourSoundCloud() {
           <p className="font-semibold">Connect your SoundCloud account</p>
           <p className="max-w-xl text-sm text-muted">See your SoundCloud likes and playlists here. OpenFy keeps only the access tokens (encrypted), fetches everything else live, and deletes the tokens the moment you disconnect.</p>
         </div>
-        <a href="/api/v1/soundcloud/connect" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#ff5500] px-5 text-sm font-semibold text-white transition hover:brightness-110"><ShieldCheck className="size-4" />Connect SoundCloud</a>
+        <a href="/api/v1/soundcloud/connect" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#ff5500] px-5 text-sm font-semibold text-black transition hover:brightness-110"><ShieldCheck className="size-4" />Connect SoundCloud</a>
       </section>
     );
   }

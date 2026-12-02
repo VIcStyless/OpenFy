@@ -30,7 +30,7 @@ function Feed() {
       <div className="space-y-2">
         {data.items.map((it) => (
           <div key={it.id} className="flex items-center gap-3 rounded-2xl p-2 hover:bg-white/[0.04]">
-            <Link href={`/u/${it.user.username}`}><Cover src={it.user.avatarUrl} alt="" className="size-10" rounded="rounded-full" /></Link>
+            <Link href={`/u/${it.user.username}`} tabIndex={-1} aria-hidden><Cover src={it.user.avatarUrl} alt="" className="size-10" rounded="rounded-full" /></Link>
             <div className="min-w-0 flex-1 text-sm">
               <p className="truncate"><Link href={`/u/${it.user.username}`} className="font-semibold hover:underline">{it.user.displayName}</Link> <span className="text-muted">{it.type === "like" ? "liked" : it.type === "play" ? "listened to" : "created the playlist"}</span></p>
               {it.track && <button onClick={() => playDTOs([it.track!], 0, { type: "feed", label: `From ${it.user.displayName}` })} className="truncate text-left font-medium hover:text-accent">{it.track.title} <span className="text-muted">· {it.track.artist.name}</span></button>}
@@ -65,7 +65,7 @@ function People() {
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {data.items.map((u) => (
         <div key={u.id} className="hairline flex flex-col items-center gap-2 rounded-2xl bg-card p-4 text-center">
-          <Link href={`/u/${u.username}`}><Cover src={u.avatarUrl} alt="" className="size-20" rounded="rounded-full" /></Link>
+          <Link href={`/u/${u.username}`} tabIndex={-1} aria-hidden><Cover src={u.avatarUrl} alt="" className="size-20" rounded="rounded-full" /></Link>
           <Link href={`/u/${u.username}`} className="font-semibold hover:underline">{u.displayName}</Link>
           <p className="text-xs text-muted">@{u.username} · {u.followers} followers</p>
           {u.mutual && <Badge tone="accent">Followed by friends</Badge>}

@@ -313,7 +313,7 @@ export function PlayerBar() {
                   {track.source === "local" && <Badge>Local</Badge>}
                   {isRemote(track) && <Badge><ProviderDot provider={track.source} className="mr-1" />{PROVIDER_LABEL[track.source]}</Badge>}
                 </div>
-                {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted/70">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
+                {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
               </motion.div>
               <CurrentTrackActions track={track} />
             </>
@@ -416,7 +416,8 @@ function QueueRow({ t, active, onPlay, onRemove, dim }: { t: ReturnType<typeof c
   const shown = useDisplay(modKey(t), t);
   return (
     <div className={cn("group flex items-center gap-3 rounded-xl p-1.5 hover:bg-white/[0.05]", dim && "opacity-60")}>
-      <button onClick={onPlay} disabled={!onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Play ${t.title}`}>
+      <button onClick={onPlay} disabled={!onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="sr-only">Play </span>
         <Cover src={shown.coverUrl} alt="" className="size-10 shrink-0" rounded="rounded-md" />
         <span className="min-w-0">
           <span className={cn("block truncate text-sm font-medium", active && "text-accent")}>{shown.title}</span>

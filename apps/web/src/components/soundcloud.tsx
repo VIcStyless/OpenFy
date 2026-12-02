@@ -175,7 +175,7 @@ export function SoundCloudTrackCard({ list, index, context }: { list: SoundCloud
     <div className="group w-40 shrink-0 snap-start rounded-2xl p-2.5 transition duration-300 hover:bg-[#ff5500]/[0.07] sm:w-44">
       <button onClick={() => play(list, index, context)} aria-label={isPlaying(t) ? `Pause ${t.title}` : `Play ${t.title}`} className="relative block w-full text-left transition-transform duration-300 ease-out group-hover:-translate-y-1">
         <Cover src={t.artworkUrl || `/api/v1/art/album/${encodeURIComponent(t.urn)}`} alt="" className="aspect-square w-full shadow-lg shadow-black/30 transition-shadow duration-300 group-hover:shadow-2xl group-hover:shadow-black/50" rounded="rounded-xl" />
-        <span className="absolute bottom-2 right-2 grid size-11 translate-y-3 scale-90 place-items-center rounded-full bg-[#ff5500] text-white opacity-0 shadow-lg shadow-black/40 transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
+        <span className="absolute bottom-2 right-2 grid size-11 translate-y-3 scale-90 place-items-center rounded-full bg-[#ff5500] text-black opacity-0 shadow-lg shadow-black/40 transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
           {t.access === "blocked" ? <Lock className="size-4" /> : isPlaying(t) ? <Pause className="size-5 fill-current" /> : <Play className="size-5 translate-x-[1px] fill-current" />}
         </span>
         {isCurrent(t) && <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-1"><EqBars /></span>}
@@ -232,7 +232,7 @@ export function SoundCloudSetup({ query, compact }: { query?: string; compact?: 
         <SoundCloudLogoLink />
       </div>
       <div className="flex flex-wrap gap-2">
-        <a href={soundCloudSearchUrl(query ?? "")} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-full bg-[#ff5500] px-4 text-sm font-semibold text-white transition hover:brightness-110">
+        <a href={soundCloudSearchUrl(query ?? "")} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-full bg-[#ff5500] px-4 text-sm font-semibold text-black transition hover:brightness-110">
           <Search className="size-4" />{query?.trim() ? `Search “${query.trim().slice(0, 40)}” on SoundCloud` : "Search on SoundCloud"}<ExternalLink className="size-3.5 opacity-80" />
         </a>
         <Link href="/sources" className="inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/5"><Link2 className="size-4" />Paste a SoundCloud link</Link>

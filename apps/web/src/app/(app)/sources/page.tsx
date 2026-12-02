@@ -144,7 +144,7 @@ export default function SourcesPage() {
   return (
     <div className="space-y-8 pt-2">
       <PageHeader eyebrow="Web sources" title="YouTube & SoundCloud">
-        Play tracks from YouTube, YouTube Music, SoundCloud and Audius next to the OpenFy catalog, in one queue. Looking for something to play? Browse the <Link href="/world" className="text-accent hover:underline">world catalog</Link>.
+        Play tracks from YouTube, YouTube Music, SoundCloud and Audius next to the OpenFy catalog (SoundCloud songs in a queue of their own). Looking for something to play? Browse the <Link href="/world" className="text-accent underline underline-offset-2">world catalog</Link>.
       </PageHeader>
 
       <form onSubmit={(e) => { e.preventDefault(); void resolve(url); }} className="glass hairline flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-end">

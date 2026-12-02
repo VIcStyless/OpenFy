@@ -74,7 +74,7 @@ export default function DiscoverPage() {
             <p className="font-semibold">SoundCloud scenes</p>
             <p className="max-w-2xl text-sm text-muted">New uploads from SoundCloud&apos;s underground, ranked by plays — each scene page has a SoundCloud section.</p>
           </div>
-          <Link href="/soundcloud" className="inline-flex h-10 shrink-0 items-center rounded-full bg-[#ff5500] px-5 text-sm font-semibold text-white">Open SoundCloud</Link>
+          <Link href="/soundcloud" className="inline-flex h-10 shrink-0 items-center rounded-full bg-[#ff5500] px-5 text-sm font-semibold text-black">Open SoundCloud</Link>
         </div>
       ) : <SoundCloudSetup compact />)}
     </div>

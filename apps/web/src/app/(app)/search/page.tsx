@@ -229,7 +229,7 @@ function Results({ q }: { q: string }) {
       <div role="tablist" aria-label="Search results" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={cn("h-9 shrink-0 rounded-full px-4 text-sm font-medium transition", tab === t.id ? (t.id === "soundcloud" ? "bg-[#ff5500] text-white" : "bg-fg text-bg") : "bg-white/[0.06] text-fg/80 hover:bg-white/10")}>
+            className={cn("h-9 shrink-0 rounded-full px-4 text-sm font-medium transition", tab === t.id ? (t.id === "soundcloud" ? "bg-[#ff5500] text-black" : "bg-fg text-bg") : "bg-white/[0.06] text-fg/80 hover:bg-white/10")}>
             {t.label}{t.count != null && <span className="ml-1.5 opacity-60">{t.count}</span>}
           </button>
         ))}
