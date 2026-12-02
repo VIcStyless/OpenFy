@@ -3,7 +3,7 @@
 // SoundCloud in OpenFy: search (tracks, creators, playlists), underground scenes, the listener's
 // connected account, and saved SoundCloud songs. Everything comes from SoundCloud's official API;
 // songs play in SoundCloud's own player, in SoundCloud-only sessions.
-import { SOUNDCLOUD_SCENES, sortSoundCloud, type ExternalItemDTO, type SoundCloudPlaylistDTO, type SoundCloudSort, type SoundCloudTrackDTO, type SoundCloudUserDTO } from "@openfy/shared";
+import { SCENES, sortSoundCloud, type ExternalItemDTO, type SoundCloudPlaylistDTO, type SoundCloudSort, type SoundCloudTrackDTO, type SoundCloudUserDTO } from "@openfy/shared";
 import { Loader2, LogOut, Search, ShieldCheck, Unplug } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -89,13 +89,13 @@ function SearchResults({ q }: { q: string }) {
 function Scenes() {
   const params = useSearchParams();
   const router = useRouter();
-  const scene = params.get("scene") ?? SOUNDCLOUD_SCENES[0]!.slug;
+  const scene = params.get("scene") ?? SCENES[0]!.slug;
   const { data, error } = useApi<{ name: string; tracks: SoundCloudTrackDTO[] }>(`soundcloud/scene/${scene}`);
   return (
     <section className="space-y-4">
       <SoundCloudHeader title="Underground scenes" subtitle="Popular new uploads from the last 30 days, ranked by plays" />
       <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Scenes">
-        {SOUNDCLOUD_SCENES.map((s) => (
+        {SCENES.map((s) => (
           <button key={s.slug} role="tab" aria-selected={s.slug === scene} onClick={() => router.replace(`/soundcloud?scene=${s.slug}`, { scroll: false })}
             className={cn("h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition", s.slug === scene ? "bg-[#ff5500] text-white" : "bg-white/[0.06] text-fg/80 hover:bg-[#ff5500]/20")}>
             {s.name}

@@ -3,6 +3,7 @@
 // search, creators, playlists and related tracks, mapped to OpenFy's shapes. Songs play only in
 // SoundCloud's official embedded player (Widget API), never through OpenFy's engine, and never in
 // the same queue as other sources (SoundCloud's API terms). Pure helpers: no network here.
+import { sceneBySlug } from "./scenes";
 
 export type SoundCloudAccess = "playable" | "preview" | "blocked";
 
@@ -196,29 +197,11 @@ export function soundCloudDate(d: Date): string {
   return d.toISOString().slice(0, 19).replace("T", " ");
 }
 
-/** Underground scenes for discovery: genre filter when SoundCloud has one, keywords otherwise. */
-export interface SoundCloudScene { slug: string; name: string; genres?: string; q?: string }
-
-export const SOUNDCLOUD_SCENES: SoundCloudScene[] = [
-  { slug: "electronic", name: "Electronic", genres: "Electronic" },
-  { slug: "house", name: "House", genres: "House,Deep House,Tech House" },
-  { slug: "techno", name: "Techno", genres: "Techno" },
-  { slug: "phonk", name: "Phonk", q: "phonk" },
-  { slug: "brazilian-funk", name: "Brazilian funk", q: "funk brasileiro" },
-  { slug: "funk", name: "Funk", genres: "Funk" },
-  { slug: "trap", name: "Trap", genres: "Trap" },
-  { slug: "hip-hop", name: "Hip-hop & Rap", genres: "Hip-hop & Rap,Hip Hop,Rap" },
-  { slug: "hardtekk", name: "Hardtekk", q: "hardtekk" },
-  { slug: "reggaeton", name: "Reggaeton", genres: "Reggaeton" },
-  { slug: "drum-and-bass", name: "Drum & Bass", genres: "Drum & Bass" },
-  { slug: "dubstep", name: "Dubstep", genres: "Dubstep" },
-  { slug: "experimental", name: "Experimental", genres: "Experimental" },
-  { slug: "remixes", name: "Remixes", q: "remix" },
-  { slug: "dj-sets", name: "DJ sets", q: "dj set" },
-  { slug: "lo-fi", name: "Lo-fi", q: "lofi" },
-];
-
-export const soundCloudScene = (slug: string) => SOUNDCLOUD_SCENES.find((s) => s.slug === slug) ?? null;
+/** A Discover scene as a SoundCloud query: its genre filter when uploaders use one, keywords otherwise. */
+export function soundCloudScene(slug: string): { slug: string; name: string; genres?: string; q?: string } | null {
+  const scene = sceneBySlug(slug);
+  return scene ? { slug: scene.slug, name: scene.name, ...scene.soundcloud } : null;
+}
 
 /** Sorting for result lists: SoundCloud's API ranks by relevance only, so other orders sort the page OpenFy received. */
 export type SoundCloudSort = "relevance" | "plays" | "likes" | "newest" | "shortest" | "longest";

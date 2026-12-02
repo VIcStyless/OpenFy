@@ -168,7 +168,9 @@ export function WorldArtistCard({ artist }: { artist: { id: string; name: string
       cover={artist.avatarUrl}
       round
       title={artist.name}
-      subtitle={<span className="inline-flex items-center gap-1">{artist.verified && <BadgeCheck className="size-3.5 text-accent" aria-label="Verified" />}{formatCount(artist.followers)} followers</span>}
+      subtitle={artist.provider === "youtube" && !artist.followers
+        ? "YouTube Music artist"
+        : <span className="inline-flex items-center gap-1">{artist.verified && <BadgeCheck className="size-3.5 text-accent" aria-label="Verified" />}{formatCount(artist.followers)} followers</span>}
     />
   );
 }

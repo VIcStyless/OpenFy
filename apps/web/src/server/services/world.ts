@@ -6,7 +6,7 @@
 // Only metadata passes through this server, and responses are cached to be gentle on both APIs.
 import "server-only";
 import { prisma, type WorldTrack } from "@openfy/database";
-import { cleanMusicTitle, youtubeGenreFor, youtubeGenreFromSlug, youtubeTopicGenre, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO, type YoutubeGenre } from "@openfy/shared";
+import { cleanMusicTitle, sceneBySlug, youtubeGenreFor, youtubeGenreFromSlug, youtubeTopicGenre, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO, type YoutubeGenre } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, notFound } from "../http";
 import { diskGet, diskSet } from "./disk-cache";
@@ -332,15 +332,15 @@ export async function youtubeSearch(q: string, allowNew: () => boolean = () => t
  * months for YouTube's official topic (or a few words). One search, kept for two days and shared
  * by everyone. `limited` = today's search budget is spent and nothing is cached yet.
  */
-export async function youtubeGenre(slug: string): Promise<{ genre: YoutubeGenre; tracks: WorldTrackDTO[]; limited: boolean }> {
-  const genre = youtubeGenreFromSlug(slug);
-  if (!genre) throw notFound("Genre");
-  if (!env.youtubeApiKey) throw new ApiError(501, "YouTube isn't configured on this server.", "not_configured");
-  const key = `yt-genre:${genre.slug}`;
+/**
+ * Popular recent music for a YouTube topic or keywords: one search (of the ~100 a day), most-viewed
+ * videos of the last four months, kept two days on disk. `limited` when today's searches are spent.
+ */
+async function youtubePopular(key: string, query: { topicId?: string; q?: string }, maxMs: number): Promise<{ tracks: WorldTrackDTO[]; limited: boolean }> {
   const known = await peek<WorldTrackDTO[]>(key);
-  if (known) return { genre, tracks: known, limited: false };
+  if (known) return { tracks: known, limited: false };
   await budgetLoaded.catch(() => undefined);
-  if (!youtubeSearchAvailable()) return { genre, tracks: [], limited: true };
+  if (!youtubeSearchAvailable()) return { tracks: [], limited: true };
   await spendSearch();
   const since = new Date(Date.now() - 120 * 86_400_000);
   since.setUTCHours(0, 0, 0, 0);
@@ -348,15 +348,48 @@ export async function youtubeGenre(slug: string): Promise<{ genre: YoutubeGenre;
     try {
       const data = await yt<{ items?: { id?: { videoId?: string } }[] }>("search", {
         part: "id", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "50", order: "viewCount",
-        publishedAfter: since.toISOString(), ...(genre.topicId ? { topicId: genre.topicId } : { q: genre.q ?? genre.name }),
+        publishedAfter: since.toISOString(), ...(query.topicId ? { topicId: query.topicId } : { q: query.q ?? "" }),
       });
-      return (await videos((data.items ?? []).map((i) => i.id?.videoId ?? ""), true)).filter((t) => t.durationMs <= 12 * 60_000);
+      return (await videos((data.items ?? []).map((i) => i.id?.videoId ?? ""), true)).filter((t) => t.durationMs <= maxMs);
     } catch {
       degraded();
       return [];
     }
   }, { persist: true });
-  return { genre, tracks, limited: false };
+  return { tracks, limited: false };
+}
+
+export async function youtubeGenre(slug: string): Promise<{ genre: YoutubeGenre; tracks: WorldTrackDTO[]; limited: boolean }> {
+  const genre = youtubeGenreFromSlug(slug);
+  if (!genre) throw notFound("Genre");
+  if (!env.youtubeApiKey) throw new ApiError(501, "YouTube isn't configured on this server.", "not_configured");
+  const r = await youtubePopular(`yt-genre:${genre.slug}`, genre.topicId ? { topicId: genre.topicId } : { q: genre.q ?? genre.name }, 12 * 60_000);
+  return { genre, ...r };
+}
+
+/** A Discover scene on YouTube (null when the server has no YouTube key). */
+export async function youtubeScene(slug: string): Promise<{ tracks: WorldTrackDTO[]; limited: boolean } | null> {
+  const scene = sceneBySlug(slug);
+  if (!scene) throw notFound("Scene");
+  if (!env.youtubeApiKey) return null;
+  return youtubePopular(`yt-scene:${scene.slug}`, { q: scene.youtube }, (scene.maxMinutes ?? 12) * 60_000);
+}
+
+/** A Discover scene on Audius: the genre's monthly chart, or the most-played search results. */
+export async function audiusScene(slug: string): Promise<WorldTrackDTO[]> {
+  const scene = sceneBySlug(slug);
+  if (!scene) throw notFound("Scene");
+  if (scene.audius.genre) return (await trending(scene.audius.genre, "month", 40)).slice(0, 30);
+  const found = await search(scene.audius.q ?? scene.name);
+  return [...found.tracks].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)).slice(0, 30);
+}
+
+/** Rising artists: the people behind Audius's underground chart. */
+export async function risingArtists(): Promise<WorldArtistDTO[]> {
+  return cached("rising-artists", 1800, async () => {
+    const under = await audius<ATrack[]>("/tracks/trending/underground", { limit: 50 });
+    return artistsOf(under.filter(playable)).slice(0, 20);
+  });
 }
 
 /** Countries whose YouTube Music charts are offered next to the visitor's own (1 unit each, cached 1 h). */

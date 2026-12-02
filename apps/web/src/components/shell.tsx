@@ -3,7 +3,7 @@
 
 import { APP_VERSION, REPO_URL, TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
+  BarChart3, Bell, Cloud, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Flame, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -24,19 +24,33 @@ import { Cover, IconButton, cn } from "./ui";
 const NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/explore", label: "Explore", icon: Compass },
+  { href: "/discover", label: "Discover", icon: Flame },
   { href: "/world", label: "World catalog", icon: Globe2 },
+  { href: "/soundcloud", label: "SoundCloud", icon: Cloud },
+  { href: "/explore", label: "OpenFy catalog", icon: Compass },
   { href: "/radio", label: "Radio", icon: Radio },
-  { href: "/ai", label: "AI Music", icon: Sparkles },
-  { href: "/community", label: "Community", icon: Users },
+  { href: "/ai", label: "AI DJ", icon: Sparkles },
+  { href: "/community", label: "Rooms & community", icon: Users },
 ];
 const YOURS = [
   { href: "/library", label: "Library", icon: Library },
   { href: "/playlists", label: "Playlists", icon: ListMusic },
-  { href: "/stats", label: "Statistics", icon: BarChart3 },
-  { href: "/local", label: "Local Files", icon: HardDrive },
-  { href: "/sources", label: "YouTube & SoundCloud", icon: Link2 },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
+  { href: "/local", label: "Local files", icon: HardDrive },
+  { href: "/sources", label: "Links", icon: Link2 },
 ];
+
+/** A compact link to a library view (the sidebar keeps its height for playlists). */
+function LibraryChip({ href, label, icon: Icon }: { href: string; label: string; icon: typeof Home }) {
+  const path = usePathname();
+  const active = path === href || path.startsWith(href + "/");
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} title={href === "/sources" ? "YouTube & SoundCloud links" : label}
+      className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition", active ? "bg-fg text-bg" : "bg-white/[0.06] text-fg/80 hover:bg-white/[0.12] hover:text-fg")}>
+      <Icon className="size-3.5" />{label}
+    </Link>
+  );
+}
 
 /** The OpenFy mark: a violet disc with three signal arcs. `gid` must be unique per mounted mark. */
 export function LogoMark({ className, gid = "ofy-mark", live }: { className?: string; gid?: string; live?: boolean }) {
@@ -75,10 +89,10 @@ function NavItem({ href, label, icon: Icon, collapsed }: { href: string; label: 
     <Link
       href={href}
       title={label}
-      className={cn("group relative isolate flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors", active ? "text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}
+      className={cn("group relative isolate flex h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors", active ? "text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}
     >
-      {active && <motion.span layoutId="nav-active" aria-hidden className="absolute inset-0 -z-10 rounded-xl bg-white/[0.08]" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}><span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-accent" /></motion.span>}
-      <Icon className={cn("size-[18px] shrink-0 transition-transform duration-300 group-hover:scale-110", active && "text-accent")} />
+      {active && <motion.span layoutId="nav-active" aria-hidden className="absolute inset-0 -z-10 rounded-xl bg-white/[0.08]" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}><span className={cn("absolute inset-y-2 left-0 w-[3px] rounded-full", href === "/soundcloud" ? "bg-[#ff5500]" : "bg-accent")} /></motion.span>}
+      <Icon className={cn("size-[18px] shrink-0 transition-transform duration-300 group-hover:scale-110", active && (href === "/soundcloud" ? "text-[#ff7a33]" : "text-accent"))} />
       {!collapsed && <span className="truncate">{label}</span>}
     </Link>
   );
@@ -138,14 +152,13 @@ export function Sidebar() {
   };
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-2 p-2 lg:flex">
-      <div className="glass hairline rounded-2xl px-3 py-4">
-        <Logo className="px-2 pb-4" gid="ofy-logo-sidebar" />
+      <div className="glass hairline rounded-2xl px-3 py-3.5">
+        <Logo className="px-2 pb-3" gid="ofy-logo-sidebar" />
         <nav aria-label="Main" className="space-y-0.5">{NAV.map((n) => <NavItem key={n.href} {...n} />)}</nav>
       </div>
       <div className="glass hairline flex min-h-0 flex-1 flex-col rounded-2xl px-3 py-3">
-        <nav aria-label="Your music" className="space-y-0.5">{YOURS.map((n) => <NavItem key={n.href} {...n} />)}</nav>
-        <div className="mt-4 flex items-center justify-between px-3">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted">Playlists</span>
+        <div className="flex items-center justify-between px-2">
+          <Link href="/library" className="group flex items-center gap-2.5 text-sm font-semibold text-muted transition hover:text-fg"><Library className="size-[18px] transition group-hover:scale-110" />Your Library</Link>
           {me && (
             <span className="flex">
               <IconButton label="Import playlist" size="sm" onClick={() => setImporting(true)}><FileUp className="size-4" /></IconButton>
@@ -153,6 +166,11 @@ export function Sidebar() {
             </span>
           )}
         </div>
+        <nav aria-label="Your music" className="mt-2 flex flex-wrap gap-1.5 px-1">
+          {YOURS.filter((n) => n.href !== "/library").map(({ href, label, icon: Icon }) => (
+            <LibraryChip key={href} href={href} label={label} icon={Icon} />
+          ))}
+        </nav>
         <ImportDialog open={importing} onClose={() => setImporting(false)} />
         <div className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto">
           {me ? (
@@ -235,10 +253,15 @@ export function TopBar() {
     return () => main.removeEventListener("scroll", on);
   }, [path]);
   useEffect(() => {
-    if (path !== "/search") return;
-    const t = setTimeout(() => router.replace(q ? `/search?q=${encodeURIComponent(q)}` : "/search"), 250);
+    if (path !== "/search" || q === (params.get("q") ?? "")) return;
+    // Keep the other parameters (the results tab) while the query changes.
+    const t = setTimeout(() => {
+      const next = new URLSearchParams(params.toString());
+      if (q) next.set("q", q); else { next.delete("q"); next.delete("tab"); }
+      router.replace(next.size ? `/search?${next}` : "/search");
+    }, 250);
     return () => clearTimeout(t);
-  }, [q, path, router]);
+  }, [q, path, router, params]);
   const logout = async () => {
     await api("auth/logout", { method: "POST" }).catch(() => undefined);
     await mutate({ user: null }, { revalidate: true });
@@ -302,7 +325,7 @@ export function TopBar() {
 }
 
 export function MobileNav() {
-  const items = [NAV[0]!, NAV[1]!, { href: "/world", label: "World", icon: Globe2 }, { href: "/library", label: "Library", icon: Library }, { href: "/community", label: "Social", icon: Users }];
+  const items = [NAV[0]!, NAV[1]!, NAV[2]!, { href: "/library", label: "Library", icon: Library }, { href: "/community", label: "Rooms", icon: Users }];
   const path = usePathname();
   return (
     <nav aria-label="Mobile" className="glass grid grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">

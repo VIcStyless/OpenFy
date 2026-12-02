@@ -21,3 +21,5 @@ export * from "./playlist-io";
 export * from "./assistant";
 export * from "./providers";
 export * from "./soundcloud";
+export * from "./search";
+export * from "./scenes";

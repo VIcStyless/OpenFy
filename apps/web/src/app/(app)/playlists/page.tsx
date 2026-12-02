@@ -3,8 +3,8 @@
 import { type PlaylistDTO, type SmartPlaylistRules } from "@openfy/shared";
 import { FileUp, ListMusic, Plus, Wand2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { PlaylistCard } from "@/components/music";
 import { ImportDialog } from "@/components/playlist-tools";
 import { DEFAULT_RULES, SmartRulesEditor } from "@/components/smart-rules";
@@ -15,14 +15,21 @@ import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
 export default function PlaylistsPage() {
+  return <Suspense><Playlists /></Suspense>;
+}
+
+function Playlists() {
   const { me, loading } = useMe();
   const router = useRouter();
+  const params = useSearchParams();
   const { data, mutate } = useApi<{ items: PlaylistDTO[] }>(me ? "playlists" : null);
   const [mode, setMode] = useState<"normal" | "smart" | null>(null);
   const [importing, setImporting] = useState(false);
   const [f, setF] = useState({ title: "", description: "", isPublic: true, isCollaborative: false });
   const [rules, setRules] = useState<SmartPlaylistRules>(DEFAULT_RULES);
   const [busy, setBusy] = useState(false);
+  // /playlists?import=1 opens the import dialog (linked from Home's "Start here").
+  useEffect(() => { if (params.get("import") === "1" && me) setImporting(true); }, [params, me]);
   if (!loading && !me) return <div className="pt-6"><Empty icon={<ListMusic className="size-5" />} title="Sign in to create playlists" action={<Link href="/login?next=/playlists" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Sign in</Link>} /></div>;
   const create = async () => {
     setBusy(true);

@@ -4,10 +4,11 @@
 import { worldArtistHref, type AlbumDTO, type PlaylistDTO, type TrackDTO, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Dna, Globe2, Pause, Play, Radio, Swords, Users } from "lucide-react";
+import { Compass, Dna, Globe2, Pause, Play, Radio, Swords, Users } from "lucide-react";
 import Link from "next/link";
 import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/components/music";
 import { ForYouHome } from "@/components/for-you";
+import { ContinueListening, GenreDiscovery, RecentActivity, RecentlyPlayed, SoundCloudDiscoveries, StartHere, type RecentItem } from "@/components/home";
 import { Footer, LogoMark } from "@/components/shell";
 import { Cover, ErrorState, Section, Shelf, Skeleton } from "@/components/ui";
 import { playWorldPlaylist, usePlayWorld, WorldArtistCard, WorldCharts, WorldPlaylistCard, WorldTrackCard, WorldTrackList, type WorldChart } from "@/components/world";
@@ -83,9 +84,14 @@ function FollowedShelf() {
   );
 }
 
+const today = () => {
+  try { return new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()); } catch { return ""; }
+};
+
 export default function HomePage() {
   const { me } = useMe();
   const { data, error, mutate } = useApi<Home>("home");
+  const { data: recent } = useApi<{ items: RecentItem[] }>(me ? "history/recent?limit=24" : null);
   const [region, setRegion] = useState<string | null>(null);
   useEffect(() => setRegion(visitorRegion()), []);
   const src = useSources();
@@ -105,7 +111,13 @@ export default function HomePage() {
   return (
     <div className="space-y-10 pt-2">
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-        <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{data ? `${data.greeting}${me ? `, ${me.displayName.split(" ")[0]}` : ""}` : " "}</h1>
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted" suppressHydrationWarning>{today()}</p>
+            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{data ? `${data.greeting}${me ? `, ${me.displayName.split(" ")[0]}` : ""}` : " "}</h1>
+          </div>
+          <div className="w-full xl:max-w-md"><ContinueListening /></div>
+        </div>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {!data && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16" />)}
           {quick.map((p) => <QuickTile key={p.id} href={`/playlist/${p.id}`} cover={p.coverUrl} title={p.title} onPlay={() => void playPlaylist(p.id, p.title)} />)}
@@ -139,6 +151,9 @@ export default function HomePage() {
 
       {me && region && <ForYouHome region={region} />}
 
+      <RecentlyPlayed />
+      <StartHere empty={!!me && !!recent && !recent.items.length} />
+
       <FollowedShelf />
 
       {top.length > 1 && (
@@ -149,6 +164,8 @@ export default function HomePage() {
           </div></div>
         </Section>
       )}
+
+      <GenreDiscovery />
 
       {world && world.charts.length > 0 && <WorldCharts charts={world.charts.slice(0, 3)} />}
 
@@ -174,17 +191,22 @@ export default function HomePage() {
         </Shelf>
       </Section>}
 
-      {!!world?.playlists.length && <Section title="Popular playlists" subtitle="World catalog"><Shelf>{world.playlists.map((p) => <WorldPlaylistCard key={p.id} playlist={p} />)}</Shelf></Section>}
-
-      {!!data?.recent.length && (
-        <Section title="Recently played" href="/library?tab=history">
-          <Shelf>
-            {data.recent.map((t, i) => (
-              <MediaCard key={t.id} href={t.album ? `/album/${t.album.slug}` : `/artist/${t.artist.slug}`} cover={t.coverUrl} title={t.title} subtitle={t.artist.name} onPlay={() => playDTOs(data.recent, i, { type: "history", label: "Recently played" })} />
-            ))}
-          </Shelf>
+      {world?.audius && world.underground.length > 0 ? (
+        <Section title="Underground discoveries" subtitle="Rising on Audius" href="/discover">
+          <Shelf>{world.underground.map((t, i) => <WorldTrackCard key={t.id} list={world.underground} index={i} context={{ type: "world-chart", id: "underground", label: "Underground discoveries", href: "/discover" }} />)}</Shelf>
         </Section>
+      ) : (
+        <Link href="/discover" className="hairline group relative isolate flex items-center gap-4 overflow-hidden rounded-2xl bg-card p-5 transition hover:bg-elevated">
+          <span aria-hidden className="aurora absolute inset-0 -z-10 opacity-70" />
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-fg"><Compass className="size-6" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Underground discoveries</span><span className="block text-sm text-muted">Phonk, techno, Brazilian funk, hardtekk, remixes and DJ sets — scene by scene.</span></span>
+          <span className="hidden text-sm font-semibold text-accent group-hover:underline sm:inline">Discover</span>
+        </Link>
       )}
+
+      <SoundCloudDiscoveries />
+
+      {!!world?.playlists.length && <Section title="Popular playlists" subtitle="Audius"><Shelf>{world.playlists.map((p) => <WorldPlaylistCard key={p.id} playlist={p} />)}</Shelf></Section>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -200,7 +222,9 @@ export default function HomePage() {
         ))}
       </div>
 
-      {!!world?.artists.length && <Section title="Artists to know" href="/world"><Shelf>{world.artists.map((a) => <WorldArtistCard key={a.id} artist={a} />)}</Shelf></Section>}
+      {!!world?.artists.length && <Section title="Featured creators" subtitle="Independent artists on Audius" href="/world"><Shelf>{world.artists.map((a) => <WorldArtistCard key={a.id} artist={a} />)}</Shelf></Section>}
+
+      <RecentActivity />
 
       {!!data && (data.trending.length > 0 || data.editorial.length > 0) && (
         <div className="@container"><div className="grid grid-cols-1 gap-10 @4xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -215,17 +239,13 @@ export default function HomePage() {
         </div></div>
       )}
 
-      {!!data?.newReleases.length && <Section title="New on OpenFy" href="/explore">
+      {!!data?.newReleases.length && <Section title="Featured albums" subtitle="New on OpenFy" href="/explore">
         <Shelf>
           {data.newReleases.map((a) => <AlbumCard key={a.id} album={a} onPlay={() => void playAlbum(a.id, a.title, a.slug)} />)}
         </Shelf>
       </Section>}
 
-      {!!world?.underground.length && (
-        <Section title="Rising artists" subtitle="Underground chart">
-          <Shelf>{world.underground.map((t, i) => <WorldTrackCard key={t.id} list={world.underground} index={i} context={{ type: "world-chart", id: "underground", label: "Underground trending", href: "/world" }} />)}</Shelf>
-        </Section>
-      )}
+
 
       {!!data?.yourPlaylists.length && (
         <Section title="Your playlists" href="/playlists">
