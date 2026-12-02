@@ -17,7 +17,9 @@ primary_region = "cdg"
   REALTIME_PORT = "4001"
   EDGE_PORT = "8080"
   EMBEDDED_DB = "1"
-  DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&connection_limit=10&pgbouncer=true"
+  # One connection: the embedded database runs one query at a time anyway, and its socket server
+  # can interleave concurrent connections' protocol messages (an unnamed portal can go missing).
+  DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&connection_limit=1&pool_timeout=20&pgbouncer=true"
   OPENFY_PGLITE_DIR = "/data/pglite"
   STORAGE_DRIVER = "local"
   STORAGE_DIR = "/data/storage"
