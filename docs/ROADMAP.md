@@ -36,6 +36,8 @@ Status as of v1.4.0. "Done" means implemented and exercised by unit or end-to-en
 - Player favourite/add-to-playlist for every source, related music, local waveforms; playlist covers, pins, find, recommendations
 - Local files: recently added, file info, imported .lrc lyrics; custom display edits; room QR invites; monthly timeline and recap card; AI DJ sessions
 
+- Command palette, genre picks for new listeners, phone swipe gestures, page error/loading boundaries, browser error reporting, ESLint in CI, axe-core accessibility checks, dependencies without known advisories (zod 4)
+
 ## Next
 - SoundCloud: verify against the real API once an app is registered (Artist Pro); confirm with SoundCloud that saved SoundCloud bookmarks may keep their titles (see docs/PROVIDERS.md → Open questions)
 - Audius API Terms (July 2025) allow only session-based caching: confirm with Audius whether the server-side cache of Audius answers and the stored metadata of saved Audius tracks are fine, or keep only track ids (see docs/TRANSFORMATION.md §7)
@@ -48,8 +50,7 @@ Status as of v1.4.0. "Done" means implemented and exercised by unit or end-to-en
 - Podcasts/long-form
 - Email verification & password reset (needs SMTP); OAuth/OIDC sign-in
 - Full-text search (Postgres `tsvector`/trigram indexes) for large catalogs
-- zod 4 migration (clears the remaining zod advisory; currently mitigated by the 1 MB body cap)
 - Shared lyrics timing corrections; YouTube artist "related" picks without search quota
 - Offline playback of streamed music (only local files play offline today; the app itself is installable and opens offline)
 - World catalog: smart-playlist rules for world tracks; YouTube Music albums and playlists (needs playlist ids from the Data API)
-- External items: YouTube playlists and SoundCloud sets as pasted links; custom display edits synced between devices; a linter (ESLint) in CI
+- External items: YouTube playlists and SoundCloud sets as pasted links; custom display edits synced between devices

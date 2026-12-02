@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Command palette** (Ctrl/⌘ K, or the ⌘ button in the top bar): go to any page, scene or genre, open or play your playlists, search, and control the player (play/pause, next/previous, shuffle, repeat, mute, sleep timer, queue, lyrics, Now Playing, radio from the song, like) from the keyboard.
+- **Pick your genres**: new listeners choose up to eight genres and scenes; until they've listened a little, their Daily Mix starts from popular songs in those genres ("Because you picked Latin"). Editable in Settings → Favourite genres.
+- **Swipe on phones**: swipe the mini player left/right to change songs and up to open Now Playing; swipe the Now Playing artwork on touch screens.
+- **Browser errors in the admin error log**: crashed pages, uncaught errors and rejected promises are reported (message, short stack and page path without its query string; rate limited), so problems in production show up under Admin → Error logs.
+
+### Changed
+- A crashed page now shows a retry inside the page while the player and navigation keep working; pages show a loading skeleton while their code loads.
+- The assistant chat, the lyrics panel and the playlist import dialog load the first time they're opened instead of with every page.
+- The embedded database uses a single Prisma connection (`connection_limit=1`): its socket server could interleave the protocol messages of concurrent connections ("portal does not exist"). Self-hosters using the embedded database should update `DATABASE_URL` (see ENVIRONMENT.md).
+
+### Fixed
+- Accessibility (axe-core, WCAG 2.1 AA): white text on SoundCloud orange (now black, 6.5:1), unlabelled duplicate avatar links in Community, an inline link distinguished by colour only, low-contrast "Playing from" text, and buttons whose accessible names didn't include their visible text (queue rows, the phone mini player).
+
+### Security
+- zod 4.6.7 (memory exhaustion advisory in zod 3) and fixed versions of Prisma's tooling dependencies (effect, deepmerge-ts): `pnpm audit --prod` reports no known vulnerabilities.
+
+### Development
+- ESLint (Next.js Core Web Vitals and TypeScript rules, React Hooks rules as errors) with `pnpm lint`, run in CI; the code base passes with no warnings.
+- Accessibility checks (`e2e/accessibility.spec.ts`) on 15 pages.
+
 ## 1.4.0 — 2026-12-02
 
 ### New

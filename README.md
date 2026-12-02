@@ -68,12 +68,14 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **YouTube & SoundCloud** — paste a link and it plays in the provider's official player ([details below](#youtube--soundcloud)). With API credentials, search SoundCloud, browse creators and underground scenes, and connect your SoundCloud account; SoundCloud songs play in a queue of their own, as SoundCloud's terms require ([docs/PROVIDERS.md](docs/PROVIDERS.md)).
 - **Custom display** — change how a song looks for you (title, artist, cover) on your device; an "edited" mark always shows the original and its source.
 - **Favourite and add to playlist from the player**, related music and radio for every source on Now Playing.
+- **Command palette** — Ctrl/⌘ K to go anywhere, play your playlists, search and control the player from the keyboard; swipe gestures for the player on phones.
 
 ### Discovery
 - **Universal search** — one search across OpenFy, YouTube Music, Audius, your local files and SoundCloud, with tabs (All, Songs, Artists, Albums, Playlists, Local files, SoundCloud, People), source and length filters, sorting, suggestions and recent searches and artists kept on your device.
 - **Discover** — underground scenes (phonk, Brazilian funk, hardtekk, techno, house, trap, remixes, DJ sets…) from YouTube Music, Audius and SoundCloud, rising artists, and a home page with Continue listening, Recently played across sources, genre doors and your recent activity.
 - **AI DJ** — themed listening sessions (focus, workout, late night…) and genres to try next, from OpenFy's own engine — no external AI service; every session says how its songs were chosen.
 - **Music assistant (optional)** — ask in your own words: "put on something for the gym", "make me a playlist of new reggaeton", "what is this song about?", "set a sleep timer". It finds and plays music, makes playlists, controls the player and answers questions about songs and the app. Built on Claude (Anthropic API); it appears only when the server has an `ANTHROPIC_API_KEY`, with daily limits per listener and per server. OpenFy doesn't keep the chat, and local files stay private.
+- **Pick your genres** — new listeners choose a few genres and scenes, so their mix starts from real popular songs in them before OpenFy learns from what they play.
 - **Your Daily Mix** — personal picks from YouTube Music (and Audius, if you use it) based on what you play, each with the reason it was chosen; at most two songs per artist, plenty of artists you haven't heard, plus "Discover something new" and "Because you listen to…" shelves.
 - **OpenFy DNA** — a taste profile built from everything you play (OpenFy, YouTube Music, Audius) and your likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
 - **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; describe a vibe (English or Spanish) and get a playlist from the whole world catalog.
@@ -93,6 +95,7 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **Plugins** — run sandboxed with explicit permissions; three examples ship in `plugins/`.
 - **Themes** — JSON token files, dark and light (Midnight, Aurora, Ember, Sakura Night, Daylight, Paper); listeners can set an accent color, interface size and import/export their own themes ([docs/THEMES.md](docs/THEMES.md)).
 - **Public REST API** — at `/api/v1`, with scoped personal access tokens.
+- **Quality** — ESLint and accessibility checks (axe-core, WCAG 2.1 AA) in the test suite; browser errors are reported to the admin error log.
 - **Security** — scrypt password hashes, hashed session tokens, CSRF Origin checks, server-side RBAC on every endpoint, rate limits and a strict CSP.
 
 ## World catalog

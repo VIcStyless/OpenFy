@@ -1,19 +1,28 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { login } from "./helpers";
 
 // Round 4: the command palette, the taste picker for new listeners, swipe gestures on phones and
 // browser error reporting.
 
+/** Opens the palette with the shortcut (retried: right after a page load, React may not be listening yet). */
+async function openPalette(page: Page) {
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toBeHidden(); // not still closing from the previous command
+  await expect(async () => {
+    if (!(await palette.isVisible())) await page.keyboard.press("Control+k");
+    await expect(palette).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
+  return palette;
+}
+
 test("command palette: go anywhere and run actions from the keyboard", async ({ page }) => {
   await login(page);
-  await page.keyboard.press("Control+k");
-  const palette = page.getByRole("dialog", { name: "Command palette" });
-  await expect(palette).toBeVisible();
+  const palette = await openPalette(page);
   await page.keyboard.type("phonk");
   await expect(palette.getByRole("option", { name: /Phonk/ }).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/discover\/phonk$/);
-  await page.keyboard.press("Control+k");
+  await openPalette(page);
   await page.keyboard.type("settings");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/settings$/);

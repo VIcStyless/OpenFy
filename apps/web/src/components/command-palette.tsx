@@ -55,25 +55,25 @@ export function CommandPalette() {
   const { data: playlists } = useApi<{ items: PlaylistDTO[] }>(open && me ? "playlists" : null);
   const track = usePlayer(currentTrack);
 
-  // Ctrl/⌘ + K anywhere (even while typing), Escape closes.
+  // Ctrl/⌘ + K anywhere (even while typing), Escape closes. The query is cleared in the same update
+  // that opens the palette, so a keystroke right after opening never lands in the previous text.
+  const openRef = useRef(false);
+  useEffect(() => { openRef.current = open; }, [open]);
   useEffect(() => {
+    const show = () => { setQ(""); setActive(0); setOpen(true); };
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (openRef.current) setOpen(false); else show();
       }
     };
-    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("openfy:command-palette", onOpen);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("openfy:command-palette", onOpen); };
+    window.addEventListener("openfy:command-palette", show);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("openfy:command-palette", show); };
   }, []);
   useEffect(() => {
     if (!open) return;
-    setQ("");
-    setActive(0);
     const prev = document.activeElement as HTMLElement | null;
-    setTimeout(() => input.current?.focus(), 30);
     return () => prev?.focus?.();
   }, [open]);
 
@@ -155,7 +155,7 @@ export function CommandPalette() {
             className="hairline w-full max-w-xl overflow-hidden rounded-2xl bg-elevated shadow-2xl shadow-black/60">
             <div className="flex items-center gap-3 border-b border-line px-4">
               <Search className="size-4 shrink-0 text-muted" aria-hidden />
-              <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} placeholder="Go to, play, search…" aria-label="Command" role="combobox" aria-expanded aria-controls="command-list" aria-activedescendant={results[active] ? `cmd-${active}` : undefined}
+              <input ref={input} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} placeholder="Go to, play, search…" aria-label="Command" role="combobox" aria-expanded aria-controls="command-list" aria-activedescendant={results[active] ? `cmd-${active}` : undefined}
                 className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none" />
               <kbd className="hidden rounded border border-line px-1.5 text-[10px] text-muted sm:inline">Esc</kbd>
             </div>

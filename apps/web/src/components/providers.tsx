@@ -187,6 +187,8 @@ function KeyboardShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Single-key shortcuts never fire while a modal dialog (e.g. the command palette) is open.
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) {
         if (e.key === "Escape") el.blur();
         return;

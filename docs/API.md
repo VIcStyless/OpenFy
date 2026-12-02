@@ -42,7 +42,7 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 |---|---|---|
 | POST | `/auth/register`, `/auth/login`, `/auth/logout` | |
 | GET / PATCH / DELETE | `/me` | Profile; delete requires `{ password }` |
-| PATCH | `/me/settings` | Playback, theme, privacy settings; also `audius` (true/false/null) and `pinnedPlaylists` (up to 30 playlist ids) |
+| PATCH | `/me/settings` | Playback, theme, privacy settings; also `audius` (true/false/null), `pinnedPlaylists` (up to 30 playlist ids) and `favoriteGenres` (up to 12 YouTube genre or Discover scene slugs; they seed For You while there's little history) |
 | POST | `/me/password` | Revokes other sessions |
 | GET / DELETE | `/me/sessions` | |
 | GET | `/me/export` | Full data export (JSON download) |
@@ -99,6 +99,11 @@ Needs `ANTHROPIC_API_KEY` on the server. OpenFy doesn't store conversations: the
 |---|---|---|
 | GET | `/assistant` | `{ enabled, perUserPerDay, userLeft?, totalLeft? }` |
 | POST | `/assistant` | Session. `{ messages: [{ role: "user"\|"assistant", text }], context: { nowPlaying?, page?, region?, audius? } }` → newline-delimited JSON stream of events: `text` (`delta`), `tool` (`name`, `label`), `action` (`play` / `player` / `navigate`, run by the browser), `memory` (notes the browser sends back next time), `done` (`remaining`), `error`. `501` when not configured, `429` when the daily limit is reached. Tools act only on the signed-in listener's data (their taste, playlists and player). |
+
+### Diagnostics
+| Method | Path | |
+|---|---|---|
+| POST | `/client-errors` | `{ message, stack?, path, kind: "boundary"\|"error"\|"rejection", digest? }` → 204. Browser errors for the admin error log; the path's query string is dropped; same-origin only; 20/h per visitor |
 
 ### Providers
 | Method | Path | |
