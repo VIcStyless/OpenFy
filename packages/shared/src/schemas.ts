@@ -73,6 +73,7 @@ export const settingsSchema = z
     eqProfiles: z.array(z.object({ name: z.string().trim().min(1).max(40), gains: z.array(z.number().min(-12).max(12)).length(10) })).max(12),
     audius: z.boolean().nullable(),
     pinnedPlaylists: z.array(z.string().min(1).max(40)).max(30),
+    favoriteGenres: z.array(z.string().regex(/^[a-z0-9-]{1,40}$/)).max(12),
   })
   .partial();
 

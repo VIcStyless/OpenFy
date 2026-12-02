@@ -7,10 +7,10 @@
 // stable for a day and cached for 30 minutes per listener.
 import "server-only";
 import { prisma } from "@openfy/database";
-import { buildForYou, genreKey, GENRES, youtubeGenreFor, type ForYouCandidate, type WorldTrackDTO } from "@openfy/shared";
+import { buildForYou, genreKey, GENRES, sceneBySlug, youtubeGenreFor, youtubeGenreFromSlug, type ForYouCandidate, type WorldTrackDTO } from "@openfy/shared";
 import { env } from "../env";
 import { worldArtistKey, worldSignals } from "./recs";
-import { artist as audiusArtist, CHART_REGIONS, newFromFollowed, relatedArtists, trending, youtubeArtist, youtubeChart, youtubeGenre } from "./world";
+import { artist as audiusArtist, CHART_REGIONS, newFromFollowed, relatedArtists, trending, youtubeArtist, youtubeChart, youtubeGenre, youtubeScene } from "./world";
 
 const DAY = 86_400_000;
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -52,6 +52,9 @@ export function invalidateForYou(userId: string) {
 
 async function compute(userId: string, region: string, audius: boolean): Promise<ForYouResult> {
   const { rows, artists } = await worldSignals(userId, 90);
+  // Genres and scenes the listener picked (onboarding / Settings): they carry the mix until there's history.
+  const settings = (await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } }))?.settings as { favoriteGenres?: unknown } | null;
+  const picked = (Array.isArray(settings?.favoriteGenres) ? settings!.favoriteGenres : []).filter((x): x is string => typeof x === "string").slice(0, 12);
   const follows = await prisma.worldFollow.findMany({ where: { userId, ...(audius ? {} : { provider: "youtube" }) }, select: { provider: true, artistId: true } });
 
   // What the listener plays: song counts, recent songs, artist and genre weights.
@@ -117,6 +120,13 @@ async function compute(userId: string, region: string, audius: boolean): Promise
       safe(youtubeGenre(g.slug), null).then((r) => add(r?.tracks ?? [], "genre", () => `Popular in ${g.name}`))),
     // What's big in their country.
     safe(youtubeChart(region), null).then((list) => add(list ?? [], "chart", () => `Popular in ${regionName(region)}`)),
+    // The genres and scenes they picked, while history is thin (each is one budgeted search, kept two days).
+    ...(rows.length < 30 ? picked.slice(0, 3).map(async (slug) => {
+      const genre = youtubeGenreFromSlug(slug);
+      if (genre) { const r = await safe(youtubeGenre(genre.slug), null); add(r?.tracks ?? [], "genre", () => `Because you picked ${genre.name}`); return; }
+      const scene = sceneBySlug(slug);
+      if (scene) { const r = await safe(youtubeScene(scene.slug), null); add(r?.tracks ?? [], "genre", () => `Because you picked ${scene.name}`); }
+    }) : []),
     // Cold start: the weekly Audius chart, or other countries' YouTube Music charts.
     rows.length < 5 && audius ? safe(trending(null, "week", 40), []).then((list) => add(list, "chart", () => "Trending on Audius this week")) : Promise.resolve(),
     ...(rows.length < 5 && !audius ? CHART_REGIONS.filter((r) => r !== region).slice(0, 2).map((r) => safe(youtubeChart(r), null).then((list) => add(list ?? [], "chart", () => `Popular in ${regionName(r)}`))) : []),

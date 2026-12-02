@@ -148,6 +148,8 @@ export interface UserSettings {
   audius: boolean | null;
   /** Playlists pinned to the top of the library and the sidebar (ids, most recent first). */
   pinnedPlaylists: string[];
+  /** Genres and scenes the listener picked (YouTube genre or Discover scene slugs); they seed recommendations while there's little history. */
+  favoriteGenres: string[];
 }
 
 export const THEME_TOKENS = ["bg", "surface", "card", "elevated", "line", "fg", "muted", "accent", "accent-2", "accent-fg", "danger", "success", "glow", "ink"] as const;
@@ -182,6 +184,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   eqProfiles: [],
   audius: null,
   pinnedPlaylists: [],
+  favoriteGenres: [],
 };
 
 // ── Smart playlists ─────────────────────────────────────────────

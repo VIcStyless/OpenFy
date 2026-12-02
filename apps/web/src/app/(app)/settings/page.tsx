@@ -1,5 +1,6 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
+import { TastePicker } from "@/components/taste-picker";
 import { EQ_PRESETS } from "@openfy/audio-engine";
 import { PLUGIN_PERMISSIONS, type PluginManifest, type PluginPermission } from "@openfy/plugins";
 import { REPO_URL, themeSchema, timeAgo, type ThemeDef, type UserSettings } from "@openfy/shared";
@@ -258,6 +259,9 @@ export default function SettingsPage() {
       </Card>
 
       <SourcesCard audius={st.audius} save={saveSettings} />
+      <Card id="taste" title="Favourite genres" description="Your Daily Mix and picks start from popular songs in these genres while there's little listening history. Saved to your account.">
+        <TastePicker compact />
+      </Card>
 
       <Card id="playback" title="Playback" description="Saved to your account and applied on every device.">
         <Row title="Crossfade" hint={st.crossfadeSec ? `${st.crossfadeSec} seconds between songs` : "Off"}><input type="range" min={0} max={12} value={st.crossfadeSec} onChange={(e) => { const v = Number(e.target.value); player.setCrossfade(v); void saveSettings({ crossfadeSec: v }); }} className="w-40 accent-[var(--ofy-accent)]" aria-label="Crossfade" /></Row>

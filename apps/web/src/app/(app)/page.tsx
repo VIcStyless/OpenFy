@@ -8,6 +8,7 @@ import { Compass, Dna, Globe2, Pause, Play, Radio, Swords, Users } from "lucide-
 import Link from "next/link";
 import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/components/music";
 import { ForYouHome } from "@/components/for-you";
+import { TastePicker } from "@/components/taste-picker";
 import { ContinueListening, GenreDiscovery, RecentActivity, RecentlyPlayed, SoundCloudDiscoveries, StartHere, type RecentItem } from "@/components/home";
 import { Footer, LogoMark } from "@/components/shell";
 import { Cover, ErrorState, Section, Shelf, Skeleton } from "@/components/ui";
@@ -147,6 +148,12 @@ export default function HomePage() {
         </div>
       )}
 
+      {me && recent && recent.items.length < 5 && !me.settings.favoriteGenres?.length && (
+        <section className="hairline relative isolate overflow-hidden rounded-3xl bg-card p-5 sm:p-7">
+          <div aria-hidden className="aurora absolute inset-0 -z-10 opacity-80" />
+          <TastePicker />
+        </section>
+      )}
       {world ? <Spotlight list={top} ctx={topCtx} label={yt ? `#1 in ${regionName(region!)} on YouTube Music` : "#1 worldwide this week"} /> : <Skeleton className="h-56 rounded-3xl" />}
 
       {me && region && <ForYouHome region={region} />}
