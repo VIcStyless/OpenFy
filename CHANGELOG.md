@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **YouTube Music first; Audius optional.** YouTube Music is now the source of the world catalog, home, search, Daily Mix, Vibe, radio, rooms, battles and playlist import. Audius (independent artists) is off by default and one switch away in **Settings → Music sources**; servers choose the default with `AUDIUS=optional|on|off`. Without a YouTube key Audius stays on, as the only source.
+- **More YouTube Music**: charts from other countries next to yours, and **genre pages** (Pop, Latin, Reggaeton, Hip-Hop/Rap, R&B/Soul, Rock, Electronic, Alternative, K-Pop & Asia, Reggae, Country, Jazz, Classical, Christian & Gospel, Metal, Lo-Fi) with the most-viewed music of the last four months.
+- **YouTube radio**: endless stations from any YouTube song, artist or genre (more from the artist, the genre's popular songs and your country's chart), and autoplay keeps going that way when your queue ends with a YouTube song.
+- **A smaller YouTube player**: YouTube's own controls are hidden and OpenFy's player bar controls everything. The video is as small as YouTube allows (at least 200 × 200, never covered): a tile at the bottom of the sidebar on large screens (the page gets its full width back) and a square above the player bar on phones, with the current lyrics beside it.
+- **Music assistant** (optional, needs `ANTHROPIC_API_KEY`): a chat that finds and plays music, makes playlists, adds to them, controls the player (pause, skip, shuffle, sleep timer), opens pages and explains songs and the app. Built on Claude through the Anthropic API with tool use; every tool acts only on the signed-in listener's data. On its own page and as a side panel on large screens. Daily limits per listener (`AI_MESSAGES_PER_USER_PER_DAY`, 20) and per server (`AI_MESSAGES_PER_DAY`, 300). OpenFy doesn't store the chat (the browser keeps it for the session), local files are never sent, and lyrics are never reproduced in full.
+- **AI lyrics transcription** for local files and OpenFy uploads without lyrics: Whisper runs in the browser (transformers.js, WebGPU or WebAssembly), so the audio never leaves the device. The model downloads once from Hugging Face (about 80–200 MB); the timed result is kept on the device and marked as automatic. Not available for YouTube (no access to its audio) or Audius songs.
+
+### Changed
+- YouTube search results are kept 24 hours (was 6) and, with genre pages, survive restarts (`CACHE_DIR`). The daily search count follows YouTube's own day (Pacific time) and is no longer reset by restarts or auto-stopped machines, which could exhaust the real quota.
+- When today's YouTube searches are used up, search says so (instead of "nothing found") and points to what still works.
+- The player column next to the page (used while a YouTube song played) is gone; the queue, lyrics and details open in the regular side panel.
+
+### Security
+- The CSP allows WebAssembly compilation (`'wasm-unsafe-eval'`), `blob:` scripts (ONNX Runtime's loader) and, only for transcription, two exact pinned jsDelivr paths and Hugging Face's hosts. Scripts already allowed `'unsafe-inline'`, so no new way to run injected code is added.
+- The Anthropic key is read only on the server; assistant usage is capped per listener and per day, with counts that survive restarts.
+
 ## 1.2.0 — 2026-12-02
 
 ### New

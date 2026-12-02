@@ -59,20 +59,22 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **A real audio engine** — Web Audio with dual-deck **crossfade**, **gapless playback** (the next song is preloaded), **10-band EQ** with presets and your own saved profiles, bass boost, stereo balance, mono, loudness normalization and playback speed.
 - **Full player** — shuffle, repeat, an editable drag-and-drop queue, keyboard shortcuts, OS media keys (Media Session), mini, expanded and full-screen modes, and playback that keeps going while you browse.
 - **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files: the current line follows the music, tap a line to jump there, nudge the timing per song. From the artist, the file's own tags, or the open [LRCLIB](https://lrclib.net) database (looked up by the server; local files only if you opt in).
+- **AI lyrics transcription** — no lyrics anywhere? For local files and OpenFy uploads, a speech-recognition model (Whisper) transcribes the song **on your device**, as timed lyrics: the audio never leaves it, the model downloads once from Hugging Face, and the result stays in your browser. Not available for YouTube songs, whose audio YouTube doesn't give to apps.
 - **OpenFy Visualizer** — audio-reactive radial, bars, spectrum, waveform and particle modes, and a Now Playing background that breathes with the bass.
 - **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
-- **World catalog** — millions of songs to browse like a big streaming service: charts by genre, search, artist pages, playlists and albums ([details below](#world-catalog)).
+- **World catalog** — the songs everyone listens to on YouTube Music: charts from your country and others, genre pages, search and artist pages, plus — if you switch it on — millions of tracks from independent artists on Audius ([details below](#world-catalog)).
 - **Sleep timer** — fades out and pauses after 15–90 minutes or at the end of the current track.
 - **Installable app** — install OpenFy on desktop or phone; it opens offline (local files keep playing).
 - **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
 
 ### Discovery
-- **Your Daily Mix** — personal picks from YouTube Music and Audius based on what you play, each with the reason it was chosen; at most two songs per artist, plenty of artists you haven't heard, plus "Discover something new" and "Because you listen to…" shelves.
+- **Music assistant (optional)** — ask in your own words: "put on something for the gym", "make me a playlist of new reggaeton", "what is this song about?", "set a sleep timer". It finds and plays music, makes playlists, controls the player and answers questions about songs and the app. Built on Claude (Anthropic API); it appears only when the server has an `ANTHROPIC_API_KEY`, with daily limits per listener and per server. OpenFy doesn't keep the chat, and local files stay private.
+- **Your Daily Mix** — personal picks from YouTube Music (and Audius, if you use it) based on what you play, each with the reason it was chosen; at most two songs per artist, plenty of artists you haven't heard, plus "Discover something new" and "Because you listen to…" shelves.
 - **OpenFy DNA** — a taste profile built from everything you play (OpenFy, YouTube Music, Audius) and your likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
 - **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; describe a vibe (English or Spanish) and get a playlist from the whole world catalog.
 - **OpenFy Mix** — reorders a playlist for smooth transitions using the Camelot wheel, BPM (including half and double time) and an energy curve.
 - **Smart playlists** — rules (genre, mood, BPM, energy, key, year, liked…) that keep the playlist up to date.
-- **Playlist tools** — folders, version history with restore, export (M3U, XSPF, CSV, OpenFy JSON) and import (OpenFy JSON, M3U, CSV or a plain list of songs, matched with OpenFy, Audius and YouTube Music).
+- **Playlist tools** — folders, version history with restore, export (M3U, XSPF, CSV, OpenFy JSON) and import (OpenFy JSON, M3U, CSV or a plain list of songs, matched with OpenFy, YouTube Music and, if you use it, Audius).
 - **Smart shuffle** — random, without the same artist twice in a row.
 
 ### Social
@@ -91,25 +93,27 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 ## World catalog
 
 Open **World catalog** in the sidebar for a large music database you can browse like YouTube Music:
-- **Top songs** — the most popular songs on YouTube Music in your country, plus Audius charts (this week, this month or all time, overall or for 30 genres, and an underground chart for rising artists).
-- **Search** — YouTube Music songs first, then independent artists, playlists and albums from Audius. The main search page shows them too.
-- **Artist pages** — for YouTube Music artists and Audius artists: popular and latest songs, albums, playlists and bio.
+- **Top songs** — the most popular songs on YouTube Music in your country, and the charts of other countries (USA, UK, Mexico, Brazil, Korea…).
+- **Genres** — Pop, Latin, Reggaeton, Hip-Hop, R&B, Rock, Electronic, K-Pop & Asia and more: the most-viewed music of the last few months on YouTube Music.
+- **Search** — YouTube Music songs; with Audius on, also independent artists, playlists and albums from Audius. The main search page shows them too.
+- **Artist pages** — for YouTube Music artists (and Audius artists): popular and latest songs, albums, playlists and bio.
 - **Rooms and Battles** — queue any song in a listening room, or pit two songs against each other.
 - **Playlists and albums** — play, shuffle or queue them.
 - **Save** any track to your library, or **add it to your playlists** next to OpenFy tracks.
 - **Follow artists** and get their new tracks on your home page.
-- **World radio** — an endless station from any track, artist or genre.
+- **World radio** — an endless station from any song, artist or genre: more from the artist, the genre's popular songs and your country's chart. It also keeps the music going when your queue ends.
 - Your world-catalog listens count in **Stats and Wrapped**.
 
-Where the music comes from:
+Where the music comes from (**Settings → Music sources**):
+- **YouTube Music** is the main source; **Audius** is optional — off by default, one switch away (the server can change the default with `AUDIUS`). Without a YouTube key, Audius is the world catalog.
 - **[Audius](https://audius.co)** — an open music network where artists upload their own music. Its [public API](https://docs.audius.org) lets apps stream it, with no key needed.
   - Tracks stream from Audius straight to your browser, so the equalizer, crossfade and visualizer all work.
   - Paid and gated tracks are left out.
   - Rights questions about a track go to Audius.
-- **YouTube Music** — the main source when the server has a `YOUTUBE_API_KEY`. OpenFy uses the official YouTube Data API for top songs, search and artist pages, and shows each video as a song: clean title, artist and square artwork.
-  - Songs play through YouTube's official player, which YouTube requires to stay visible. On Now Playing the video takes the place of the cover art; elsewhere it has its own space — a column beside the page on large screens (with the queue below it), a strip above the player bar on phones — so it never covers the page.
-  - YouTube doesn't let apps play its audio any other way, so the equalizer, crossfade and visualizer don't apply to these songs.
-  - A search costs 100 of the 10,000 free daily quota units, so new searches are budgeted (`YOUTUBE_SEARCHES_PER_DAY`, default 80) and cached for 6 hours. Top songs and artist pages are cheap and always available.
+- **YouTube Music** — the main source when the server has a `YOUTUBE_API_KEY`. OpenFy uses the official YouTube Data API for charts, genres, search and artist pages, and shows each video as a song: clean title, artist and square artwork.
+  - Songs play through YouTube's official player, controlled from OpenFy's player bar (YouTube's own controls are hidden). YouTube requires its player to stay visible — at least 200 × 200 pixels, with nothing on top — so OpenFy keeps it as small as that: a tile at the bottom of the sidebar on large screens, a square beside the lyrics above the player bar on phones, and the cover art's place on Now Playing. It never covers the page, and OpenFy doesn't hide it, extract its audio or route it through a proxy: all of that is against YouTube's terms.
+  - YouTube doesn't let apps play its audio any other way, so the equalizer, crossfade, visualizer and lyrics transcription don't apply to these songs.
+  - YouTube allows about 100 searches a day per project, so new searches are budgeted (`YOUTUBE_SEARCHES_PER_DAY`, default 80) and shared: results are kept 24 hours and genre pages 2 days, across restarts. Charts and artist pages are cheap and always available.
 
 There is no official YouTube Music API, and OpenFy doesn't scrape services: everything comes from the public YouTube Data API.
 

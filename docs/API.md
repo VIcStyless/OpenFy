@@ -66,15 +66,15 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/recommendations/radio?type=track\|artist\|genre\|mood\|dna&id=&exclude=&round=` | Endless station pages |
 | GET | `/recommendations/dna?tz=` | Taste profile from catalog, YouTube Music and Audius listening; `topArtists` with links |
 | POST | `/recommendations/mix` | `{trackIds, curve: wave\|rise\|steady\|cooldown}` |
-| GET | `/recommendations/vibe?q=[&world=0]` | Text → ranked catalog tracks (`tracks`) and world-catalog songs (`world`) |
-| GET | `/recommendations/for-you?region=` | Session. Personal world-catalog picks: `daily`, `fresh` (new artists), `because` shelves; each item `{ track, reason, isNewArtist }`; `coldStart` when there is no history yet |
+| GET | `/recommendations/vibe?q=[&world=0][&audius=1\|0]` | Text → ranked catalog tracks (`tracks`) and world-catalog songs (`world`) |
+| GET | `/recommendations/for-you?region=[&audius=1\|0]` | Session. Personal world-catalog picks: `daily`, `fresh` (new artists), `because` shelves; each item `{ track, reason, isNewArtist }`; `coldStart` when there is no history yet |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
 
 ### Playlist tools
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/playlists/:id/export?format=m3u\|xspf\|csv\|json` | Download (anyone who can see the playlist). CSV cells are protected against formula injection. |
-| POST | `/playlists/import` | `{ content, title? }` — OpenFy JSON, M3U/M3U8, CSV (header row) or text lines. Returns `{ playlist, added, total, unmatched[] }`. 10/h. |
+| POST | `/playlists/import[?audius=1\|0]` | `{ content, title? }` — OpenFy JSON, M3U/M3U8, CSV (header row) or text lines. Returns `{ playlist, added, total, unmatched[] }`. 10/h. |
 | GET | `/playlists/:id/revisions` | Version history (editors). |
 | POST | `/playlists/:id/revisions/:revisionId` | Restore a version (owner). |
 | PATCH | `/playlists/:id` | Also accepts `folder` (string, or null to remove). |
@@ -85,25 +85,35 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/lyrics?trackId=` | Lyrics for an OpenFy track: the artist's own lyrics, else a lookup. |
 | GET | `/lyrics?title=&artist=[&album=][&duration=]` | Lookup for any song (world catalog, YouTube, local files). Returns `{ lyrics: { source, synced: [{ timeMs, text }] \| null, plain, instrumental, durationSec } \| null, lookup }`. `503` when the lyrics service can't be reached. Rate limited (240/h). |
 
+Lyrics transcription has no API: it runs in the listener's browser (Whisper through transformers.js) for local files and OpenFy uploads, and the result stays on that device.
+
+### Assistant (optional)
+Needs `ANTHROPIC_API_KEY` on the server. OpenFy doesn't store conversations: the browser sends the visible conversation each time.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/assistant` | `{ enabled, perUserPerDay, userLeft?, totalLeft? }` |
+| POST | `/assistant` | Session. `{ messages: [{ role: "user"\|"assistant", text }], context: { nowPlaying?, page?, region?, audius? } }` → newline-delimited JSON stream of events: `text` (`delta`), `tool` (`name`, `label`), `action` (`play` / `player` / `navigate`, run by the browser), `memory` (notes the browser sends back next time), `done` (`remaining`), `error`. `501` when not configured, `429` when the daily limit is reached. Tools act only on the signed-in listener's data (their taste, playlists and player). |
+
 ### YouTube & SoundCloud
 Metadata only (oEmbed / YouTube Data API); playback happens in the providers' official embedded players.
 
 | Method | Path | |
 |---|---|---|
-| GET | `/external` | `{providers, youtubeSearch}` — what this server supports |
+| GET | `/external` | `{providers, youtube, youtubeSearch, youtubeSearchesLeft, audius}` — what this server supports; `audius` is `optional`, `on`, `off` or `only` (no YouTube key) |
 | POST | `/external/resolve` | `{url}` → `{item}` for a single YouTube / YouTube Music / SoundCloud / Audius track (anonymous allowed, rate-limited) |
 | GET | `/external/search?q=` | YouTube search; requires sign-in and `YOUTUBE_API_KEY` on the server (501 otherwise) |
 | GET / POST | `/me/external` | List saved items · save `{url}` (re-resolved server-side) — library:write |
 | DELETE | `/me/external/:id` | library:write |
-| GET | `/world/home?region=XX` | World catalog home: Audius `trending`, `underground`, `playlists`, `artists`, and `youtubeChart` (most popular music videos in the region; `null` without `YOUTUBE_API_KEY`). Public, cached 15 min |
-| GET | `/world/search?q=` | `youtube` (YouTube Music songs, when the server has a key; new searches are budgeted per day and per person, `youtube=0` skips them), Audius `tracks`, `artists`, `playlists`, and `youtubeAvailable` |
-| GET | `/world/search?q=[&youtube=0][&audius=0]` | Audius (free) and YouTube Music (budgeted) results; either side can be skipped |
+| GET | `/world/home?region=XX[&audius=1\|0]` | World catalog home: `youtubeChart` (the region's most popular music; `null` without `YOUTUBE_API_KEY`), `charts` (a few other countries), and — when Audius is on — Audius `trending`, `underground`, `playlists`, `artists`. `audius` says which. Public |
+| GET | `/world/search?q=[&youtube=0][&audius=1\|0]` | `youtube` (YouTube Music songs; new searches are budgeted per day and per person), Audius `tracks`, `artists`, `playlists` when Audius is on, and `youtubeAvailable` |
 | GET | `/world/track/:provider/:id` | One song (`audius` or `youtube`), verified with the provider |
 | GET | `/world/youtube/:channelId` | A YouTube channel as an artist: `artist`, `popular`, `latest` (music uploads) |
-| GET | `/world/radio?type=track\|artist\|genre\|youtube&id=&round=&exclude=` | World radio; `youtube` takes a region code and plays from its top songs |
+| GET | `/world/radio?type=track\|artist\|genre\|youtube\|ytsong\|ytartist\|ytgenre&id=&round=&exclude=[&region=]` | World radio. Audius: `track`, `artist`, `genre`. YouTube Music: `ytsong` (video id), `ytartist` (channel id) and `ytgenre` (genre slug) mix the artist's songs, the genre's popular songs and the `region` chart; `youtube` takes a region code and plays its top songs |
 | GET, PUT, DELETE | `/world/follows`, `/world/follows/:artistId?provider=audius\|youtube` | Followed world artists (sign-in) |
-| GET | `/world/new` | Latest songs from followed artists (sign-in) |
+| GET | `/world/new[?audius=1\|0]` | Latest songs from followed artists (sign-in) |
 | POST | `/world/plays` | `{provider, id, msPlayed, completed, skipped, source}` — records a world listen for stats |
+| GET | `/world/genre/:slug?source=youtube` | YouTube Music genre page (`YOUTUBE_GENRES`): the most-viewed music of the last four months for the genre; `limited` when today's searches are used up and it isn't cached |
 | GET | `/world/genre/:slug?time=week\|month\|allTime` | Audius chart for a genre (`all` = overall) |
 | GET | `/world/artist/:id` | Audius artist with `popular`, `latest`, `albums`, `playlists` |
 | GET | `/world/playlist/:id` | Audius playlist or album with its streamable tracks |

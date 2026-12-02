@@ -27,6 +27,9 @@ Status as of v1.2.0. "Done" means implemented and exercised by unit or end-to-en
 - Playlist folders, version history with restore, export (M3U/XSPF/CSV/JSON) and import
 - Room reactions and host moderation (handover, removal, message deletion)
 - Windowed rendering of long lists; 1 MB JSON body cap
+- YouTube Music as the main source (country charts, genre pages, YouTube radio) with Audius optional per listener; a minimal YouTube player controlled from OpenFy's player bar
+- Optional music assistant (Claude, Anthropic API) with tools for search, playback, playlists and player control; daily caps
+- On-device AI lyrics transcription (Whisper in the browser) for local files and OpenFy uploads
 
 ## Next
 - Payment provider integration (Stripe/Mollie/Open Collective) and plan-gated perks
