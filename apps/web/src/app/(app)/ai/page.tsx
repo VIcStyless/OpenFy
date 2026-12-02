@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // AI Music: OpenFy DNA, Discover, "Describe a vibe" and OpenFy Mix. All algorithms run on the
 // OpenFy server (see packages/shared/src/algorithms) — no third-party AI service is involved.
+import { DjSection } from "@/components/dj";
 import { GENRES, MOODS, type PlaylistDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { Dna, Sparkles, Shuffle, Wand2, Waves } from "lucide-react";
 import Link from "next/link";
@@ -194,17 +195,17 @@ function MixSection() {
   );
 }
 
-type Tab = "dna" | "discover" | "vibe" | "mix";
+type Tab = "dna" | "dj" | "discover" | "vibe" | "mix";
 export default function AiPage() {
   const { me, loading } = useMe();
   const [tab, setTab] = useState<Tab>("dna");
   if (!loading && !me) return <div className="pt-6"><Empty icon={<Sparkles className="size-5" />} title="AI Music needs your listening history" action={<Link href="/login?next=/ai" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Sign in</Link>}>DNA, Discover and Mix are personal. Sign in to unlock them.</Empty></div>;
   return (
     <div className="space-y-6 pt-2">
-      <PageHeader eyebrow="Intelligent discovery" title="AI Music">Transparent, on-server algorithms built on your listening — no third-party AI, no data leaving OpenFy.</PageHeader>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "dna", label: "OpenFy DNA" }, { id: "discover", label: "Discover" }, { id: "vibe", label: "Describe a vibe" }, { id: "mix", label: "OpenFy Mix" }]} />
-      <Section title={tab === "dna" ? "Your Musical DNA" : tab === "discover" ? "Picked for you" : tab === "vibe" ? "Turn words into a playlist" : "Harmonic mixing"}>
-        {tab === "dna" ? <DnaSection /> : tab === "discover" ? <DiscoverSection /> : tab === "vibe" ? <VibeSection /> : <MixSection />}
+      <PageHeader eyebrow="Intelligent discovery" title="AI DJ & Music">Transparent, on-server algorithms built on your listening — no third-party AI, no data leaving OpenFy.</PageHeader>
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "dna", label: "OpenFy DNA" }, { id: "dj", label: "AI DJ" }, { id: "discover", label: "Discover" }, { id: "vibe", label: "Describe a vibe" }, { id: "mix", label: "OpenFy Mix" }]} />
+      <Section title={tab === "dna" ? "Your Musical DNA" : tab === "dj" ? "Pick a session" : tab === "discover" ? "Picked for you" : tab === "vibe" ? "Turn words into a playlist" : "Harmonic mixing"}>
+        {tab === "dna" ? <DnaSection /> : tab === "dj" ? <DjSection /> : tab === "discover" ? <DiscoverSection /> : tab === "vibe" ? <VibeSection /> : <MixSection />}
       </Section>
       <p className="text-xs text-muted">Want rules instead? Create a <Link href="/playlists" className="text-accent hover:underline">smart playlist</Link>.</p>
     </div>
