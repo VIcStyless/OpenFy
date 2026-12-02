@@ -10,7 +10,7 @@
 
 ### Changed
 - A crashed page now shows a retry inside the page while the player and navigation keep working; pages show a loading skeleton while their code loads.
-- The assistant chat, the lyrics panel and the playlist import dialog load the first time they're opened instead of with every page.
+- Pages load 15–20 kB less JavaScript than in 1.4.0 (Home 251 → 232 kB, Search 236 → 220 kB): the shared package is marked side-effect free, so code a page doesn't use (validation schemas, for one) stays out of the browser, and the assistant chat, the lyrics panel and the playlist import dialog load the first time they're opened.
 - The embedded database uses a single Prisma connection (`connection_limit=1`): its socket server could interleave the protocol messages of concurrent connections ("portal does not exist"). Self-hosters using the embedded database should update `DATABASE_URL` (see ENVIRONMENT.md).
 
 ### Fixed
