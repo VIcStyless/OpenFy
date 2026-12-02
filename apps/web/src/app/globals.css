@@ -2,13 +2,13 @@
 
 /* OpenFy design tokens. Themes override the --ofy-* variables at runtime (see themes/*.json). */
 :root {
-  --ofy-bg: #09090d;
-  --ofy-surface: #12121a;
-  --ofy-card: #191923;
-  --ofy-elevated: #20202c;
+  --ofy-bg: #07070a;
+  --ofy-surface: #0f0f14;
+  --ofy-card: #15151c;
+  --ofy-elevated: #1c1c25;
   --ofy-line: #ffffff14;
-  --ofy-fg: #f7f7fa;
-  --ofy-muted: #92929f;
+  --ofy-fg: #f5f5f7;
+  --ofy-muted: #8f8f9c;
   --ofy-accent: #a78bfa;
   --ofy-accent-2: #22d3ee;
   --ofy-accent-fg: #0b0716;
