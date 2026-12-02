@@ -3,7 +3,7 @@
 // input validation errors and consistent JSON error bodies.
 import "server-only";
 import { type NextRequest, NextResponse } from "next/server";
-import { ZodError, type ZodTypeAny, type z } from "zod";
+import { z, ZodError, type ZodType } from "zod";
 import { can, type Permission } from "@openfy/shared";
 import { authenticate, type AuthUser, type TokenScope } from "./auth";
 import { env } from "./env";
@@ -92,7 +92,7 @@ export function route<P>(opts: Options, fn: (ctx: AuthedCtx<P>) => Promise<unkno
       return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (e) {
       if (e instanceof ApiError) return NextResponse.json({ error: { code: e.code, message: e.message, details: e.details } }, { status: e.status });
-      if (e instanceof ZodError) return NextResponse.json({ error: { code: "validation", message: e.issues[0]?.message ?? "Invalid input", details: e.flatten() } }, { status: 422 });
+      if (e instanceof ZodError) return NextResponse.json({ error: { code: "validation", message: e.issues[0]?.message ?? "Invalid input", details: z.flattenError(e) } }, { status: 422 });
       const err = e as { code?: string };
       if (err?.code === "P2025") return NextResponse.json({ error: { code: "not_found", message: "Not found" } }, { status: 404 });
       if (err?.code === "P2002") return NextResponse.json({ error: { code: "conflict", message: "Already exists" } }, { status: 409 });
@@ -126,7 +126,7 @@ async function readLimited(req: NextRequest, max: number): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-export async function body<S extends ZodTypeAny>(req: NextRequest, schema: S, maxBytes = MAX_JSON_BYTES): Promise<z.infer<S>> {
+export async function body<S extends ZodType>(req: NextRequest, schema: S, maxBytes = MAX_JSON_BYTES): Promise<z.infer<S>> {
   let json: unknown;
   const text = await readLimited(req, maxBytes);
   try {

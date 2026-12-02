@@ -6,15 +6,13 @@ import { ArrowUp, Check, Loader2, RotateCcw, Sparkles, Square } from "lucide-rea
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useApi } from "@/lib/api";
+import { useAssistantInfo } from "@/lib/assistant-info";
 import { assistantNowPlaying, useAssistant, type ChatMessage } from "@/lib/assistant";
 import { currentTrack, usePlayer } from "@/lib/player";
 import { useSources } from "@/lib/sources";
 import { cn } from "./ui";
 
-export interface AssistantInfo { enabled: boolean; perUserPerDay: number; userLeft?: number; totalLeft?: number }
-
-export const useAssistantInfo = () => useApi<AssistantInfo>("assistant", { revalidateOnMount: true });
+export { useAssistantInfo, type AssistantInfo } from "@/lib/assistant-info";
 
 const SUGGESTIONS = [
   "Play something upbeat for the gym",

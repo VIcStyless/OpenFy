@@ -15,15 +15,19 @@ import { api, useApi } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
 import { ProviderDot } from "./embed-dock";
-import { AssistantChat, useAssistantInfo } from "./assistant";
-import { LyricsView } from "./lyrics";
+import dynamic from "next/dynamic";
+import { useAssistantInfo } from "@/lib/assistant-info";
 import { Menu } from "./music";
 import { CurrentTrackActions } from "./track-actions";
 import { EditedMark } from "./mods";
 import { modKey, useDisplay } from "@/lib/mods";
 import { usePeaks } from "@/lib/waveform";
 import { toast } from "@/lib/toast";
-import { Badge, Button, Cover, IconButton, Select, Switch, cn } from "./ui";
+import { Badge, Button, Cover, IconButton, Select, Skeleton, Switch, cn } from "./ui";
+
+// The side panel's heavier views load the first time they're opened.
+const AssistantChat = dynamic(() => import("./assistant").then((m) => m.AssistantChat), { ssr: false, loading: () => <Skeleton className="h-64" /> });
+const LyricsView = dynamic(() => import("./lyrics").then((m) => m.LyricsView), { ssr: false, loading: () => <Skeleton className="h-full min-h-40" /> });
 
 function useProgress() {
   return usePlayer(useShallow((s) => ({ position: s.position, duration: s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000 })));

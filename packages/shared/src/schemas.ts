@@ -208,7 +208,7 @@ export const trackMetaSchema = z.object({
   releaseDate: z.coerce.date().optional(),
   lyrics: z.string().max(20000).nullable().optional(),
   /** Uploader confirms they hold or are authorized to grant the selected license. */
-  rightsConfirmed: z.literal(true, { errorMap: () => ({ message: "You must confirm you hold the rights" }) }),
+  rightsConfirmed: z.literal(true, { error: "You must confirm you hold the rights" }),
 });
 
 export const trackUpdateSchema = trackMetaSchema.omit({ rightsConfirmed: true }).partial().extend({

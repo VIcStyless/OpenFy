@@ -15,10 +15,13 @@ import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Menu } from "./music";
-import { useAssistantInfo } from "./assistant";
+import { useAssistantInfo } from "@/lib/assistant-info";
 import { EmbedTile } from "./embed-dock";
-import { ImportDialog } from "./playlist-tools";
+import dynamic from "next/dynamic";
 import { InstallAppButton } from "./pwa";
+
+// Loaded when first opened: most visits never import a playlist.
+const ImportDialog = dynamic(() => import("./playlist-tools").then((m) => m.ImportDialog), { ssr: false });
 import { Cover, IconButton, cn } from "./ui";
 
 const NAV = [
@@ -172,7 +175,7 @@ export function Sidebar() {
             <LibraryChip key={href} href={href} label={label} icon={Icon} />
           ))}
         </nav>
-        <ImportDialog open={importing} onClose={() => setImporting(false)} />
+        {importing && <ImportDialog open onClose={() => setImporting(false)} />}
         <div className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto">
           {me ? (
             <>
