@@ -1,6 +1,6 @@
 # OpenFy transformation — audit, plan and progress
 
-Working branch: `next/transformation` (from `main` at v1.1.1). This document is the checkpoint log:
+Working branch: `next/transformation` (from `main` at v1.1.1), released as **v1.2.0** on 2026-12-02. This document is the checkpoint log:
 each workstream is committed only after type checking, unit tests, a production build and the
 relevant browser tests pass. Anything not finished is listed under "Not started / next".
 
@@ -129,7 +129,7 @@ listening is YouTube Music and Audius):
 - `pnpm audit --prod`: 8 → 3. Overrides for postcss (≥8.5.23) and ws (≥8.23.0). Remaining: deepmerge-ts and effect (Prisma CLI tooling only), zod 3 memory issue (mitigated by the body cap; needs a zod 4 migration — see "Next").
 
 ### J — Documentation (done for A–I)
-- CHANGELOG → Unreleased (New / Changed / Fixed / Performance / Security), README features and status, ROADMAP, API reference (lyrics, for-you, vibe, playlist tools, world search params, realtime events), ENVIRONMENT (`LYRICS_PROVIDER`), THEMES (rewritten).
+- CHANGELOG → 1.2.0 (New / Changed / Fixed / Performance / Security), README features and status, ROADMAP, API reference (lyrics, for-you, vibe, playlist tools, world search params, realtime events), ENVIRONMENT (`LYRICS_PROVIDER`), THEMES (rewritten).
 
 ## 5. Verification summary (branch head)
 - Type checking: clean across the monorepo.

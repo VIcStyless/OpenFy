@@ -1,6 +1,6 @@
 # Roadmap & implementation status
 
-Status as of v1.1.1 plus the unreleased work on the `next/transformation` branch (see CHANGELOG → Unreleased). "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
+Status as of v1.2.0. "Done" means implemented and exercised by unit or end-to-end tests or manual verification in a browser.
 
 ## Done
 - Monorepo (pnpm), Prisma/PostgreSQL schema + migration, zero-setup embedded Postgres for development

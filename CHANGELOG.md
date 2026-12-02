@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-02
 
 ### New
 - **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files. The current line is highlighted and follows the music (smooth timing even with YouTube's player), tapping a line jumps there, scrolling by hand pauses following, and each song's timing can be nudged earlier or later. Lyrics come from the artist, from a local file's own tags (read on your device), or from the open LRCLIB database through the OpenFy server (your IP never reaches it; local files only when you opt in). Timed lyrics made for a different recording (e.g. a music video with an intro) are shown untimed unless you ask for the timing anyway. Turn lookups off with `LYRICS_PROVIDER=none`.
@@ -38,13 +38,15 @@
 
 ### Performance
 - Searching as you type no longer spends YouTube quota on every partial query: OpenFy and Audius results stay live while typing, and YouTube Music is searched once the query settles (1.2 s on Search, 1 s in the Rooms/Battles song picker). Before, typing one song title could use a large part of the server's daily search budget.
-
 - Long lists (big playlists, Liked Songs, local libraries with thousands of files) render only the rows near the screen, so they open and scroll smoothly at any size.
 
 ### Security
 - API requests with JSON bodies over 1 MB are rejected with `413` before being read into memory (also mitigates oversized-input attacks on validation).
 - Dependency audit: patched PostCSS (bundled with Next.js) and `ws` through version overrides. Remaining advisories are in Prisma's command-line tooling (not used while serving requests) and in zod 3 (mitigated by the body limit; the fix needs zod 4).
 - The per-account sign-in lockout (8 attempts per 15 minutes) now counts only wrong passwords and resets after a successful sign-in, so signing in on several devices can't lock you out; password guessing is throttled exactly as before.
+
+### Database
+- Migration `0005_playlist_folders_history`: playlists get an optional `folder`, and a new `PlaylistRevision` table keeps their version history. Additive only (no existing data is changed); applied automatically when the server starts.
 
 ## 1.1.1 — 2026-12-01
 
