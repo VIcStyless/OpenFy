@@ -14,9 +14,9 @@ import { useShallow } from "zustand/react/shallow";
 import { api, useApi } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib/player";
-import { ProviderDot, useDockState } from "./embed-dock";
+import { ProviderDot } from "./embed-dock";
+import { AssistantChat, useAssistantInfo } from "./assistant";
 import { LyricsView } from "./lyrics";
-import { useEmbedSlot } from "@/lib/embed-slot";
 import { LikeButton, Menu } from "./music";
 import { toast } from "@/lib/toast";
 import { Badge, Button, Cover, IconButton, Select, Switch, cn } from "./ui";
@@ -343,72 +343,20 @@ function MiniPlay() {
 export function RightPanel() {
   const panel = usePlayer((s) => s.panel);
   const setPanel = usePlayer((s) => s.setPanel);
-  const { ext, slotted } = useDockState();
   const path = usePathname();
-  // While a YouTube/SoundCloud song plays, the panels live in the player column instead; Now
-  // Playing has its own queue, sound, details and lyrics.
-  if (!panel || (ext && !slotted) || path === "/now-playing") return null;
+  const assistant = useAssistantInfo();
+  // Now Playing has its own queue, sound, details and lyrics; the assistant has its own page too.
+  if (!panel || path === "/now-playing" || (panel === "assistant" && (path === "/assistant" || !assistant.data?.enabled))) return null;
   return (
-    <aside className="glass hairline m-2 ml-0 hidden w-80 shrink-0 flex-col overflow-hidden rounded-2xl xl:flex">
+    <aside className={cn("glass hairline m-2 ml-0 hidden shrink-0 flex-col overflow-hidden rounded-2xl xl:flex", panel === "assistant" ? "w-96" : "w-80")}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-sm font-semibold capitalize">{panel === "details" ? "Track details" : panel}</h2>
         <IconButton label="Close panel" size="sm" onClick={() => setPanel(null)}><X className="size-4" /></IconButton>
       </div>
-      <div className={cn("min-h-0 flex-1 p-3", panel === "lyrics" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <CurrentLyrics /> : <DetailsView />}</div>
-    </aside>
-  );
-}
-
-const PANELS = [
-  { id: "queue", label: "Queue", Icon: ListMusic },
-  { id: "lyrics", label: "Lyrics", Icon: MicVocal },
-  { id: "details", label: "Details", Icon: Info },
-] as const;
-
-/**
- * Large screens: a column the layout reserves for the official YouTube/SoundCloud player (the dock
- * sits over its top card), with the queue, lyrics or details below — so the player never covers
- * the page. Not shown when a page slot (Now Playing) already shows the video.
- */
-export function EmbedColumn() {
-  const { ext, slotted } = useDockState();
-  const setDesk = useEmbedSlot((s) => s.setDesk);
-  const panel = usePlayer((s) => s.panel) ?? "queue";
-  const setPanel = usePlayer((s) => s.setPanel);
-  if (!ext || slotted) return null;
-  return (
-    <motion.aside
-      initial={{ opacity: 0, width: 0 }}
-      animate={{ opacity: 1, width: 332 }}
-      transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
-      aria-label="Player and queue"
-      className="m-2 ml-0 hidden shrink-0 flex-col gap-2 overflow-hidden lg:flex"
-    >
-      <div ref={setDesk} className="h-[300px] w-[332px] shrink-0 rounded-2xl" />
-      <div className="glass hairline flex min-h-0 w-[332px] flex-1 flex-col overflow-hidden rounded-2xl">
-        <div role="tablist" aria-label="Player panels" className="flex gap-1 border-b border-line p-2">
-          {PANELS.map(({ id, label, Icon }) => (
-            <button key={id} role="tab" aria-selected={panel === id} onClick={() => panel !== id && setPanel(id)}
-              className={cn("inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition", panel === id ? "bg-white/[0.08] text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg")}>
-              <Icon className="size-3.5" />{label}
-            </button>
-          ))}
-        </div>
-        <div className={cn("min-h-0 flex-1 p-3", panel === "lyrics" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>{panel === "queue" ? <QueueList /> : panel === "lyrics" ? <CurrentLyrics /> : <DetailsView />}</div>
+      <div className={cn("min-h-0 flex-1 p-3", panel === "lyrics" || panel === "assistant" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>
+        {panel === "queue" ? <QueueList /> : panel === "lyrics" ? <CurrentLyrics /> : panel === "assistant" ? <AssistantChat variant="panel" /> : <DetailsView />}
       </div>
-    </motion.aside>
-  );
-}
-
-/** Small screens: a strip above the player bar reserved for the official player. */
-export function EmbedStrip() {
-  const { ext, slotted } = useDockState();
-  const setMobile = useEmbedSlot((s) => s.setMobile);
-  if (!ext || slotted) return null;
-  return (
-    <div className="px-2 pb-1 lg:hidden">
-      <div ref={setMobile} className="h-[200px] rounded-2xl" />
-    </div>
+    </aside>
   );
 }
 

@@ -120,3 +120,36 @@ export function youtubeTopicGenre(topicCategories: readonly string[] | null | un
   const topics = new Set((topicCategories ?? []).map((u) => u.split("/").pop() ?? ""));
   return YT_TOPIC_GENRES.find(([topic]) => topics.has(topic))?.[1] ?? null;
 }
+
+// ── YouTube Music genres ────────────────────────────────────────────
+
+/**
+ * A genre page built from YouTube Music: popular recent music videos for one of YouTube's official
+ * music topics (search `topicId`), or for a few words where YouTube has no topic for the genre.
+ * Slugs match the Audius genre slugs where the genre exists on both.
+ */
+export interface YoutubeGenre { slug: string; name: string; topicId?: string; q?: string }
+
+export const YOUTUBE_GENRES: readonly YoutubeGenre[] = [
+  { slug: "pop", name: "Pop", topicId: "/m/064t9" },
+  { slug: "latin", name: "Latin", topicId: "/m/0g293" },
+  { slug: "reggaeton", name: "Reggaeton", q: "reggaeton" },
+  { slug: "hip-hop-rap", name: "Hip-Hop/Rap", topicId: "/m/0glt670" },
+  { slug: "r-and-b-soul", name: "R&B/Soul", topicId: "/m/06j6l" },
+  { slug: "rock", name: "Rock", topicId: "/m/06by7" },
+  { slug: "electronic", name: "Electronic", topicId: "/m/02lkt" },
+  { slug: "alternative", name: "Alternative", topicId: "/m/05rwpb" },
+  { slug: "k-pop-and-asia", name: "K-Pop & Asia", topicId: "/m/028sqc" },
+  { slug: "reggae", name: "Reggae", topicId: "/m/06cqb" },
+  { slug: "country", name: "Country", topicId: "/m/01lyv" },
+  { slug: "jazz", name: "Jazz", topicId: "/m/03_d0" },
+  { slug: "classical", name: "Classical", topicId: "/m/0ggq0m" },
+  { slug: "christian", name: "Christian & Gospel", topicId: "/m/02mscn" },
+  { slug: "metal", name: "Metal", q: "metal" },
+  { slug: "lo-fi", name: "Lo-Fi", q: "lofi" },
+];
+
+export const youtubeGenreFromSlug = (slug: string) => YOUTUBE_GENRES.find((g) => g.slug === slug) ?? null;
+
+/** "YouTube Music" or "YouTube Music and Audius", for labels that say where songs come from. */
+export const sourcesLabel = (audius: boolean) => (audius ? "YouTube Music and Audius" : "YouTube Music");

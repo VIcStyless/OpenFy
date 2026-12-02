@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import type { PlayContext } from "@/lib/player";
+import { useSources } from "@/lib/sources";
 import { toast } from "@/lib/toast";
 import { Button, Cover, Section, Shelf, Skeleton } from "./ui";
 import { PlayAll, WorldTrackCard, WorldTrackList, worldKey } from "./world";
@@ -101,7 +102,8 @@ function DailyMix({ data }: { data: ForYouResult }) {
 
 /** Home page "Made for you": shown to signed-in listeners. */
 export function ForYouHome({ region }: { region: string }) {
-  const { data, error } = useApi<ForYouResult>(`recommendations/for-you?region=${region}`);
+  const src = useSources();
+  const { data, error } = useApi<ForYouResult>(src.ready ? `recommendations/for-you?region=${region}&${src.param}` : null);
   if (error) return null; // personal picks are a bonus; the rest of the page still works
   if (!data) {
     return (
@@ -131,7 +133,8 @@ export function ForYouHome({ region }: { region: string }) {
 
 /** Discover tab of AI Music: the same picks as a list with reasons. */
 export function ForYouList({ region }: { region: string }) {
-  const { data, error } = useApi<ForYouResult>(`recommendations/for-you?region=${region}`);
+  const src = useSources();
+  const { data, error } = useApi<ForYouResult>(src.ready ? `recommendations/for-you?region=${region}&${src.param}` : null);
   if (error) return <p className="text-sm text-muted">Couldn&apos;t load your picks right now.</p>;
   if (!data) return <Skeleton className="h-80" />;
   const items = [...data.daily, ...data.fresh.filter((f) => !data.daily.some((d) => worldKey(d.track) === worldKey(f.track)))];
@@ -141,8 +144,8 @@ export function ForYouList({ region }: { region: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <PlayAll tracks={tracks} context={ctx} />
-        <SaveAsPlaylist title="Picked for you" description="YouTube Music and Audius songs picked from what you play." tracks={tracks} />
-        <span className="text-xs text-muted">{data.coldStart ? "Play a few songs and these become personal." : "From YouTube Music and Audius, based on what you play."}</span>
+        <SaveAsPlaylist title="Picked for you" description={`${src.label} songs picked from what you play.`} tracks={tracks} />
+        <span className="text-xs text-muted">{data.coldStart ? "Play a few songs and these become personal." : `From ${src.label}, based on what you play.`}</span>
       </div>
       <WorldTrackList tracks={tracks} context={ctx} numbered notes={notesOf(items)} />
     </div>

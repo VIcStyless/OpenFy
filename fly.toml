@@ -21,6 +21,8 @@ primary_region = "cdg"
   OPENFY_PGLITE_DIR = "/data/pglite"
   STORAGE_DRIVER = "local"
   STORAGE_DIR = "/data/storage"
+  # YouTube searches, genre pages and daily counters that must survive restarts and auto-stops.
+  CACHE_DIR = "/data/cache"
   MAX_UPLOAD_MB = "30"
   # No payment provider is integrated yet: paid plans show as "coming soon".
   PAYMENTS_PROVIDER = "none"

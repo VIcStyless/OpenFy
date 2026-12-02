@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// "For you": personal picks from the world catalog (YouTube Music + Audius), based on what the
-// listener actually plays. Candidates come from the artists they play, artists Audius considers
-// similar, followed artists, their top genres and their country's chart; the shared ranker
-// (`buildForYou`) removes recent repeats, limits each artist and mixes in new artists. Every
-// pick carries a reason. Results are stable for a day and cached for 30 minutes per listener.
+// "For you": personal picks from the world catalog (YouTube Music, plus Audius when the listener
+// has it on), based on what they actually play. Candidates come from the artists they play,
+// artists Audius considers similar, followed artists, their top genres (YouTube Music genre pages
+// or Audius charts) and their country's chart; the shared ranker (`buildForYou`) removes recent
+// repeats, limits each artist and mixes in new artists. Every pick carries a reason. Results are
+// stable for a day and cached for 30 minutes per listener.
 import "server-only";
 import { prisma } from "@openfy/database";
-import { buildForYou, genreKey, GENRES, type ForYouCandidate, type WorldTrackDTO } from "@openfy/shared";
+import { buildForYou, genreKey, GENRES, youtubeGenreFor, type ForYouCandidate, type WorldTrackDTO } from "@openfy/shared";
 import { env } from "../env";
 import { worldArtistKey, worldSignals } from "./recs";
-import { artist as audiusArtist, newFromFollowed, relatedArtists, trending, youtubeArtist, youtubeChart } from "./world";
+import { artist as audiusArtist, CHART_REGIONS, newFromFollowed, relatedArtists, trending, youtubeArtist, youtubeChart, youtubeGenre } from "./world";
 
 const DAY = 86_400_000;
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -34,11 +35,12 @@ const artistKeyOf = (t: WorldTrackDTO) => worldArtistKey(t.provider, t.artistId,
 const audiusGenre = (key: string) => GENRES.find((g) => g.slug === key)?.name ?? key;
 const daySeed = (userId: string) => [...`${userId}:${Math.floor(Date.now() / DAY)}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
 
-export async function forYou(userId: string, region: string): Promise<ForYouResult> {
-  const cacheKey = `${userId}:${region}`;
+export async function forYou(userId: string, region: string, opts: { audius?: boolean } = {}): Promise<ForYouResult> {
+  const audius = opts.audius ?? true;
+  const cacheKey = `${userId}:${region}:${audius ? "a" : "y"}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.value;
-  const value = await compute(userId, region);
+  const value = await compute(userId, region, audius);
   if (cache.size > 2000) cache.delete(cache.keys().next().value!);
   cache.set(cacheKey, { at: Date.now(), value });
   return value;
@@ -48,9 +50,9 @@ export function invalidateForYou(userId: string) {
   for (const k of cache.keys()) if (k.startsWith(`${userId}:`)) cache.delete(k);
 }
 
-async function compute(userId: string, region: string): Promise<ForYouResult> {
+async function compute(userId: string, region: string, audius: boolean): Promise<ForYouResult> {
   const { rows, artists } = await worldSignals(userId, 90);
-  const follows = await prisma.worldFollow.findMany({ where: { userId }, select: { provider: true, artistId: true } });
+  const follows = await prisma.worldFollow.findMany({ where: { userId, ...(audius ? {} : { provider: "youtube" }) }, select: { provider: true, artistId: true } });
 
   // What the listener plays: song counts, recent songs, artist and genre weights.
   const playCounts = new Map<string, number>();
@@ -86,7 +88,7 @@ async function compute(userId: string, region: string): Promise<ForYouResult> {
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
   const ytTop = topArtists.filter((a) => a.provider === "youtube" && a.artistId).slice(0, 4);
-  const auTop = topArtists.filter((a) => a.provider === "audius" && a.artistId).slice(0, 4);
+  const auTop = audius ? topArtists.filter((a) => a.provider === "audius" && a.artistId).slice(0, 4) : [];
   const shelves = new Map<string, { title: string; href: string | null; list: WorldTrackDTO[] }>();
 
   await Promise.all([
@@ -108,12 +110,16 @@ async function compute(userId: string, region: string): Promise<ForYouResult> {
       shelves.set(a.key, { title: a.name, href: `/world/artist/${a.artistId}`, list: [...flat, ...(own?.popular ?? [])] });
     }),
     // New releases from followed artists.
-    safe(newFromFollowed(userId), []).then((list) => add(list, "followed", (t) => `New from ${t.artist}, who you follow`)),
-    // What's big in their genres and in their country.
-    ...topGenres.map((g) => safe(trending(audiusGenre(g), "week", 30), []).then((list) => add(list, "genre", () => `Trending in ${audiusGenre(g)}`))),
+    safe(newFromFollowed(userId, { audius }), []).then((list) => add(list, "followed", (t) => `New from ${t.artist}, who you follow`)),
+    // What's big in their genres: Audius charts, and YouTube Music genre pages (shared, kept two days).
+    ...(audius ? topGenres.map((g) => safe(trending(audiusGenre(g), "week", 30), []).then((list) => add(list, "genre", () => `Trending in ${audiusGenre(g)}`))) : []),
+    ...[...new Map(topGenres.map((g) => youtubeGenreFor(audiusGenre(g))).filter((g) => !!g).map((g) => [g!.slug, g!])).values()].slice(0, 2).map((g) =>
+      safe(youtubeGenre(g.slug), null).then((r) => add(r?.tracks ?? [], "genre", () => `Popular in ${g.name}`))),
+    // What's big in their country.
     safe(youtubeChart(region), null).then((list) => add(list ?? [], "chart", () => `Popular in ${regionName(region)}`)),
-    // Cold start or Audius-only listeners: the network's weekly chart as a base.
-    rows.length < 5 ? safe(trending(null, "week", 40), []).then((list) => add(list, "chart", () => "Trending on Audius this week")) : Promise.resolve(),
+    // Cold start: the weekly Audius chart, or other countries' YouTube Music charts.
+    rows.length < 5 && audius ? safe(trending(null, "week", 40), []).then((list) => add(list, "chart", () => "Trending on Audius this week")) : Promise.resolve(),
+    ...(rows.length < 5 && !audius ? CHART_REGIONS.filter((r) => r !== region).slice(0, 2).map((r) => safe(youtubeChart(r), null).then((list) => add(list ?? [], "chart", () => `Popular in ${regionName(r)}`))) : []),
   ]);
 
   const seed = daySeed(userId);

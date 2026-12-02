@@ -4,6 +4,7 @@
 // enough for DNA, Vibe ranking and mixes to reflect what someone actually listens to.
 
 import { GENRES } from "../constants";
+import { youtubeGenreFromSlug, type YoutubeGenre } from "../world";
 import type { TrackFeatures } from "./features";
 
 /** [energy, valence, danceability, acousticness, typical BPM] per normalized genre. */
@@ -179,3 +180,21 @@ export const MOOD_GENRES: Record<string, string[]> = {
   focus: ["Lo-Fi", "Ambient"], chill: ["Lo-Fi", "Downtempo"], energetic: ["Electronic", "Pop"], dreamy: ["Ambient", "Downtempo"],
   melancholic: ["Alternative", "R&B/Soul"], uplifting: ["Pop", "House"], night: ["Electronic", "R&B/Soul"], workout: ["Hip-Hop/Rap", "Electronic"],
 };
+
+// Song genres (YouTube topics, Audius genres) → the closest YouTube Music genre page.
+const TO_YOUTUBE: Record<string, string> = {
+  pop: "pop", hyperpop: "pop", disco: "pop", latin: "latin", reggaeton: "reggaeton", moombahton: "reggaeton", dancehall: "reggae",
+  "hip-hop-rap": "hip-hop-rap", trap: "hip-hop-rap", "r-and-b-soul": "r-and-b-soul", soul: "r-and-b-soul", funk: "r-and-b-soul",
+  rock: "rock", punk: "rock", alternative: "alternative", folk: "alternative", acoustic: "alternative", experimental: "alternative",
+  electronic: "electronic", house: "electronic", "deep-house": "electronic", techno: "electronic", trance: "electronic", dubstep: "electronic",
+  "drum-and-bass": "electronic", "future-bass": "electronic", electro: "electronic", synthwave: "electronic",
+  world: "k-pop-and-asia", reggae: "reggae", country: "country", jazz: "jazz", blues: "jazz", classical: "classical", soundtrack: "classical",
+  devotional: "christian", metal: "metal", lofi: "lo-fi", chillhop: "lo-fi", ambient: "lo-fi", downtempo: "lo-fi",
+};
+
+/** The YouTube Music genre page closest to a song genre, or null when none fits. */
+export function youtubeGenreFor(genre: string | null | undefined): YoutubeGenre | null {
+  if (!genre?.trim()) return null;
+  const slug = TO_YOUTUBE[normalizeGenre(genre)];
+  return slug ? youtubeGenreFromSlug(slug) : null;
+}

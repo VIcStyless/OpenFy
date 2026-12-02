@@ -1,11 +1,35 @@
-// World catalog (Audius + optional YouTube charts). Needs internet access to api.audius.co;
-// set E2E_SKIP_EXTERNAL=1 to skip in offline environments.
+// World catalog: YouTube Music by default, Audius when switched on in Settings. Needs internet
+// access (YouTube needs YOUTUBE_API_KEY on the server); set E2E_SKIP_EXTERNAL=1 to skip offline.
 import { expect, test } from "@playwright/test";
-import { expectPlaying, login } from "./helpers";
+import { expectPlaying, login, setAudius } from "./helpers";
 
 test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
 
-test("browse, search and stream the world catalog through the OpenFy engine", async ({ page }) => {
+test("YouTube Music leads the world catalog: country charts, other countries and genre pages", async ({ page }) => {
+  const cfg = await (await page.request.get("/api/v1/external")).json();
+  test.skip(!cfg.youtube, "server has no YOUTUBE_API_KEY");
+  await page.goto("/world");
+  await expect(page.getByRole("heading", { name: "Top songs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Top in / }).first()).toBeVisible();
+  await expect(page.getByText("Independent artists · Audius")).toHaveCount(0);
+
+  await page.getByRole("navigation", { name: "Genres" }).getByRole("link", { name: "Reggaeton" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Reggaeton" })).toBeVisible();
+  await expect(page.locator("[role=listitem]").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Genre radio" }).click();
+  await expect(page.getByRole("complementary", { name: "YouTube player" })).toBeVisible();
+  await expectPlaying(page);
+});
+
+test("Audius can be switched on in Settings; its tracks stream through OpenFy's engine", async ({ page }) => {
+  await login(page);
+  await setAudius(page, null);
+  await page.goto("/settings#sources");
+  const toggle = page.getByRole("switch", { name: "Audius" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+
   await page.goto("/world");
   await expect(page.getByRole("heading", { name: "Trending this week" })).toBeVisible();
 
@@ -36,10 +60,12 @@ test("browse, search and stream the world catalog through the OpenFy engine", as
   await expect(page.locator("header").getByText(/^(Playlist|Album) · Audius$/)).toBeVisible();
   await page.getByRole("button", { name: "Shuffle", exact: true }).click();
   await expectPlaying(page);
+  await setAudius(page, null);
 });
 
 test("save an Audius track to the library", async ({ page }) => {
   await login(page);
+  await setAudius(page, true);
   await page.goto("/world/genre/all");
   const row = page.locator("[role=listitem]").first();
   await expect(row).toBeVisible();
@@ -56,4 +82,5 @@ test("save an Audius track to the library", async ({ page }) => {
   await expectPlaying(page);
   await remove.click();
   await expect(remove).toHaveCount(0);
+  await setAudius(page, null);
 });

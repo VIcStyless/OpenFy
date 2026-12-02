@@ -14,6 +14,7 @@ import { VIZ_MODES } from "@/components/visualizer";
 import { usePlayer } from "@/lib/player";
 import { usePlugins } from "@/lib/plugins";
 import { useMe } from "@/lib/session";
+import { useSources } from "@/lib/sources";
 import { useDialogs } from "@/lib/stores";
 import { toast } from "@/lib/toast";
 
@@ -26,6 +27,25 @@ function Card({ id, title, description, children }: { id: string; title: string;
     </section>
   );
 }
+/** Where music comes from: YouTube Music (main source) and, optionally, Audius. */
+function SourcesCard({ audius, save }: { audius: boolean | null; save: (patch: Partial<UserSettings>) => Promise<void> }) {
+  const src = useSources();
+  return (
+    <Card id="sources" title="Music sources" description="Where OpenFy finds music for you: home, search, recommendations, radio and the world catalog. Saved to your account.">
+      <Row title="YouTube Music" hint={src.youtube ? "The main source: the songs everyone listens to, played in YouTube's official player" : "Not available on this server (it has no YouTube key)"}>
+        <span className="text-sm text-muted">{src.youtube ? "Always on" : "Unavailable"}</span>
+      </Row>
+      {src.mode === "only" ? (
+        <Row title="Audius" hint="Independent artists. It's the world catalog on this server, which has no YouTube key"><span className="text-sm text-muted">On</span></Row>
+      ) : src.canToggle ? (
+        <Row title="Audius" hint="Millions of songs from independent artists, streamed through OpenFy's own player, so the equalizer, crossfade, gapless playback, visualizer and lyrics transcription work with them">
+          <Switch label="Audius" checked={audius ?? src.audius} onChange={(v) => void save({ audius: v })} />
+        </Row>
+      ) : null}
+    </Card>
+  );
+}
+
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div className="min-w-0"><p className="text-sm font-medium">{title}</p>{hint && <p className="text-xs text-muted">{hint}</p>}</div><div className="max-w-full">{children}</div></div>;
 }
@@ -225,7 +245,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 pt-2">
       <PageHeader eyebrow="Preferences" title="Settings" actions={<Button variant="ghost" size="sm" icon={<Keyboard className="size-4" />} onClick={() => openDialog({ shortcuts: true })}>Shortcuts</Button>} />
-      <nav className="no-scrollbar flex gap-2 overflow-x-auto text-sm">{["profile", "playback", "appearance", "privacy", "plugins", "developer", "account"].map((s) => <a key={s} href={`#${s}`} className="shrink-0 rounded-full bg-white/[0.06] px-3 py-1.5 capitalize text-muted hover:text-fg">{s}</a>)}</nav>
+      <nav className="no-scrollbar flex gap-2 overflow-x-auto text-sm">{["profile", "sources", "playback", "appearance", "privacy", "plugins", "developer", "account"].map((s) => <a key={s} href={`#${s}`} className="shrink-0 rounded-full bg-white/[0.06] px-3 py-1.5 capitalize text-muted hover:text-fg">{s}</a>)}</nav>
 
       <Card id="profile" title="Profile">
         <div className="flex items-center gap-4">
@@ -236,6 +256,8 @@ export default function SettingsPage() {
         <Textarea label="Bio" value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} maxLength={280} />
         <div className="flex gap-2"><Button variant="primary" onClick={() => void saveProfile(profile)}>Save profile</Button><Link href={`/u/${me.username}`} className="inline-flex h-10 items-center px-4 text-sm text-muted hover:text-fg">View profile →</Link></div>
       </Card>
+
+      <SourcesCard audius={st.audius} save={saveSettings} />
 
       <Card id="playback" title="Playback" description="Saved to your account and applied on every device.">
         <Row title="Crossfade" hint={st.crossfadeSec ? `${st.crossfadeSec} seconds between songs` : "Off"}><input type="range" min={0} max={12} value={st.crossfadeSec} onChange={(e) => { const v = Number(e.target.value); player.setCrossfade(v); void saveSettings({ crossfadeSec: v }); }} className="w-40 accent-[var(--ofy-accent)]" aria-label="Crossfade" /></Row>

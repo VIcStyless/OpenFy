@@ -14,6 +14,7 @@ import { api, useApi } from "@/lib/api";
 import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
 import { TrackSearchResults } from "@/components/track-search";
 import { useMe } from "@/lib/session";
+import { useSources } from "@/lib/sources";
 import { toast } from "@/lib/toast";
 
 type State = RoomState & { serverTime: number };
@@ -204,10 +205,11 @@ function RoomQueue({ state, me, canControl, emit }: { state: State; me: string; 
 
 function AddTrack({ emit }: { emit: (e: string, p?: Record<string, unknown>) => void }) {
   const [q, setQ] = useState("");
+  const src = useSources();
   return (
     <div className="hairline space-y-3 rounded-3xl bg-card p-4">
       <h3 className="text-sm font-semibold">Add to the room</h3>
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs on YouTube, OpenFy and Audius" aria-label="Search songs to add to room" className="h-10 w-full rounded-xl bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>
+      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={src.audius ? "Search songs on YouTube, OpenFy and Audius" : "Search songs on YouTube Music and OpenFy"} aria-label="Search songs to add to room" className="h-10 w-full rounded-xl bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>
       <TrackSearchResults q={q} onPick={(t) => { emit("queue:add", { trackId: t.ref }); toast.success(`Queued “${t.title}”`); setQ(""); }} />
     </div>
   );

@@ -10,11 +10,12 @@ import { AlbumCard, MediaCard, PlaylistCard, QuickTile, TrackList } from "@/comp
 import { ForYouHome } from "@/components/for-you";
 import { Footer, LogoMark } from "@/components/shell";
 import { Cover, ErrorState, Section, Shelf, Skeleton } from "@/components/ui";
-import { playWorldPlaylist, usePlayWorld, WorldArtistCard, WorldPlaylistCard, WorldTrackCard, WorldTrackList } from "@/components/world";
+import { playWorldPlaylist, usePlayWorld, WorldArtistCard, WorldCharts, WorldPlaylistCard, WorldTrackCard, WorldTrackList, type WorldChart } from "@/components/world";
 import { useApi } from "@/lib/api";
 import { playAlbum, playPlaylist } from "@/lib/actions";
 import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
+import { useSources } from "@/lib/sources";
 
 interface Home {
   greeting: string;
@@ -27,7 +28,7 @@ interface Home {
   yourPlaylists: PlaylistDTO[];
 }
 
-interface WorldHome { trending: WorldTrackDTO[]; underground: WorldTrackDTO[]; playlists: WorldPlaylistDTO[]; artists: WorldArtistDTO[]; youtubeChart: WorldTrackDTO[] | null }
+interface WorldHome { trending: WorldTrackDTO[]; underground: WorldTrackDTO[]; playlists: WorldPlaylistDTO[]; artists: WorldArtistDTO[]; youtubeChart: WorldTrackDTO[] | null; charts: WorldChart[]; audius: boolean }
 
 const visitorRegion = () => {
   try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
@@ -72,7 +73,8 @@ function Spotlight({ list, label, ctx }: { list: WorldTrackDTO[]; label: string;
 
 function FollowedShelf() {
   const { me } = useMe();
-  const { data } = useApi<{ items: WorldTrackDTO[] }>(me ? "world/new" : null);
+  const src = useSources();
+  const { data } = useApi<{ items: WorldTrackDTO[] }>(me && src.ready ? `world/new?${src.param}` : null);
   if (!data?.items.length) return null;
   return (
     <Section title="New from artists you follow" href="/world">
@@ -86,7 +88,8 @@ export default function HomePage() {
   const { data, error, mutate } = useApi<Home>("home");
   const [region, setRegion] = useState<string | null>(null);
   useEffect(() => setRegion(visitorRegion()), []);
-  const { data: world } = useApi<WorldHome>(region ? `world/home?region=${region}` : null);
+  const src = useSources();
+  const { data: world } = useApi<WorldHome>(region && src.ready ? `world/home?region=${region}&${src.param}` : null);
   // YouTube Music's chart leads when the server has a YouTube key; Audius otherwise.
   const yt = world?.youtubeChart?.length ? world.youtubeChart : null;
   const top = yt ?? world?.trending ?? [];
@@ -124,7 +127,7 @@ export default function HomePage() {
           </motion.div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Welcome to OpenFy</p>
           <h2 className="mt-2 max-w-xl text-2xl font-black sm:text-3xl">Music belongs to everyone. So does the platform.</h2>
-          <p className="mt-2 max-w-xl text-sm text-muted">The songs everyone is listening to on YouTube Music, millions more from independent artists, and your own files, in one free, open-source player. Create a free account for playlists, stats, your Musical DNA and listening rooms.</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">The songs everyone is listening to on YouTube Music{src.audius ? ", millions more from independent artists" : ""} and your own files, in one free, open-source player. Create a free account for playlists, stats, your Musical DNA and listening rooms.</p>
           <div className="mt-5 flex gap-2">
             <Link href="/register" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Get started</Link>
             <Link href="/world" className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold text-fg hover:bg-white/5">Explore first</Link>
@@ -147,7 +150,9 @@ export default function HomePage() {
         </Section>
       )}
 
-      {yt && world && world.trending.length > 0 && (
+      {world && world.charts.length > 0 && <WorldCharts charts={world.charts.slice(0, 3)} />}
+
+      {yt && world && world.audius && world.trending.length > 0 && (
         <Section title="Independent artists" subtitle="Trending on Audius" href="/world/genre/all">
           <Shelf>{world.trending.slice(0, 20).map((t, i) => <WorldTrackCard key={t.id} list={world.trending} index={i} context={{ type: "world-chart", id: "trending", label: "Trending on Audius", href: "/world" }} />)}</Shelf>
         </Section>

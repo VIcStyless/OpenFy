@@ -11,6 +11,7 @@ import { WorldTrackList } from "@/components/world";
 import { playAlbum, playPlaylist } from "@/lib/actions";
 import { useApi } from "@/lib/api";
 import { usePlayer } from "@/lib/player";
+import { useSources } from "@/lib/sources";
 
 interface Results { tracks: TrackDTO[]; artists: ArtistDTO[]; albums: AlbumDTO[]; playlists: PlaylistDTO[]; users: PublicUserDTO[] }
 type Tab = "all" | "tracks" | "artists" | "albums" | "playlists" | "users";
@@ -86,11 +87,14 @@ function SearchResults() {
   const [tab, setTab] = useState<Tab>("all");
   const { data, isLoading } = useApi<Results>(q ? `search?q=${encodeURIComponent(q)}&type=${tab}` : null);
   const playDTOs = usePlayer((s) => s.playDTOs);
-  // The world catalog is searched alongside, on the "All" tab: Audius (free) live while typing,
-  // YouTube Music (100 quota units per search) only once the query has settled.
+  // The world catalog is searched alongside, on the "All" tab: YouTube Music (about 100 searches a
+  // day for the whole server) only once the query has settled; Audius, when the listener has it
+  // on, live while typing (it has no daily limit).
+  const src = useSources();
   const settled = useSettled(q, 1200);
-  const world = useApi<{ tracks: WorldTrackDTO[] }>(q.length >= 2 && tab === "all" ? `world/search?q=${encodeURIComponent(q)}&youtube=0` : null);
-  const yt = useApi<{ youtube: WorldTrackDTO[] | null }>(settled.length >= 3 && settled === q && tab === "all" ? `world/search?q=${encodeURIComponent(settled)}&audius=0` : null);
+  const world = useApi<{ tracks: WorldTrackDTO[] }>(src.audius && q.length >= 2 && tab === "all" ? `world/search?q=${encodeURIComponent(q)}&youtube=0&audius=1` : null);
+  const yt = useApi<{ youtube: WorldTrackDTO[] | null; youtubeAvailable: boolean }>(settled.length >= 3 && settled === q && tab === "all" ? `world/search?q=${encodeURIComponent(settled)}&audius=0` : null);
+  const ytLimited = settled === q && !!yt.data && !yt.data.youtube?.length && !yt.data.youtubeAvailable;
   useEffect(() => { if (settled === q) rememberSearch(settled); }, [settled, q]);
   const ytTracks = settled === q ? yt.data?.youtube?.slice(0, 8) ?? [] : [];
   const worldTracks = world.data?.tracks.slice(0, 6) ?? [];
@@ -113,6 +117,7 @@ function SearchResults() {
           <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "all", label: "All" }, { id: "tracks", label: "Songs" }, { id: "artists", label: "Artists" }, { id: "albums", label: "Albums" }, { id: "playlists", label: "Playlists" }, { id: "users", label: "People" }]} />
           {isLoading && !data && <Skeleton className="h-64" />}
           {data && Object.values(data).every((v) => !v.length) && !worldTracks.length && !ytTracks.length && !world.isLoading && settled === q && !yt.isLoading && <Empty icon={<SearchIcon className="size-5" />} title={`No results for “${q}”`}>Check the spelling, or try a genre or mood like “synthwave” or “focus”.</Empty>}
+          {tab === "all" && ytLimited && <p className="rounded-xl bg-white/[0.04] p-3 text-sm text-muted">Today&apos;s YouTube searches on this server are used up, so new YouTube songs can&apos;t be searched until tomorrow. Songs searched recently, charts, genres and artist pages still work.</p>}
           {tab === "all" && ytTracks.length > 0 && (
             <Section title="Songs" subtitle="YouTube Music" action={<Link href={`/world?q=${encodeURIComponent(q)}`} className="shrink-0 text-xs font-semibold text-muted hover:text-fg">Show all</Link>}>
               <WorldTrackList tracks={ytTracks} context={{ type: "world-search", id: `yt:${q}`, label: `“${q}”`, href: `/world?q=${encodeURIComponent(q)}` }} />

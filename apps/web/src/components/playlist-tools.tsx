@@ -7,6 +7,7 @@ import { Download, FileUp, History, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, useApi } from "@/lib/api";
+import { useSources } from "@/lib/sources";
 import { toast } from "@/lib/toast";
 import { Badge, Button, Dialog, Input, Skeleton, Textarea } from "./ui";
 
@@ -73,11 +74,12 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const src = useSources();
   const reset = () => { setTitle(""); setContent(""); setResult(null); };
   const run = async () => {
     setBusy(true);
     try {
-      setResult(await api<ImportResult>("playlists/import", { body: { content, ...(title.trim() ? { title: title.trim() } : {}) } }));
+      setResult(await api<ImportResult>(`playlists/import?${src.param}`, { body: { content, ...(title.trim() ? { title: title.trim() } : {}) } }));
     } catch (e) { toast.error(e); } finally { setBusy(false); }
   };
   const loadFile = async (f: File | undefined) => {
@@ -109,7 +111,9 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" icon={<FileUp className="size-4" />} onClick={() => file.current?.click()}>Choose file</Button>
             <input ref={file} type="file" accept=".m3u,.m3u8,.csv,.txt,.json,text/plain,text/csv,application/json,audio/x-mpegurl" className="hidden" onChange={(e) => void loadFile(e.target.files?.[0])} />
-            <span className="text-xs text-muted">Songs are matched with OpenFy, Audius and YouTube Music. Links from other services can&apos;t be read.</span>
+            <span className="text-xs text-muted">{src.audius
+              ? "Songs are matched with OpenFy, Audius and YouTube Music. Links from other services can't be read."
+              : "Songs are matched with OpenFy and YouTube Music. YouTube allows this server a limited number of searches per day, so each import looks up at most 15 songs by name (links are always added). Links from other services can't be read."}</span>
           </div>
           <Button type="submit" variant="primary" className="w-full" loading={busy} disabled={!content.trim()}>{busy ? "Matching songs…" : "Import"}</Button>
         </form>

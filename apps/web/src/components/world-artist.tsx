@@ -46,7 +46,7 @@ export function WorldArtistView({ provider, id }: { provider: "audius" | "youtub
         <motion.div whileTap={{ scale: 0.94 }}>
           <Button variant={follow.following ? "outline" : "primary"} onClick={follow.toggle}>{follow.following ? "Following" : "Follow"}</Button>
         </motion.div>
-        {!yt && <Button variant="ghost" icon={<Radio className="size-4" />} onClick={() => void startRadio({ type: "world-artist", id: a.id, label: `${a.name} Radio` })}>Artist radio</Button>}
+        <Button variant="ghost" icon={<Radio className="size-4" />} onClick={() => void startRadio({ type: yt ? "world-ytartist" : "world-artist", id: a.id, label: `${a.name} Radio` })}>Artist radio</Button>
         <a href={a.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted ring-1 ring-white/15 transition hover:text-fg hover:ring-white/30">
           Open on {yt ? "YouTube Music" : "Audius"} <ExternalLink className="size-3.5" />
         </a>

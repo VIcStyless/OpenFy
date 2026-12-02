@@ -6,11 +6,12 @@
 // open LRCLIB database through the OpenFy server (local files only when the listener opts in).
 
 import { activeLineIndex, lyricsFromText, type LyricLine, type LyricsDTO } from "@openfy/shared";
-import { Crosshair, Minus, Music2, Plus, RotateCcw } from "lucide-react";
+import { Crosshair, Minus, Music2, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { api, ApiError } from "@/lib/api";
 import { isExternal, usePlayer, type PlayerTrack } from "@/lib/player";
+import { canTranscribe, deleteTranscript, loadTranscript, TRANSCRIBE_LANGUAGES, useTranscription } from "@/lib/transcribe";
 import { Button, Skeleton, Switch, cn } from "./ui";
 
 const LOCAL_LOOKUP_KEY = "ofy-lyrics-local-lookup";
@@ -68,11 +69,14 @@ export function useLyrics(track: PlayerTrack | null) {
   const key = track ? ["lyrics", track.source, track.id, track.source === "local" && localLookup ? "online" : ""] : null;
   const swr = useSWR<Result>(key, async () => {
     const t = track!;
+    let res: Result;
     if (t.source === "local") {
       const own = await embeddedLyrics(t).catch(() => null);
-      if (own || !localLookup) return { lyrics: own, lookup: localLookup };
-    }
-    return api<Result>(lookupPath(t));
+      res = own || !localLookup ? { lyrics: own, lookup: localLookup } : await api<Result>(lookupPath(t));
+    } else res = await api<Result>(lookupPath(t));
+    // No lyrics anywhere: a transcription made earlier on this device, if any.
+    const saved = !res.lyrics && canTranscribe(t) ? loadTranscript(t.id) : null;
+    return saved ? { ...res, lyrics: { source: "transcription", synced: saved.lines, plain: saved.lines.map((l) => l.text).join("\n"), instrumental: false, durationSec: t.durationMs / 1000 } } : res;
   }, { revalidateOnFocus: false, shouldRetryOnError: false, keepPreviousData: false });
   return { ...swr, localLookup, setLocalLookup };
 }
@@ -103,6 +107,7 @@ const ATTRIBUTION: Record<LyricsDTO["source"], React.ReactNode> = {
   openfy: "Lyrics provided by the artist",
   file: "Lyrics from the file's tags",
   lrclib: <>Lyrics from <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-fg hover:underline">LRCLIB</a>, an open lyrics database</>,
+  transcription: "Transcribed automatically on this device: it may contain mistakes",
 };
 
 export function LyricsView({ track, variant = "panel", className }: { track: PlayerTrack | null; variant?: "panel" | "stage"; className?: string }) {
@@ -132,13 +137,15 @@ export function LyricsView({ track, variant = "panel", className }: { track: Pla
             <Switch checked={localLookup} onChange={setLocalLookup} label="Look up lyrics for local files online" />
           </div>
         )}
+        {canTranscribe(track) ? <TranscribePanel track={track} onDone={() => void mutate()} />
+          : (track.source === "youtube" || track.source === "audius") && <p className="text-xs">AI transcription works for your local files and songs uploaded to OpenFy. {track.source === "youtube" ? "YouTube doesn't let apps use its audio." : "Audius streams can't be read by OpenFy's pages."}</p>}
       </div>
     );
   }
   if (lyrics.instrumental) {
     return <div className={cn("flex items-center gap-2 p-2 text-base font-semibold text-muted", className)}><Music2 className="size-5" />Instrumental</div>;
   }
-  return <LyricsBody key={track.key} track={track} lyrics={lyrics} variant={variant} className={className} />;
+  return <LyricsBody key={track.key} track={track} lyrics={lyrics} variant={variant} className={className} onRemoveTranscript={() => { deleteTranscript(track.id); void mutate(); }} />;
 }
 
 function LyricsSkeleton({ variant }: { variant: "panel" | "stage" }) {
@@ -150,7 +157,7 @@ function LyricsSkeleton({ variant }: { variant: "panel" | "stage" }) {
   );
 }
 
-function LyricsBody({ track, lyrics, variant, className }: { track: PlayerTrack; lyrics: LyricsDTO; variant: "panel" | "stage"; className?: string }) {
+function LyricsBody({ track, lyrics, variant, className, onRemoveTranscript }: { track: PlayerTrack; lyrics: LyricsDTO; variant: "panel" | "stage"; className?: string; onRemoveTranscript?: () => void }) {
   const seek = usePlayer((s) => s.seek);
   const external = isExternal(track);
   const trackSec = track.durationMs / 1000;
@@ -234,7 +241,12 @@ function LyricsBody({ track, lyrics, variant, className }: { track: PlayerTrack;
         </button>
       )}
       <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px] text-muted", stage && "mx-auto w-full max-w-2xl")}>
-        <span>{ATTRIBUTION[lyrics.source]}</span>
+        <span className="inline-flex items-center gap-1.5">
+          {ATTRIBUTION[lyrics.source]}
+          {lyrics.source === "transcription" && onRemoveTranscript && (
+            <button className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-white/10 hover:text-fg" onClick={() => { if (confirm("Remove this transcription from this device?")) onRemoveTranscript(); }}><Trash2 className="size-3" />Remove</button>
+          )}
+        </span>
         {timed && (
           <span className="inline-flex items-center gap-1" aria-label="Lyrics timing">
             <button className="grid size-6 place-items-center rounded-full hover:bg-white/10 hover:text-fg" aria-label="Show lyrics earlier" onClick={() => changeOffset(offset + 500)}><Minus className="size-3" /></button>
@@ -248,6 +260,87 @@ function LyricsBody({ track, lyrics, variant, className }: { track: PlayerTrack;
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The current and next lines of timed lyrics, for small spaces (the phone player strip). Shows
+ * `fallback` when the song has no timed lyrics that fit this recording.
+ */
+export function LyricsTicker({ track, className, fallback = null }: { track: PlayerTrack | null; className?: string; fallback?: React.ReactNode }) {
+  const { data } = useLyrics(track);
+  const lyrics = data?.lyrics ?? null;
+  const trackSec = (track?.durationMs ?? 0) / 1000;
+  const fits = !!lyrics?.synced && (!lyrics.durationSec || trackSec <= 0 || Math.abs(trackSec - lyrics.durationSec) <= 3);
+  const lines = fits ? lyrics!.synced! : null;
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(track ? Number(readLocal(offsetKey(track.id))) || 0 : 0), [track]);
+  const [active, setActive] = useState(-1);
+  usePlaybackFrames(
+    useCallback((ms: number) => {
+      if (!lines) return;
+      const i = activeLineIndex(lines, ms + offset);
+      setActive((prev) => (prev === i ? prev : i));
+    }, [lines, offset]),
+    isExternal(track),
+  );
+  if (!track || !lines) return <>{fallback}</>;
+  const now = lines[active]?.text.trim();
+  const next = lines.slice(active + 1).find((l) => l.text.trim())?.text.trim();
+  return (
+    <div className={cn("space-y-1", className)} aria-live="off">
+      <p key={active} className="line-clamp-3 animate-rise text-[15px] font-bold leading-snug">{now || "♪"}</p>
+      {next && <p className="line-clamp-2 text-sm leading-snug text-muted">{next}</p>}
+    </div>
+  );
+}
+
+/** Lyrics transcription with a speech model on the listener's device (local files, OpenFy uploads). */
+function TranscribePanel({ track, onDone }: { track: PlayerTrack; onDone: () => void }) {
+  const job = useTranscription();
+  const [language, setLanguage] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const mine = job.trackId === track.id;
+  const running = job.status === "preparing" || job.status === "loading" || job.status === "transcribing";
+  useEffect(() => { if (mine && job.status === "done") onDone(); }, [mine, job.status, onDone]);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  const pct = job.total ? Math.min(100, Math.round((job.loaded / job.total) * 100)) : 0;
+  const elapsed = Math.max(0, Math.round((now - job.startedAt) / 1000));
+  return (
+    <div className="space-y-3 rounded-xl bg-white/[0.04] p-3">
+      <div className="flex gap-2.5">
+        <Wand2 className="mt-0.5 size-4 shrink-0 text-accent" />
+        <div className="space-y-1">
+          <p className="font-semibold text-fg">Transcribe the lyrics with AI</p>
+          <p className="text-xs">A speech-recognition model (Whisper) runs on your device, so the audio never leaves it. The model downloads once from Hugging Face (about 80–200 MB). It can take a few minutes, and the result may contain mistakes. It&apos;s kept on this device.</p>
+        </div>
+      </div>
+      {mine && running ? (
+        <div className="space-y-2" role="status">
+          <p className="text-xs tabular-nums">
+            {job.status === "preparing" ? "Reading the audio…" : job.status === "loading" ? (job.total ? `Downloading the model… ${pct}%` : "Loading the model…") : `Listening to the song… ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
+          </p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div className={cn("h-full rounded-full bg-accent transition-[width] duration-300", job.status !== "loading" && "w-1/3 animate-pulse")} style={job.status === "loading" ? { width: `${pct}%` } : undefined} />
+          </div>
+          <Button size="sm" variant="ghost" onClick={job.cancel}>Cancel</Button>
+        </div>
+      ) : running ? (
+        <p className="text-xs">Another song is being transcribed. Wait for it to finish, or open it and cancel.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Language of the song" value={language} onChange={(e) => setLanguage(e.target.value)} className="h-8 rounded-lg bg-white/[0.06] px-2 text-xs ring-1 ring-line [&>option]:bg-surface">
+            {TRANSCRIBE_LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
+          <Button size="sm" variant="secondary" icon={<Wand2 className="size-4" />} onClick={() => void job.start(track, language)}>Transcribe</Button>
+        </div>
+      )}
+      {mine && job.status === "error" && <p className="text-xs text-danger">{job.error}</p>}
     </div>
   );
 }

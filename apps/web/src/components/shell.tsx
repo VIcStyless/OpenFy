@@ -15,6 +15,8 @@ import { usePlayer } from "@/lib/player";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Menu } from "./music";
+import { useAssistantInfo } from "./assistant";
+import { EmbedTile } from "./embed-dock";
 import { ImportDialog } from "./playlist-tools";
 import { InstallAppButton } from "./pwa";
 import { Cover, IconButton, cn } from "./ui";
@@ -174,6 +176,7 @@ export function Sidebar() {
           <NavItem href="/premium" label="Premium" icon={Crown} />
         </div>
       </div>
+      <EmbedTile />
     </aside>
   );
 }
@@ -272,6 +275,7 @@ export function TopBar() {
             {me.permissions.includes("admin:access") || me.permissions.includes("uploads:create") ? (
               <Link href="/admin" className="hidden h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted hover:bg-white/5 hover:text-fg md:inline-flex"><Shield className="size-3.5" />{me.permissions.includes("admin:access") ? "Admin" : "Studio"}</Link>
             ) : null}
+            <AssistantButton />
             <Notifications />
             <Menu
               label="Account"
@@ -334,4 +338,19 @@ export function Footer() {
 
 export function MainScroll({ children }: { children: ReactNode }) {
   return <main id="main" className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>;
+}
+
+/** Opens the music assistant: the side panel on large screens, its page elsewhere. Only when the server offers it. */
+function AssistantButton() {
+  const info = useAssistantInfo();
+  const router = useRouter();
+  const path = usePathname();
+  const panel = usePlayer((s) => s.panel);
+  const setPanel = usePlayer((s) => s.setPanel);
+  if (!info.data?.enabled) return null;
+  const open = () => {
+    if (path !== "/assistant" && window.matchMedia("(min-width: 1280px)").matches) setPanel("assistant");
+    else router.push("/assistant");
+  };
+  return <IconButton label="Assistant" size="sm" active={panel === "assistant" || path === "/assistant"} onClick={open}><Sparkles className="size-4" /></IconButton>;
 }

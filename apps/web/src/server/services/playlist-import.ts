@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Playlist import: exact references (OpenFy JSON, YouTube/Audius links, OpenFy stream URLs) are
-// verified; "Artist - Title" lines are matched against the OpenFy catalog, then Audius, then —
-// within the server's YouTube search budget — YouTube Music. Unmatched lines are reported back.
+// verified; "Artist - Title" lines are matched against the OpenFy catalog, then Audius (when the
+// listener has it on), then — within the server's YouTube search budget — YouTube Music.
+// Unmatched lines are reported back.
 import "server-only";
 import { prisma } from "@openfy/database";
 import { lyricsQueryTitle, parsePlaylistImport, primaryArtist, type ImportLine, type WorldTrackDTO } from "@openfy/shared";
@@ -30,7 +31,7 @@ async function pool<T, R>(items: T[], size: number, fn: (t: T, i: number) => Pro
   return out;
 }
 
-export async function importPlaylist(userId: string, content: string, title: string | undefined, allowYoutubeSearch: () => boolean) {
+export async function importPlaylist(userId: string, content: string, title: string | undefined, allowYoutubeSearch: () => boolean, opts: { audius?: boolean } = {}) {
   let parsed;
   try {
     parsed = parsePlaylistImport(content, 500);
@@ -62,7 +63,8 @@ export async function importPlaylist(userId: string, content: string, title: str
           });
           if (own) return { trackId: own.id };
           const q = [line.artist, line.title].filter(Boolean).join(" ").slice(0, 120);
-          const audius = (await audiusSearch(q).catch(() => ({ tracks: [] as WorldTrackDTO[] }))).tracks.find((t) => sameSong(t.title, t.artist, line));
+          // Audius is unlimited, so it goes before YouTube's scarce searches when the listener has it on.
+          const audius = opts.audius === false ? null : (await audiusSearch(q).catch(() => ({ tracks: [] as WorldTrackDTO[] }))).tracks.find((t) => sameSong(t.title, t.artist, line));
           if (audius) return { worldTrackId: (await upsertWorld([{ provider: "audius", id: audius.id }]))[0]! };
           if (ytSearches < MAX_YOUTUBE_SEARCHES && youtubeSearchAvailable()) {
             ytSearches++;

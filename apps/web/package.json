@@ -11,6 +11,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
     "@openfy/audio-engine": "workspace:^",
     "@openfy/database": "workspace:^",
     "@openfy/plugins": "workspace:^",

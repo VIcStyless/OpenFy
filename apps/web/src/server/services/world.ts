@@ -6,9 +6,10 @@
 // Only metadata passes through this server, and responses are cached to be gentle on both APIs.
 import "server-only";
 import { prisma, type WorldTrack } from "@openfy/database";
-import { cleanMusicTitle, youtubeTopicGenre, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO } from "@openfy/shared";
+import { cleanMusicTitle, youtubeGenreFor, youtubeGenreFromSlug, youtubeTopicGenre, type WorldArtistDTO, type WorldPlaylistDTO, type WorldTrackDTO, type YoutubeGenre } from "@openfy/shared";
 import { env } from "../env";
 import { ApiError, notFound } from "../http";
+import { diskGet, diskSet } from "./disk-cache";
 import { resolveExternal } from "./external";
 
 const AUDIUS = "https://api.audius.co/v1";
@@ -16,14 +17,35 @@ const APP = "OpenFy";
 
 // ── tiny TTL cache ───────────────────────────────────────────────
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
-/** `fn` may call `degraded()` when part of the answer failed: that result is kept for 1 minute only. */
-async function cached<T>(key: string, ttlSec: number, fn: (degraded: () => void) => Promise<T>): Promise<T> {
+const remember = (key: string, value: unknown, ttlMs: number) => {
+  if (cache.size > 800) cache.delete(cache.keys().next().value!);
+  cache.set(key, { at: Date.now(), ttl: ttlMs, value });
+};
+
+/** A fresh cached answer (memory, then disk), or null. */
+async function peek<T>(key: string): Promise<T | null> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
+  const disk = await diskGet<T>(key);
+  if (!disk) return null;
+  remember(key, disk.value, disk.expiresAt - Date.now());
+  return disk.value;
+}
+
+/**
+ * `fn` may call `degraded()` when part of the answer failed: that result is kept for 1 minute only.
+ * With `persist`, complete answers are also kept on disk (for calls YouTube limits per day).
+ */
+async function cached<T>(key: string, ttlSec: number, fn: (degraded: () => void) => Promise<T>, opts: { persist?: boolean } = {}): Promise<T> {
+  const known = opts.persist ? await peek<T>(key) : null;
+  if (known !== null) return known;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
   let partial = false;
   const value = await fn(() => { partial = true; });
-  if (cache.size > 800) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: Date.now(), ttl: (partial ? Math.min(60, ttlSec) : ttlSec) * 1000, value });
+  const ttlMs = (partial ? Math.min(60, ttlSec) : ttlSec) * 1000;
+  remember(key, value, ttlMs);
+  if (opts.persist && !partial) await diskSet(key, value, ttlMs);
   return value;
 }
 
@@ -267,28 +289,78 @@ export async function youtubeChart(region: string): Promise<WorldTrackDTO[] | nu
   });
 }
 
-// Search costs 100 units: keep a daily budget so charts, songs and artist pages keep working.
+// YouTube allows about 100 searches a day per project (its own quota bucket, reset at midnight
+// Pacific time). Keep a budget below that, counted across restarts, so searching stays possible
+// all day; charts, songs and artist pages use the regular quota and keep working regardless.
 const SEARCH_BUDGET = Number(process.env.YOUTUBE_SEARCHES_PER_DAY) || 80;
+const quotaDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 let budget = { day: "", used: 0 };
-export const youtubeSearchAvailable = () => {
-  const day = new Date().toISOString().slice(0, 10);
+const budgetLoaded = diskGet<{ day: string; used: number }>("yt-search-budget").then((saved) => {
+  if (saved && saved.value.day === quotaDay()) budget = { day: saved.value.day, used: Math.max(saved.value.used, budget.day === saved.value.day ? budget.used : 0) };
+});
+const currentBudget = () => {
+  const day = quotaDay();
   if (budget.day !== day) budget = { day, used: 0 };
-  return !!env.youtubeApiKey && budget.used < SEARCH_BUDGET;
+  return budget;
 };
+export const youtubeSearchAvailable = () => !!env.youtubeApiKey && currentBudget().used < SEARCH_BUDGET;
+/** New YouTube searches this server can still make today. */
+export const youtubeSearchesLeft = () => (env.youtubeApiKey ? Math.max(0, SEARCH_BUDGET - currentBudget().used) : 0);
+async function spendSearch() {
+  const b = currentBudget();
+  b.used++;
+  await diskSet("yt-search-budget", b, 2 * 86_400_000);
+}
 
-/** YouTube songs for a query (search + details, cached 6 h). Empty when the budget is spent. */
+/** YouTube songs for a query (search + details, kept 24 h). Empty when the daily budget is spent. */
 export async function youtubeSearch(q: string, allowNew: () => boolean = () => true): Promise<WorldTrackDTO[]> {
   const query = q.trim().slice(0, 120);
   const key = `yt-search:${query.toLowerCase()}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < hit.ttl) return hit.value as WorldTrackDTO[];
+  const known = await peek<WorldTrackDTO[]>(key);
+  if (known) return known;
+  await budgetLoaded.catch(() => undefined);
   if (!youtubeSearchAvailable() || !allowNew()) return [];
-  budget.used++;
-  return cached(key, 6 * 3600, async () => {
+  await spendSearch();
+  return cached(key, 24 * 3600, async () => {
     const data = await yt<{ items?: { id?: { videoId?: string } }[] }>("search", { part: "id", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "25", q: query });
     return videos((data.items ?? []).map((i) => i.id?.videoId ?? ""));
-  });
+  }, { persist: true });
 }
+
+/**
+ * Popular recent music for a YouTube Music genre: the most-viewed music videos of the last four
+ * months for YouTube's official topic (or a few words). One search, kept for two days and shared
+ * by everyone. `limited` = today's search budget is spent and nothing is cached yet.
+ */
+export async function youtubeGenre(slug: string): Promise<{ genre: YoutubeGenre; tracks: WorldTrackDTO[]; limited: boolean }> {
+  const genre = youtubeGenreFromSlug(slug);
+  if (!genre) throw notFound("Genre");
+  if (!env.youtubeApiKey) throw new ApiError(501, "YouTube isn't configured on this server.", "not_configured");
+  const key = `yt-genre:${genre.slug}`;
+  const known = await peek<WorldTrackDTO[]>(key);
+  if (known) return { genre, tracks: known, limited: false };
+  await budgetLoaded.catch(() => undefined);
+  if (!youtubeSearchAvailable()) return { genre, tracks: [], limited: true };
+  await spendSearch();
+  const since = new Date(Date.now() - 120 * 86_400_000);
+  since.setUTCHours(0, 0, 0, 0);
+  const tracks = await cached(key, 2 * 86_400, async (degraded) => {
+    try {
+      const data = await yt<{ items?: { id?: { videoId?: string } }[] }>("search", {
+        part: "id", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "50", order: "viewCount",
+        publishedAfter: since.toISOString(), ...(genre.topicId ? { topicId: genre.topicId } : { q: genre.q ?? genre.name }),
+      });
+      return (await videos((data.items ?? []).map((i) => i.id?.videoId ?? ""), true)).filter((t) => t.durationMs <= 12 * 60_000);
+    } catch {
+      degraded();
+      return [];
+    }
+  }, { persist: true });
+  return { genre, tracks, limited: false };
+}
+
+/** Countries whose YouTube Music charts are offered next to the visitor's own (1 unit each, cached 1 h). */
+export const CHART_REGIONS = ["US", "GB", "MX", "BR", "KR", "JP", "FR", "CO"] as const;
 
 /** A YouTube channel as an artist page: popular and latest music uploads (about 3 units, cached 1 h). */
 export async function youtubeArtist(channelId: string) {
@@ -392,6 +464,53 @@ export async function radio(type: "track" | "artist" | "genre" | "youtube", id: 
     const chart = (await youtubeChart(id)) ?? [];
     return seededShuffle(chart, hash(`yt:${id}:${round}`)).filter((t) => !exclude.has(t.id)).slice(0, 25);
   }
+  return audiusRadio(type, id, round, exclude);
+}
+
+/**
+ * An endless YouTube Music station from a song, an artist (channel) or a genre. YouTube has no
+ * "related songs" API any more, so each round mixes the artist's own uploads, the genre's popular
+ * songs and the listener's country chart (1 song in 3 from each when available), minus `exclude`.
+ */
+export async function youtubeRadio(type: "song" | "artist" | "genre", id: string, region: string, round: number, exclude: Set<string>): Promise<WorldTrackDTO[]> {
+  let seed: WorldTrackDTO | null = null;
+  let channel: string | null = null;
+  let genre: YoutubeGenre | null = null;
+  if (type === "song") {
+    seed = await verifyWorld("youtube", id);
+    channel = seed.artistId;
+    genre = youtubeGenreFor(seed.genre);
+  } else if (type === "artist") {
+    channel = id;
+  } else {
+    genre = youtubeGenreFromSlug(id);
+    if (!genre) throw notFound("Genre");
+  }
+  const [own, byGenre, chart] = await Promise.all([
+    channel ? youtubeArtist(channel).then((a) => [...a.popular, ...a.latest]).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+    genre ? youtubeGenre(genre.slug).then((g) => g.tracks).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+    youtubeChart(region).then((c) => c ?? []).catch(() => [] as WorldTrackDTO[]),
+  ]);
+  if (type === "artist" && !genre) {
+    const counts = new Map<string, number>();
+    for (const t of own) if (t.genre) counts.set(t.genre, (counts.get(t.genre) ?? 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const g = youtubeGenreFor(top);
+    if (g) byGenre.push(...await youtubeGenre(g.slug).then((x) => x.tracks).catch(() => [] as WorldTrackDTO[]));
+  }
+  const fresh = (list: WorldTrackDTO[], salt: string) =>
+    seededShuffle(list.filter((t) => !exclude.has(t.id) && t.id !== seed?.id && t.durationMs <= 12 * 60_000), hash(`${salt}:${type}:${id}:${round}`));
+  const pools = [fresh(own, "own"), fresh(byGenre, "genre"), fresh(chart, "chart")];
+  const out: WorldTrackDTO[] = seed && round === 0 ? [seed] : [];
+  const seen = new Set(out.map((t) => t.id));
+  for (let turn = 0; out.length < 25 && pools.some((p) => p.length); turn++) {
+    const next = pools[turn % 3]!.shift();
+    if (next && !seen.has(next.id)) { seen.add(next.id); out.push(next); }
+  }
+  return out;
+}
+
+async function audiusRadio(type: "track" | "artist" | "genre", id: string, round: number, exclude: Set<string>): Promise<WorldTrackDTO[]> {
   let genre: string | null = null;
   let artistId: string | null = null;
   let seed: WorldTrackDTO | null = null;
@@ -424,9 +543,9 @@ export async function radio(type: "track" | "artist" | "genre" | "youtube", id: 
   return out;
 }
 
-/** Latest tracks from the Audius artists a user follows (newest artists first). */
-export async function newFromFollowed(userId: string): Promise<WorldTrackDTO[]> {
-  const follows = await prisma.worldFollow.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 30 });
+/** Latest songs from the world-catalog artists a user follows (newest follows first). */
+export async function newFromFollowed(userId: string, opts: { audius?: boolean } = {}): Promise<WorldTrackDTO[]> {
+  const follows = await prisma.worldFollow.findMany({ where: { userId, ...(opts.audius === false ? { provider: "youtube" } : {}) }, orderBy: { createdAt: "desc" }, take: 30 });
   const lists = await Promise.all(follows.map((f) =>
     (f.provider === "youtube" ? (env.youtubeApiKey ? youtubeArtist(f.artistId) : Promise.reject(new Error("no key"))) : artist(f.artistId))
       .then((a) => a.latest.slice(0, 4))

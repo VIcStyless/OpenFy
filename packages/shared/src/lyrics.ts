@@ -11,7 +11,8 @@ export interface LyricLine {
 
 export interface LyricsDTO {
   /** "openfy": entered by the artist; "lrclib": the open LRCLIB database; "file": embedded in a local file's tags. */
-  source: "openfy" | "lrclib" | "file";
+  /** "transcription": made on the listener's device by a speech-recognition model (may contain mistakes). */
+  source: "openfy" | "lrclib" | "file" | "transcription";
   /** Timestamped lines, when the source has them. */
   synced: LyricLine[] | null;
   /** Plain text (always present when `synced` is, unless the song is instrumental). */
@@ -101,4 +102,45 @@ export function lyricsQueryTitle(title: string): string {
 export function primaryArtist(artist: string): string {
   const first = artist.split(/\s*(?:,|;|&|\+|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*/i)[0]?.trim();
   return first || artist.trim();
+}
+
+// ── automatic transcription ──────────────────────────────────────────────
+
+/** A piece of speech-recognition output (Whisper via transformers.js): seconds from the start. */
+export interface TranscriptChunk { timestamp: [number, number | null]; text: string }
+
+// What speech models write over instrumental passages or invent at the end of a recording.
+const NOISE = [
+  /^[\s♪♫🎵🎶.,…\-–—*~]*$/u,
+  /^[\s(\[]*(m[uú]sica|music|instrumental|applause|aplausos|risas|laughter|silence|silencio|intro|outro|coro|chorus|inaudible)[\s)\]]*[.!]?$/iu,
+  /subt[ií]tulos|amara\.org|subtitles by|thanks? for watching|gracias por ver|suscr[ií]bete|subscribe to/iu,
+];
+const clean = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s♪♫🎵🎶]+|[\s♪♫🎵🎶]+$/gu, "").trim();
+
+/**
+ * Timed lyric lines from speech-recognition chunks: drops noise markers and invented credits,
+ * splits long chunks at sentence ends, and collapses a line repeated more than twice in a row
+ * (a common loop on sustained notes). Lines keep their chunk's start time.
+ */
+export function transcriptToLines(chunks: readonly TranscriptChunk[]): LyricLine[] {
+  const out: LyricLine[] = [];
+  let repeats = 0;
+  for (const c of chunks) {
+    const start = c.timestamp?.[0];
+    if (typeof start !== "number" || !Number.isFinite(start) || start < 0) continue;
+    const end = typeof c.timestamp[1] === "number" ? c.timestamp[1] : null;
+    const text = clean(c.text ?? "");
+    if (!text || NOISE.some((r) => r.test(text))) continue;
+    // Long chunks: one line per sentence, spread over the chunk's time.
+    const parts = text.length > 70 ? text.split(/(?<=[.!?¡¿…])\s+/).map(clean).filter(Boolean) : [text];
+    const span = end !== null && end > start ? end - start : 0;
+    parts.forEach((part, i) => {
+      const prev = out.at(-1);
+      if (prev && prev.text.toLowerCase() === part.toLowerCase()) {
+        if (++repeats >= 2) return;
+      } else repeats = 0;
+      out.push({ timeMs: Math.round((start + (span * i) / parts.length) * 1000), text: part });
+    });
+  }
+  return out.sort((a, b) => a.timeMs - b.timeMs);
 }

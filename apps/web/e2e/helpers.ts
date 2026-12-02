@@ -20,3 +20,10 @@ export async function expectPlaying(page: Page) {
   const t0 = await elapsed(page);
   await expect.poll(() => elapsed(page), { timeout: 15_000 }).toBeGreaterThan(t0 + 1);
 }
+
+/** Switches Audius on or off for the signed-in account (null = the server's default). */
+export async function setAudius(page: Page, value: boolean | null) {
+  const origin = new URL(page.url()).origin;
+  const res = await page.request.patch("/api/v1/me/settings", { data: { audius: value }, headers: { Origin: origin } });
+  expect(res.ok()).toBe(true);
+}

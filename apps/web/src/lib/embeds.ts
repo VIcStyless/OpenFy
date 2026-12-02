@@ -138,7 +138,9 @@ class EmbedController {
         this.yt = new YT.Player(mount, {
           host: "https://www.youtube-nocookie.com",
           width: "100%", height: "100%", videoId,
-          playerVars: { autoplay: opts.autoplay ? 1 : 0, playsinline: 1, rel: 0, start: Math.floor(opts.startAt ?? 0) },
+          // OpenFy's player bar controls playback: YouTube's own controls, keyboard shortcuts and
+          // annotations are off (documented player parameters). The video itself stays visible.
+          playerVars: { autoplay: opts.autoplay ? 1 : 0, playsinline: 1, rel: 0, controls: 0, disablekb: 1, iv_load_policy: 3, start: Math.floor(opts.startAt ?? 0) },
           events: {
             onReady: () => { this.applyVolume(); if (!opts.autoplay) this.handlers?.state("paused"); ready(); },
             onStateChange: (e: { data: number }) => this.onYouTubeState(e.data),

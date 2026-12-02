@@ -3,11 +3,11 @@
 import "server-only";
 import { prisma } from "@openfy/database";
 import {
-  GENRES, MOOD_GENRES, computeTasteProfile, evaluateSmartPlaylist, orderMix, parseVibe, primaryArtist, radioStation, rankByVibe, recommendForProfile, worldTrackFeatures,
+  GENRES, MOOD_GENRES, computeTasteProfile, evaluateSmartPlaylist, orderMix, parseVibe, primaryArtist, radioStation, rankByVibe, recommendForProfile, worldTrackFeatures, youtubeGenreFor,
   type EnergyCurve, type ListenSignal, type WorldTrackDTO, type RadioSeed, type SmartPlaylistRules, type TasteProfile, type TrackFeatures,
 } from "@openfy/shared";
 import { catalogFeatures } from "./features";
-import { search as worldSearch, trending as trendingWorld, youtubeSearch, youtubeSearchAvailable } from "./world";
+import { search as worldSearch, trending as trendingWorld, youtubeGenre, youtubeSearch, youtubeSearchAvailable } from "./world";
 
 const DAY = 86_400_000;
 
@@ -110,15 +110,19 @@ export async function mix(trackIds: string[], curve: EnergyCurve) {
  * within the server's budget) plus the charts of the genres the text mentions, ranked by how well
  * their genre fits the mood, tempo and energy described. At most two songs per artist.
  */
-export async function vibeWorld(text: string, allowYoutubeSearch: () => boolean, limit = 30) {
+export async function vibeWorld(text: string, allowYoutubeSearch: () => boolean, limit = 30, opts: { audius?: boolean } = {}) {
   const v = parseVibe(text);
   const q = text.trim().slice(0, 120);
+  const audius = opts.audius ?? true;
   // Genres named in the text, then genres that usually fit the moods it describes.
   const genres = [...new Set([...v.genres.map((g) => GENRES.find((x) => x.slug === g)?.name ?? g), ...v.moods.flatMap((m) => MOOD_GENRES[m] ?? [])])].slice(0, 3);
-  const [audiusHits, ytHits, ...charts] = await Promise.all([
-    q.length >= 2 ? worldSearch(q).then((r) => r.tracks).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+  // YouTube Music genre charts (one search each, shared and kept two days): the best-fitting one.
+  const ytGenre = genres.map((g) => youtubeGenreFor(g)).find(Boolean);
+  const [audiusHits, ytHits, ytChart, ...charts] = await Promise.all([
+    audius && q.length >= 2 ? worldSearch(q).then((r) => r.tracks).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
     q.length >= 2 && youtubeSearchAvailable() ? youtubeSearch(q, allowYoutubeSearch).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
-    ...genres.map((g) => trendingWorld(g, "month", 40).catch(() => [] as WorldTrackDTO[])),
+    ytGenre && youtubeSearchAvailable() ? youtubeGenre(ytGenre.slug).then((g) => g.tracks).catch(() => [] as WorldTrackDTO[]) : Promise.resolve([] as WorldTrackDTO[]),
+    ...(audius ? genres.map((g) => trendingWorld(g, "month", 40).catch(() => [] as WorldTrackDTO[])) : []),
   ]);
   const pool = new Map<string, { t: WorldTrackDTO; bonus: number }>();
   // Songs, not hour-long DJ mixes or compilations.
@@ -130,6 +134,7 @@ export async function vibeWorld(text: string, allowYoutubeSearch: () => boolean,
   });
   put(ytHits ?? [], 1.6);
   put(audiusHits, 1.2);
+  put(ytChart, 0.7);
   for (const c of charts) put(c, 0.6);
   const feats = [...pool.entries()].map(([key, { t }]) => worldTrackFeatures({ key, artistKey: `${t.provider}:${t.artistId ?? t.artist}`, genre: t.genre, durationMs: t.durationMs, bpm: t.bpm, plays: t.plays }));
   const fit = new Map(rankByVibe(feats, v, feats.length).map((r) => [r.trackId, r.score]));

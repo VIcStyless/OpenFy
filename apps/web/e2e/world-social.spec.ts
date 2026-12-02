@@ -52,13 +52,16 @@ test("YouTube Music songs play in OpenFy's player, with the video as the artwork
   await page.locator("[role=listitem] button[aria-label^='Play ']").first().click();
   const dock = page.getByRole("complementary", { name: "YouTube player" });
   await expect(dock).toBeVisible();
-  await expect(dock.getByRole("button", { name: "Pause song" })).toBeVisible();
+  // As small as YouTube allows (at least 200 × 200), without YouTube's own controls: OpenFy's
+  // player bar controls it.
+  await expect(dock.locator("iframe[src*='controls=0']")).toBeAttached();
+  await expect.poll(async () => (await dock.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(200);
+  expect((await dock.boundingBox())!.width).toBeGreaterThanOrEqual(200);
   await expectPlaying(page);
 
-  await dock.getByRole("link", { name: "Expand" }).click();
+  await page.getByRole("link", { name: "Expand" }).click();
   await page.waitForURL(/now-playing/);
   await expect.poll(async () => (await dock.boundingBox())?.width ?? 0, { timeout: 10_000 }).toBeGreaterThan(500);
-  await expect(dock.getByRole("button", { name: "Pause song" })).toHaveCount(0);
   await expectPlaying(page);
 
   // The artist links to a YouTube artist page.

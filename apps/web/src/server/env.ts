@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Server-only configuration. Never import this from client components.
 import "server-only";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 function num(v: string | undefined, d: number) {
   const n = Number(v);
@@ -27,4 +29,23 @@ export const env = {
   youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
   /** Where lyrics for songs without artist-provided lyrics come from: "lrclib" (default) or "none". */
   lyricsProvider: (process.env.LYRICS_PROVIDER === "none" ? "none" : "lrclib") as "lrclib" | "none",
+  /**
+   * Audius (independent artists) next to YouTube Music: "optional" (default: off unless a listener
+   * turns it on in Settings), "on" (on unless they turn it off) or "off" (not offered). Without a
+   * YouTube key Audius is always on, since it's then the only world-catalog source.
+   */
+  audiusMode: (process.env.AUDIUS === "on" || process.env.AUDIUS === "off" ? process.env.AUDIUS : "optional") as "optional" | "on" | "off",
+  /** Keeps limited provider answers (YouTube searches, genre charts) and the daily search count across restarts. */
+  cacheDir: process.env.CACHE_DIR || join(tmpdir(), "openfy-cache"),
+  /**
+   * Optional music assistant built on Claude (Anthropic API). On when ANTHROPIC_API_KEY is set,
+   * unless AI_ASSISTANT=off. Messages are capped per listener and for the whole server per day.
+   */
+  ai: {
+    enabled: process.env.AI_ASSISTANT !== "off" && !!process.env.ANTHROPIC_API_KEY,
+    model: process.env.AI_MODEL || "claude-opus-5-5",
+    effort: (["low", "medium", "high", "xhigh", "max"].includes(process.env.AI_EFFORT ?? "") ? process.env.AI_EFFORT : "medium") as "low" | "medium" | "high" | "xhigh" | "max",
+    perUserPerDay: num(process.env.AI_MESSAGES_PER_USER_PER_DAY, 20),
+    perDay: num(process.env.AI_MESSAGES_PER_DAY, 300),
+  },
 };

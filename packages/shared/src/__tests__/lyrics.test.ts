@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeLineIndex, isSyncedLrc, lrcToPlain, lyricsFromText, lyricsQueryTitle, parseLrc, primaryArtist } from "../lyrics";
+import { activeLineIndex, isSyncedLrc, lrcToPlain, lyricsFromText, lyricsQueryTitle, parseLrc, primaryArtist, transcriptToLines } from "../lyrics";
 
 describe("parseLrc", () => {
   it("parses timestamps with 2- and 3-digit fractions and skips metadata", () => {
@@ -68,5 +68,32 @@ describe("lookup clean-up", () => {
     expect(primaryArtist("Simon & Garfunkel")).toBe("Simon");
     expect(primaryArtist("Lil Nas X")).toBe("Lil Nas X");
     expect(primaryArtist("Florence and the Machine")).toBe("Florence and the Machine");
+  });
+});
+
+describe("transcriptToLines", () => {
+  it("keeps timed lines and drops noise and invented credits", () => {
+    const lines = transcriptToLines([
+      { timestamp: [0, 4.2], text: " [Música]" },
+      { timestamp: [4.2, 8], text: " Hoy te vi pasar" },
+      { timestamp: [8, 9], text: " ♪ ♪" },
+      { timestamp: [9, 12.5], text: " y no supe qué decir" },
+      { timestamp: [200, null], text: " Subtítulos realizados por la comunidad de Amara.org" },
+    ]);
+    expect(lines).toEqual([{ timeMs: 4200, text: "Hoy te vi pasar" }, { timeMs: 9000, text: "y no supe qué decir" }]);
+  });
+
+  it("collapses a line repeated more than twice in a row", () => {
+    const lines = transcriptToLines([0, 2, 4, 6, 8].map((t) => ({ timestamp: [t, t + 2] as [number, number], text: "oh oh oh" })));
+    expect(lines.map((l) => l.timeMs)).toEqual([0, 2000]);
+  });
+
+  it("splits long chunks at sentence ends across the chunk's time", () => {
+    const lines = transcriptToLines([{ timestamp: [10, 20], text: "Esta noche no quiero dormir. Quiero bailar contigo hasta que salga el sol!" }]);
+    expect(lines).toEqual([{ timeMs: 10000, text: "Esta noche no quiero dormir." }, { timeMs: 15000, text: "Quiero bailar contigo hasta que salga el sol!" }]);
+  });
+
+  it("ignores chunks without a valid start", () => {
+    expect(transcriptToLines([{ timestamp: [Number.NaN, 2], text: "hola" }, { timestamp: [-1, 2], text: "adiós" }])).toEqual([]);
   });
 });

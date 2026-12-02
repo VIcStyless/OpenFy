@@ -1,12 +1,15 @@
 // World catalog: mixed playlists, artist follows, radio and stats. Needs internet access to
 // api.audius.co; set E2E_SKIP_EXTERNAL=1 to skip offline.
 import { expect, test } from "@playwright/test";
-import { expectPlaying, login } from "./helpers";
+import { expectPlaying, login, setAudius } from "./helpers";
 
 test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
+// These flows use Audius (charts, artists, genre radio): switched on for the test account, then back.
+test.afterEach(async ({ page }) => { await setAudius(page, null).catch(() => undefined); });
 
 test("add world tracks to a playlist, play it, and see the listen in stats", async ({ page }) => {
   await login(page);
+  await setAudius(page, true);
   await page.goto("/world/genre/all");
   const row = page.locator("[role=listitem]").first();
   await expect(row).toBeVisible();
@@ -53,6 +56,7 @@ test("add world tracks to a playlist, play it, and see the listen in stats", asy
 
 test("follow an Audius artist, see their new tracks, and start radios", async ({ page }) => {
   await login(page);
+  await setAudius(page, true);
   await page.goto("/world?q=deadmau5");
   await page.locator("a[href^='/world/artist/']").filter({ hasText: "deadmau5" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "deadmau5" })).toBeVisible();

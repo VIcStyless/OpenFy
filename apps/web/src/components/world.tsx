@@ -8,7 +8,7 @@ import Link from "next/link";
 import { ProviderDot } from "@/components/embed-dock";
 import { EqBars, MediaCard, Menu, PlayFab } from "@/components/music";
 import { useWorldTrackMenu } from "@/components/world-menu";
-import { Cover, IconButton, cn } from "@/components/ui";
+import { Cover, IconButton, Section, Shelf, cn } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { fromWorld, usePlayer, type PlayContext } from "@/lib/player";
 import { useMe, useRequireAuth } from "@/lib/session";
@@ -207,5 +207,27 @@ export function PlayAll({ tracks, context, className }: { tracks: WorldTrackDTO[
       playing={active && status === "playing"}
       onClick={() => (active ? toggle() : playTracks(tracks.map(fromWorld), 0, context))}
     />
+  );
+}
+
+export interface WorldChart { region: string; tracks: WorldTrackDTO[] }
+
+const chartRegionName = (r: string) => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(r) ?? r; } catch { return r; }
+};
+
+/** Other countries' YouTube Music charts, one shelf each. */
+export function WorldCharts({ charts, limit = 20 }: { charts: WorldChart[]; limit?: number }) {
+  return (
+    <>
+      {charts.map((c) => {
+        const ctx = { type: "world-chart", id: `youtube:${c.region}`, label: `Top songs · ${chartRegionName(c.region)}`, href: "/world" };
+        return (
+          <Section key={c.region} title={`Top in ${chartRegionName(c.region)}`} subtitle="YouTube Music" action={<PlayAll tracks={c.tracks} context={ctx} className="!size-11" />}>
+            <Shelf>{c.tracks.slice(0, limit).map((t, i) => <WorldTrackCard key={t.id} list={c.tracks} index={i} context={ctx} />)}</Shelf>
+          </Section>
+        );
+      })}
+    </>
   );
 }

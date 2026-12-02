@@ -144,6 +144,8 @@ export interface UserSettings {
   customTheme: ThemeDef | null;
   /** Named equalizer settings saved by the user. */
   eqProfiles: { name: string; gains: number[] }[];
+  /** Include Audius (independent artists) alongside YouTube Music; null = the server's default. */
+  audius: boolean | null;
 }
 
 export const THEME_TOKENS = ["bg", "surface", "card", "elevated", "line", "fg", "muted", "accent", "accent-2", "accent-fg", "danger", "success", "glow", "ink"] as const;
@@ -176,6 +178,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   density: "default",
   customTheme: null,
   eqProfiles: [],
+  audius: null,
 };
 
 // ── Smart playlists ─────────────────────────────────────────────

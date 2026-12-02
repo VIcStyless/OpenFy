@@ -21,7 +21,7 @@ export function useWorldTrackMenu(t: WorldTrackDTO, extra: MenuItem[] = []): Men
     { label: "Play next", icon: <ListStart />, onClick: () => { addToQueue([fromWorld(t)], "next"); toast.info(`"${t.title}" will play next`); } },
     { label: "Add to queue", icon: <ListEnd />, onClick: () => { addToQueue([fromWorld(t)]); toast.info("Added to queue"); } },
     { label: "Add to playlist", icon: <ListPlus />, onClick: guard(() => open({ addToPlaylist: [`world:${t.provider}:${t.id}`] }), "Sign in to build playlists") },
-    { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: "world-track", id: t.id, label: `${t.title} Radio` }), hidden: t.provider !== "audius" },
+    { label: "Start track radio", icon: <Radio />, onClick: () => void startRadio({ type: t.provider === "youtube" ? "world-ytsong" : "world-track", id: t.id, label: `${t.title} Radio` }) },
     { label: "Go to artist", icon: <User />, onClick: () => router.push(worldArtistHref(t)!), hidden: !t.artistId },
     ...extra,
     { label: `Open on ${PROVIDER_LABEL[t.provider]}`, icon: <ExternalLink />, onClick: () => window.open(t.url, "_blank", "noopener,noreferrer") },

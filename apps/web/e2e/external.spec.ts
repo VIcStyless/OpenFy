@@ -1,7 +1,7 @@
 // YouTube / SoundCloud through the official embedded players. Needs internet access to
 // youtube.com and soundcloud.com; set E2E_SKIP_EXTERNAL=1 to skip in offline environments.
 import { expect, test } from "@playwright/test";
-import { elapsed, expectPlaying, login } from "./helpers";
+import { elapsed, expectPlaying, login, setAudius } from "./helpers";
 
 test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
 
@@ -47,8 +47,10 @@ test("play YouTube and SoundCloud links in the queue, save them, switch back to 
   await expect(page.getByRole("button", { name: "Remove Flickermood" })).toHaveCount(0);
 
   // Back to the OpenFy audio engine (an Audius track from the world catalog): the dock hides.
+  await setAudius(page, true);
   await page.goto("/world/genre/all");
   await page.locator("[role=listitem] button[aria-label^='Play ']").first().click();
   await expect(page.getByRole("complementary", { name: /player$/ })).toHaveCount(0);
   await expectPlaying(page);
+  await setAudius(page, null);
 });

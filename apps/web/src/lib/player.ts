@@ -34,13 +34,18 @@ export interface PlayerTrack {
 
 export type Repeat = "off" | "all" | "one";
 export interface PlayContext { type: string; id?: string; label: string; href?: string }
-export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna" | "world-track" | "world-artist" | "world-genre" | "world-youtube"; id: string; label: string };
+export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna" | "world-track" | "world-artist" | "world-genre" | "world-youtube" | "world-ytsong" | "world-ytartist" | "world-ytgenre"; id: string; label: string };
+
+const visitorRegion = () => {
+  try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
+};
 
 /** Fetches a round of a radio station (OpenFy catalog or world catalog). */
 async function radioRound(seed: RadioSeed, round: number, exclude: string[]): Promise<PlayerTrack[]> {
   if (seed.type.startsWith("world-")) {
     const ex = exclude.filter((id) => /^(audius|youtube):/.test(id)).map((id) => id.slice(id.indexOf(":") + 1)).slice(-80).join(",");
-    const { items } = await api<{ items: WorldTrackDTO[] }>(`world/radio?type=${seed.type.slice(6)}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${ex}`);
+    const region = seed.type.startsWith("world-yt") ? `&region=${visitorRegion()}` : "";
+    const { items } = await api<{ items: WorldTrackDTO[] }>(`world/radio?type=${seed.type.slice(6)}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${ex}${region}`);
     return items.map(fromWorld);
   }
   const { items } = await api<{ items: TrackDTO[] }>(`recommendations/radio?type=${seed.type}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${exclude.join(",")}`);
@@ -114,7 +119,7 @@ interface PlayerState {
   privateSession: boolean;
   context: PlayContext | null;
   radio: (RadioSeed & { round: number }) | null;
-  panel: "queue" | "lyrics" | "details" | null;
+  panel: "queue" | "lyrics" | "details" | "assistant" | null;
   sessionHistory: PlayerTrack[];
   error: string | null;
   loggedIn: boolean;
@@ -450,11 +455,10 @@ export const usePlayer = create<PlayerState>()(
         } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "catalog") {
           const last = s.queue[s.index]!;
           void get().startRadio({ type: "track", id: last.id, label: `${last.title} Radio` }).then(() => undefined);
-        } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "youtube") {
-          // Keep going with the visitor's top songs on YouTube Music.
-          let region = "US";
-          try { region = new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { /* default */ }
-          void get().startRadio({ type: "world-youtube", id: region, label: "Top songs radio" }).then(() => undefined);
+        } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "youtube" && s.queue[s.index]?.externalId) {
+          // Keep going with more from the artist, the song's genre and the visitor's top songs.
+          const last = s.queue[s.index]!;
+          void get().startRadio({ type: "world-ytsong", id: last.externalId!, label: `${last.title} Radio` }).then(() => undefined);
         } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "audius" && s.queue[s.index]?.externalId) {
           // Keep the music going with similar tracks from the world catalog.
           const last = s.queue[s.index]!;
@@ -554,7 +558,7 @@ export const usePlayer = create<PlayerState>()(
 
       startRadio: async (seed) => {
         try {
-          const items = await radioRound(seed, 0, seed.type === "track" ? [seed.id] : seed.type === "world-track" ? [`audius:${seed.id}`] : []);
+          const items = await radioRound(seed, 0, seed.type === "track" ? [seed.id] : seed.type === "world-track" ? [`audius:${seed.id}`] : seed.type === "world-ytsong" ? [`youtube:${seed.id}`] : []);
           if (!items.length) { toast.info("No tracks found for this station yet."); return; }
           get().playTracks(items, 0, { type: "radio", id: seed.id, label: seed.label, href: seed.type.startsWith("world-") ? "/world" : "/radio" });
           set({ radio: { ...seed, round: 0 } });

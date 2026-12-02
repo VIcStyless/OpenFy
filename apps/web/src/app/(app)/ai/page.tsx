@@ -15,6 +15,7 @@ import { PlayAll, WorldTrackList } from "@/components/world";
 import { api, tzOffset, useApi } from "@/lib/api";
 import { usePlayer } from "@/lib/player";
 import { useMe, useRequireAuth } from "@/lib/session";
+import { useSources } from "@/lib/sources";
 import { toast } from "@/lib/toast";
 
 interface DnaResp { profile: { totalListens: number; confidence: number; genres: { key: string; weight: number }[]; moods: { key: string; weight: number }[]; energy: number; valence: number; danceability: number; acousticness: number; tempo: number; avgBpm: number | null; diversity: number; discovery: number; peakHour: number | null; archetype: { name: string; description: string }; traits: string[] }; topArtists: { id: string; name: string; href: string | null; imageUrl: string; weight: number }[] }
@@ -94,9 +95,10 @@ function VibeSection() {
   const router = useRouter();
   const guard = useRequireAuth();
   const playDTOs = usePlayer((s) => s.playDTOs);
+  const src = useSources();
   const run = async (text = q) => {
     setBusy(true);
-    try { setResult(await api(`recommendations/vibe?q=${encodeURIComponent(text)}`)); } catch (e) { toast.error(e); } finally { setBusy(false); }
+    try { setResult(await api(`recommendations/vibe?q=${encodeURIComponent(text)}&${src.param}`)); } catch (e) { toast.error(e); } finally { setBusy(false); }
   };
   const save = guard(async () => {
     if (!result) return;
@@ -121,7 +123,7 @@ function VibeSection() {
               <div className="flex flex-wrap items-center gap-2">
                 <PlayAll tracks={result.world} context={{ type: "vibe", id: q, label: result.vibe.title, href: "/ai" }} />
                 <SaveAsPlaylist title={result.vibe.title} description={`Generated from: “${q}”`} tracks={result.world} />
-                <span className="text-xs text-muted">YouTube Music and Audius</span>
+                <span className="text-xs text-muted">{src.label}</span>
               </div>
               <WorldTrackList tracks={result.world} context={{ type: "vibe", id: q, label: result.vibe.title, href: "/ai" }} numbered showGenre />
             </div>

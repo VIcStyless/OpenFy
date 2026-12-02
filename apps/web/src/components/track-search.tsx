@@ -1,13 +1,14 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
-// One search box over every catalog (YouTube songs first, then OpenFy uploads and Audius),
-// used to pick songs for Listening Rooms and Battles.
+// One search box over every catalog (YouTube songs first, then OpenFy uploads and — when the
+// listener has it on — Audius), used to pick songs for Listening Rooms and Battles.
 
 import type { AnyTrackDTO, TrackDTO, WorldTrackDTO } from "@openfy/shared";
 import { useEffect, useState } from "react";
 import { ProviderDot } from "@/components/embed-dock";
 import { Cover, Skeleton } from "@/components/ui";
 import { useApi } from "@/lib/api";
+import { useSources } from "@/lib/sources";
 
 export interface PickedTrack {
   /** What the API expects: an OpenFy track id, or "youtube:<id>" / "audius:<id>". */
@@ -28,13 +29,15 @@ export function useAnyTrackSearch(q: string) {
   const [settled, setSettled] = useState("");
   useEffect(() => {
     const a = setTimeout(() => setD(q.trim()), 300);
-    // YouTube searches cost 100 quota units each: only once typing has paused.
+    // YouTube allows about 100 searches a day per server: only once typing has paused.
     const b = setTimeout(() => setSettled(q.trim()), 1000);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [q]);
   const ok = d.length >= 2;
   const catalog = useApi<{ tracks: TrackDTO[] }>(ok ? `search?type=tracks&q=${encodeURIComponent(d)}` : null);
-  const world = useApi<{ tracks: WorldTrackDTO[] }>(ok ? `world/search?q=${encodeURIComponent(d)}&youtube=0` : null);
+  const src = useSources();
+  // Audius (no daily limit) live while typing when the listener has it on.
+  const world = useApi<{ tracks: WorldTrackDTO[] }>(ok && src.audius ? `world/search?q=${encodeURIComponent(d)}&youtube=0&audius=1` : null);
   const ytReady = settled.length >= 3 && settled === d;
   const yt = useApi<{ youtube: WorldTrackDTO[] | null }>(ytReady ? `world/search?q=${encodeURIComponent(settled)}&audius=0` : null);
   const items: PickedTrack[] = [

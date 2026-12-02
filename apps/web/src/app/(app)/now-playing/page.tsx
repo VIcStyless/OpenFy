@@ -110,7 +110,7 @@ function NowPlayingInner() {
           {lyricsOn && !desktop && <LyricsView track={track} variant="stage" className="h-[46vh] w-full" />}
           {isExternal(track) && (
             <p className="max-w-md text-center text-xs text-muted">
-              {yt ? "YouTube Music songs play through YouTube's official player, shown above." : `Playing in ${PROVIDER_LABEL[track.source]}'s player (bottom right).`} The visualizer, equalizer and crossfade work with OpenFy uploads, Audius and your local files.
+              {yt ? "YouTube Music songs play through YouTube's official player, shown above." : `Playing in ${PROVIDER_LABEL[track.source]}'s player (at the bottom of the sidebar, or above the player bar on phones).`} The visualizer, equalizer and crossfade work with OpenFy uploads, Audius and your local files.
             </p>
           )}
           <div className="flex w-full max-w-xl items-center gap-4">

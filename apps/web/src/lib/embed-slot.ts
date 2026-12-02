@@ -3,8 +3,8 @@
 // Places where the official YouTube/SoundCloud player should appear. The iframe itself never moves
 // in the DOM (moving it would reload it); the dock just positions itself over the active place:
 //   slot   — offered by a page, e.g. Now Playing shows the video where the cover art would be;
-//   desk   — the player column the app layout reserves on large screens;
-//   mobile — the strip the app layout reserves above the player bar on small screens.
+//   desk   — the tile the sidebar reserves on large screens (240 × 200);
+//   mobile — the 200 × 200 place the layout reserves above the player bar on small screens.
 // The layout reserves real space, so the player never covers the page.
 import { create } from "zustand";
 

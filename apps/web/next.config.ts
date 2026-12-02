@@ -18,15 +18,23 @@ const embedFrames = "https://www.youtube-nocookie.com https://www.youtube.com ht
 // (operators run their own domains), so images and media allow any HTTPS origin. Neither can
 // execute code; scripts, frames and API calls stay restricted.
 const embedImages = "https:";
+// On-device lyrics transcription (src/workers/transcribe.worker.ts), loaded only when a listener
+// starts one: transformers.js and ONNX Runtime's WebAssembly build from exact, pinned jsDelivr paths
+// (keep the versions in sync with the worker), and the speech model's files from Hugging Face.
+// 'wasm-unsafe-eval' lets scripts compile WebAssembly; it doesn't allow eval() of JavaScript.
+// ONNX Runtime imports its loader through a blob: URL, hence blob: in script-src (scripts already
+// allow 'unsafe-inline', so this adds no new way to run injected code).
+const transcribeCode = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/ https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/";
+const transcribeModels = "https://huggingface.co https://*.hf.co";
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${embedScripts}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:${dev ? " 'unsafe-eval'" : ""} ${embedScripts} ${transcribeCode}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${embedImages}`,
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${realtime} ${realtimeWs}${dev ? " ws: http://localhost:*" : ""}`,
+  `connect-src 'self' ${realtime} ${realtimeWs} ${transcribeCode} ${transcribeModels}${dev ? " ws: http://localhost:*" : ""}`,
   `frame-src 'self' about: ${embedFrames}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
