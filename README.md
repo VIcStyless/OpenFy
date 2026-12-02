@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/VIcStyless/OpenFy/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.2.0"><img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-A973FC"></a>
+  <a href="https://github.com/VIcStyless/OpenFy/releases/tag/v1.3.0"><img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-A973FC"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-A78BFA"></a>
   <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-12121A">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6">

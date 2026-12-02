@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-02
 
 ### New
 - **YouTube Music first; Audius optional.** YouTube Music is now the source of the world catalog, home, search, Daily Mix, Vibe, radio, rooms, battles and playlist import. Audius (independent artists) is off by default and one switch away in **Settings → Music sources**; servers choose the default with `AUDIUS=optional|on|off`. Without a YouTube key Audius stays on, as the only source.

@@ -149,7 +149,7 @@ Asked for in the brief but not done in this pass (each needs its own design and 
 - Local library: tag editing, folder organisation, relocating missing files, library backups.
 - Automatic BPM/key analysis for uploads; email verification and password reset (needs SMTP); offline playback of streamed music.
 
-## 7. Round 2 (after v1.2.0, branch `next/youtube-first`)
+## 7. Round 2 (after v1.2.0, branch `next/youtube-first`, released as **v1.3.0** on 2026-12-02)
 Asked for by the owner after 1.2.0: all music from YouTube with Audius optional, the YouTube player hidden behind OpenFy's own player, an AI assistant that "helps with many things", AI transcription of songs for lyrics, and a proxy so restricted networks can't block music.
 
 | # | Request | Outcome |
