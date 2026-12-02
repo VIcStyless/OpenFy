@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { CustomizeDialog } from "./mods";
+import { reportClientError } from "@/lib/report-error";
 import type { PlaylistDTO, ThemeDef } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Info, Plus, Puzzle, XCircle } from "lucide-react";
@@ -243,6 +244,14 @@ function SettingsSync() {
     applyAppearance(resolveAppearance(selectedTheme(s, themes.items), s.accent, s.density));
     document.documentElement.classList.toggle("reduce-motion", !!me?.settings.reduceMotion);
   }, [me, loading, themes]);
+  useEffect(() => {
+    // Uncaught errors and rejected promises go to the admin error log (message and path only).
+    const onError = (e: ErrorEvent) => reportClientError(e.error ?? e.message, "error");
+    const onRejection = (e: PromiseRejectionEvent) => reportClientError(e.reason, "rejection");
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => { window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); };
+  }, []);
   useEffect(() => {
     startPlugins();
     if (!("mediaSession" in navigator)) return;
