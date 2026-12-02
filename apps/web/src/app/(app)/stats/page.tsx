@@ -5,6 +5,7 @@ import { BarChart3, Gift } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Columns, ShareBars } from "@/components/charts";
+import { ListeningTimeline } from "@/components/timeline";
 import { Cover, Empty, PageHeader, Skeleton, Tabs } from "@/components/ui";
 import { tzOffset, useApi } from "@/lib/api";
 import { fromDTO, fromWorld, usePlayer } from "@/lib/player";
@@ -43,6 +44,7 @@ export default function StatsPage() {
             <Tile label="Longest streak" value={`${s.longestStreakDays} days`} sub="in a row" />
             <Tile label="Peak hour" value={s.peakHour != null ? `${String(s.peakHour).padStart(2, "0")}:00` : "—"} sub={s.busiestDay ? `Busiest day ${new Date(s.busiestDay.date).toLocaleDateString("en", { month: "short", day: "numeric" })}` : undefined} />
           </div>
+          <ListeningTimeline />
           <div className="hairline rounded-3xl bg-card p-5">
             <h2 className="mb-4 text-sm font-semibold">Minutes per day</h2>
             <Columns caption="Minutes listened per day" height={170} data={daily.map((d) => ({ label: new Date(d.date + "T00:00:00Z").toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }), value: Math.round(d.ms / 60000), display: `${Math.round(d.ms / 60000)} min · ${d.plays} plays` }))} xTicks={(_, i) => (i % Math.ceil(daily.length / 6) === 0 ? new Date(daily[i]!.date + "T00:00:00Z").toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }) : null)} />

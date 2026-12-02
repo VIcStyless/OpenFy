@@ -3,12 +3,13 @@
 // OpenFy Wrapped — a story-style summary for the week, month or year.
 import { GENRES, formatMinutes, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageDown, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Cover, Empty, Skeleton, Tabs } from "@/components/ui";
 import { tzOffset, useApi } from "@/lib/api";
 import { useMe } from "@/lib/session";
+import { drawRecapCard, shareRecapCard } from "@/lib/recap-card";
 import { toast } from "@/lib/toast";
 
 interface Wrapped {
@@ -34,6 +35,18 @@ export default function WrappedPage() {
     { bg: "from-emerald-500 to-teal-800", body: <><p className="text-lg opacity-80">You explored</p><p className="mt-4 text-7xl font-black">{w.uniqueTracks}</p><p className="text-xl">different songs by {w.uniqueArtists} artists</p><p className="mt-6 text-lg">{w.discoveries} were brand-new discoveries{genre ? `, mostly ${genre}` : ""}.</p></> },
     { bg: "from-violet-600 to-slate-900", body: <><p className="text-lg opacity-80">Your listening personality</p><p className="mt-4 text-5xl font-black sm:text-6xl">{w.persona.name}</p><p className="mt-3 text-xl opacity-90">{w.persona.blurb}</p><p className="mt-8 text-sm opacity-70">Longest streak: {w.longestStreakDays} days · Peak hour: {w.peakHour ?? "—"}:00</p></> },
   ] : [];
+  const card = async () => {
+    if (!w) return;
+    try {
+      const blob = await drawRecapCard({
+        label: w.label, minutes: Math.round(w.totalMs / 60000), plays: w.plays, topArtist: w.topArtists[0]?.name ?? null,
+        topTracks: w.topTracks.map((t) => ({ title: t.track?.title ?? t.world?.title ?? "", artist: t.track?.artist.name ?? t.world?.artist ?? "" })).filter((t) => t.title),
+        genre, persona: w.persona.name, discoveries: w.discoveries, streak: w.longestStreakDays, host: location.host,
+      });
+      const how = await shareRecapCard(blob, `openfy-${period}-recap.png`);
+      toast.success(how === "shared" ? "Shared" : "Recap card saved");
+    } catch (e) { toast.error(e); }
+  };
   const share = async () => {
     if (!w) return;
     const text = `My OpenFy Wrapped (${w.label}): ${formatMinutes(w.totalMs)} of music, top artist ${w.topArtists[0]?.name ?? "—"}, I'm "${w.persona.name}". 🎧`;
@@ -63,6 +76,7 @@ export default function WrappedPage() {
           <div className="mt-4 flex items-center justify-between">
             <Button size="sm" variant="ghost" icon={<ChevronLeft className="size-4" />} disabled={i === 0} onClick={() => setI(i - 1)}>Back</Button>
             <Button size="sm" variant="outline" icon={<Share2 className="size-4" />} onClick={() => void share()}>Share</Button>
+            <Button size="sm" variant="primary" icon={<ImageDown className="size-4" />} onClick={() => void card()}>Recap card</Button>
             <Button size="sm" variant="ghost" disabled={i === slides.length - 1} onClick={() => setI(i + 1)}>Next<ChevronRight className="size-4" /></Button>
           </div>
         </div>

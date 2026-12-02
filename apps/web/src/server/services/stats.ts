@@ -97,3 +97,79 @@ export async function wrapped(userId: string, period: WrappedPeriod, tz = 0) {
   const discoveries = new Set(rows.map((r) => r.trackId).filter((id) => !known.has(id))).size;
   return { period, label: range.label, from: range.from.toISOString(), to: range.to.toISOString(), persona: wrappedPersona(stats), discoveries, ...stats, daily: undefined };
 }
+
+/** Artist keys (as rowsFor builds them) the listener played before `from`. */
+async function artistsBefore(userId: string, from: Date): Promise<Set<string>> {
+  const [plays, world] = await Promise.all([
+    prisma.playEvent.findMany({ where: { userId, playedAt: { lt: from } }, select: { track: { select: { artistId: true } } }, distinct: ["trackId"], take: 20_000 }),
+    prisma.worldPlay.findMany({ where: { userId, playedAt: { lt: from } }, select: { worldTrack: { select: { provider: true, artistId: true, artist: true } } }, distinct: ["worldTrackId"], take: 20_000 }),
+  ]);
+  return new Set([
+    ...plays.map((p) => p.track.artistId),
+    ...world.map((p) => `${W}${p.worldTrack.provider}:${p.worldTrack.artistId ?? p.worldTrack.artist}`),
+  ]);
+}
+
+export interface TimelineMonth {
+  month: string; // "2026-11"
+  minutes: number;
+  plays: number;
+  topArtist: { name: string; href: string | null; imageUrl: string } | null;
+  topTrack: { title: string; artist: string; coverUrl: string } | null;
+  /** Artists played for the first time that month (up to 4, most listened first) and how many in all. */
+  newArtists: { name: string; href: string | null; imageUrl: string }[];
+  newArtistCount: number;
+}
+
+/** Month by month: minutes, top artist and song, and artists discovered (catalog + world plays). */
+export async function timeline(userId: string, months = 12, tz = 0): Promise<TimelineMonth[]> {
+  const now = new Date();
+  const local = (d: Date) => new Date(d.getTime() - tz * 60_000);
+  const nowLocal = local(now);
+  const from = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth() - (months - 1), 1) + tz * 60_000);
+  const [rows, before] = await Promise.all([rowsFor(userId, from, now), artistsBefore(userId, from)]);
+  rows.sort((a, b) => a.playedAt.getTime() - b.playedAt.getTime());
+  type Acc = { ms: number; plays: number; artists: Map<string, number>; tracks: Map<string, number>; fresh: Map<string, number> };
+  const acc = new Map<string, Acc>();
+  const seen = new Set(before);
+  for (const r of rows) {
+    const d = local(r.playedAt);
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    let m = acc.get(key);
+    if (!m) acc.set(key, (m = { ms: 0, plays: 0, artists: new Map(), tracks: new Map(), fresh: new Map() }));
+    m.ms += r.msPlayed;
+    m.plays += 1;
+    m.artists.set(r.artistId, (m.artists.get(r.artistId) ?? 0) + r.msPlayed);
+    m.tracks.set(r.trackId, (m.tracks.get(r.trackId) ?? 0) + r.msPlayed);
+    if (!seen.has(r.artistId)) { seen.add(r.artistId); m.fresh.set(r.artistId, 0); }
+    if (m.fresh.has(r.artistId)) m.fresh.set(r.artistId, m.fresh.get(r.artistId)! + r.msPlayed);
+  }
+  const top = <K>(m: Map<K, number>, n: number) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
+  const artistIds = new Set<string>();
+  const trackIds = new Set<string>();
+  for (const m of acc.values()) {
+    top(m.artists, 1).forEach((id) => artistIds.add(id));
+    top(m.fresh, 4).forEach((id) => artistIds.add(id));
+    top(m.tracks, 1).forEach((id) => trackIds.add(id));
+  }
+  const base = computeStats([], { from, to: now });
+  const named = await hydrate(userId, { ...base, topTracks: [...trackIds].map((id) => ({ id, plays: 0, ms: 0 })), topArtists: [...artistIds].map((id) => ({ id, plays: 0, ms: 0 })) });
+  const artistById = new Map(named.topArtists.map((a) => [a.id, { name: a.name, href: a.href, imageUrl: a.imageUrl }]));
+  const trackById = new Map(named.topTracks.map((t) => [t.id, t.track ? { title: t.track.title, artist: t.track.artist.name, coverUrl: t.track.coverUrl } : t.world ? { title: t.world.title, artist: t.world.artist, coverUrl: t.world.artworkUrl } : null]));
+  const out: TimelineMonth[] = [];
+  for (let i = 0; i < months; i++) {
+    const d = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth() - i, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const m = acc.get(key);
+    out.push({
+      month: key,
+      minutes: m ? Math.round(m.ms / 60_000) : 0,
+      plays: m?.plays ?? 0,
+      topArtist: m ? artistById.get(top(m.artists, 1)[0] ?? "") ?? null : null,
+      topTrack: m ? trackById.get(top(m.tracks, 1)[0] ?? "") ?? null : null,
+      newArtists: m ? top(m.fresh, 4).map((id) => artistById.get(id)).filter((a): a is NonNullable<typeof a> => !!a && a.name !== "Unknown") : [],
+      newArtistCount: m?.fresh.size ?? 0,
+    });
+  }
+  return out;
+}
