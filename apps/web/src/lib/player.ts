@@ -3,7 +3,7 @@
 "use client";
 
 import { AudioEngine, EQ_PRESETS, type EngineState } from "@openfy/audio-engine";
-import { audiusStreamUrl, smartShuffle, type ExternalItemDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
+import { audiusStreamUrl, canJoinQueue, PROVIDERS, sessionFor, smartShuffle, soundCloudUrnFromWidgetTrack, type ExternalItemDTO, type SoundCloudTrackDTO, type TrackDTO, type WorldTrackDTO } from "@openfy/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "./api";
@@ -34,7 +34,7 @@ export interface PlayerTrack {
 
 export type Repeat = "off" | "all" | "one";
 export interface PlayContext { type: string; id?: string; label: string; href?: string }
-export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna" | "world-track" | "world-artist" | "world-genre" | "world-youtube" | "world-ytsong" | "world-ytartist" | "world-ytgenre"; id: string; label: string };
+export type RadioSeed = { type: "track" | "artist" | "genre" | "mood" | "dna" | "world-track" | "world-artist" | "world-genre" | "world-youtube" | "world-ytsong" | "world-ytartist" | "world-ytgenre" | "soundcloud"; id: string; label: string };
 
 const visitorRegion = () => {
   try { return new Intl.Locale(navigator.language).maximize().region ?? "US"; } catch { return "US"; }
@@ -42,6 +42,13 @@ const visitorRegion = () => {
 
 /** Fetches a round of a radio station (OpenFy catalog or world catalog). */
 async function radioRound(seed: RadioSeed, round: number, exclude: string[]): Promise<PlayerTrack[]> {
+  if (seed.type === "soundcloud") {
+    // SoundCloud-only station: tracks SoundCloud relates to the seed (never mixed with other sources).
+    if (round > 3) return [];
+    const { tracks } = await api<{ tracks: SoundCloudTrackDTO[] }>(`soundcloud/tracks/${encodeURIComponent(seed.id)}/related`);
+    const seen = new Set(exclude);
+    return tracks.filter((t) => t.access !== "blocked" && !seen.has(`soundcloud:${t.id}`)).map(fromSoundCloud);
+  }
   if (seed.type.startsWith("world-")) {
     const ex = exclude.filter((id) => /^(audius|youtube):/.test(id)).map((id) => id.slice(id.indexOf(":") + 1)).slice(-80).join(",");
     const region = seed.type.startsWith("world-yt") ? `&region=${visitorRegion()}` : "";
@@ -51,6 +58,13 @@ async function radioRound(seed: RadioSeed, round: number, exclude: string[]): Pr
   const { items } = await api<{ items: TrackDTO[] }>(`recommendations/radio?type=${seed.type}&id=${encodeURIComponent(seed.id)}&round=${round}&exclude=${exclude.join(",")}`);
   return items.map(fromDTO);
 }
+
+/** Whether this server can search SoundCloud's API (set from /api/v1/providers): enables SoundCloud radio. */
+let soundCloudSearchOn = false;
+export const setSoundCloudSearch = (on: boolean) => { soundCloudSearchOn = on; };
+
+/** The engine may process this source's audio (EQ, crossfade, gapless): embeds are never touched. */
+export const engineProcesses = (t: Pick<PlayerTrack, "source"> | null | undefined) => !!t && PROVIDERS[t.source].rules.audioProcessing;
 
 let keySeq = 0;
 const newKey = () => `${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
@@ -75,7 +89,18 @@ export const fromExternal = (e: ExternalItemDTO): PlayerTrack => ({
 
 /** Link to the track's artist page, if it has one. */
 export const artistHref = (t: Pick<PlayerTrack, "artistId" | "source">) =>
-  !t.artistId ? null : t.source === "audius" ? `/world/artist/${encodeURIComponent(t.artistId)}` : t.source === "youtube" ? `/world/youtube/${encodeURIComponent(t.artistId)}` : `/artist/${t.artistId}`;
+  !t.artistId ? null
+    : t.source === "audius" ? `/world/artist/${encodeURIComponent(t.artistId)}`
+    : t.source === "youtube" ? `/world/youtube/${encodeURIComponent(t.artistId)}`
+    : t.source === "soundcloud" ? `/soundcloud/creator/${encodeURIComponent(t.artistId)}`
+    : `/artist/${t.artistId}`;
+
+/** SoundCloud API result → queue entry (plays in SoundCloud's official widget). */
+export const fromSoundCloud = (t: SoundCloudTrackDTO): PlayerTrack => ({
+  key: newKey(), id: `soundcloud:${t.id}`, title: t.title, artist: t.artist, artistId: t.uploader.urn || undefined, album: null,
+  coverUrl: t.artworkUrl || `/api/v1/art/album/${encodeURIComponent(t.urn)}`, durationMs: t.durationMs, source: "soundcloud",
+  externalId: t.id, externalUrl: t.url, bpm: t.bpm,
+});
 
 /** World catalog item (Audius or YouTube) → queue entry. */
 export const fromWorld = (t: WorldTrackDTO): PlayerTrack => ({
@@ -407,8 +432,15 @@ export const usePlayer = create<PlayerState>()(
       playTracks: (tracks, start = 0, context = null) => {
         if (!tracks.length) return;
         flushListen();
-        let queue = tracks.map((t) => ({ ...t, key: newKey() }));
-        let index = Math.max(0, Math.min(start, queue.length - 1));
+        // Sources that may not share a session (SoundCloud's API terms) play on their own: starting
+        // a SoundCloud song keeps the list's SoundCloud songs, starting anything else leaves them out.
+        const session = sessionFor(tracks, Math.max(0, Math.min(start, tracks.length - 1)));
+        if (session.left > 0) {
+          const sc = tracks[start]?.source === "soundcloud";
+          toast.info(sc ? "SoundCloud songs play in a session of their own, so the other songs in this list were left out." : `${session.left} SoundCloud song${session.left === 1 ? "" : "s"} left out: SoundCloud plays in a session of its own.`);
+        }
+        let queue = session.items.map((t) => ({ ...t, key: newKey() }));
+        let index = session.index;
         let unshuffled: PlayerTrack[] | null = null;
         if (get().shuffle) {
           const first = queue[index]!;
@@ -463,6 +495,11 @@ export const usePlayer = create<PlayerState>()(
           // Keep the music going with similar tracks from the world catalog.
           const last = s.queue[s.index]!;
           void get().startRadio({ type: "world-track", id: last.externalId!, label: `${last.title} Radio` }).then(() => undefined);
+        } else if (opts.auto && s.autoplayRadio && s.queue[s.index]?.source === "soundcloud" && s.queue[s.index]?.externalId && soundCloudSearchOn) {
+          // More from SoundCloud: tracks it relates to this one, in a SoundCloud-only session.
+          const last = s.queue[s.index]!;
+          const urn = soundCloudUrnFromWidgetTrack(last.externalId!);
+          if (urn) void get().startRadio({ type: "soundcloud", id: urn, label: `${last.title} Radio` }).then(() => undefined);
         } else if (!opts.auto && s.queue.length) {
           // Manual next at the end: stop at the end of the queue.
           get().pause();
@@ -496,6 +533,12 @@ export const usePlayer = create<PlayerState>()(
         const s = get();
         const items = tracks.map((t) => ({ ...t, key: newKey() }));
         if (!s.queue.length) { get().playTracks(items, 0, { type: "queue", label: "Queue" }); return; }
+        if (!canJoinQueue(new Set(s.queue.map((q) => q.source)), items.map((t) => t.source))) {
+          toast.info(items.some((t) => t.source === "soundcloud")
+            ? "SoundCloud songs can't join a queue with other sources (SoundCloud's terms). Play it now to start a SoundCloud session."
+            : "This queue is a SoundCloud session, which can't mix in other sources. Play the song now to start a new queue.");
+          return;
+        }
         const queue = [...s.queue];
         if (mode === "next") queue.splice(s.index + 1, 0, ...items);
         else queue.push(...items);
@@ -558,9 +601,10 @@ export const usePlayer = create<PlayerState>()(
 
       startRadio: async (seed) => {
         try {
-          const items = await radioRound(seed, 0, seed.type === "track" ? [seed.id] : seed.type === "world-track" ? [`audius:${seed.id}`] : seed.type === "world-ytsong" ? [`youtube:${seed.id}`] : []);
+          const current = get().queue[get().index];
+          const items = await radioRound(seed, 0, seed.type === "track" ? [seed.id] : seed.type === "world-track" ? [`audius:${seed.id}`] : seed.type === "world-ytsong" ? [`youtube:${seed.id}`] : seed.type === "soundcloud" && current ? [current.id] : []);
           if (!items.length) { toast.info("No tracks found for this station yet."); return; }
-          get().playTracks(items, 0, { type: "radio", id: seed.id, label: seed.label, href: seed.type.startsWith("world-") ? "/world" : "/radio" });
+          get().playTracks(items, 0, { type: "radio", id: seed.id, label: seed.label, href: seed.type === "soundcloud" ? "/soundcloud" : seed.type.startsWith("world-") ? "/world" : "/radio" });
           set({ radio: { ...seed, round: 0 } });
         } catch (e) {
           toast.error(e);

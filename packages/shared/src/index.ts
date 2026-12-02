@@ -19,3 +19,5 @@ export * from "./algorithms/world-features";
 export * from "./algorithms/shuffle";
 export * from "./playlist-io";
 export * from "./assistant";
+export * from "./providers";
+export * from "./soundcloud";

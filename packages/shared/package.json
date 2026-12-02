@@ -8,7 +8,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./room-token": "./src/node/room-token.ts"
+    "./room-token": "./src/node/room-token.ts",
+    "./oauth": "./src/node/oauth.ts"
   },
   "scripts": {
     "test": "vitest run",

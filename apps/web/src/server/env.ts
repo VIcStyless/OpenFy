@@ -35,6 +35,20 @@ export const env = {
    * YouTube key Audius is always on, since it's then the only world-catalog source.
    */
   audiusMode: (process.env.AUDIUS === "on" || process.env.AUDIUS === "off" ? process.env.AUDIUS : "optional") as "optional" | "on" | "off",
+  /**
+   * SoundCloud's official API (search, creators, related tracks; listeners can connect their own
+   * account). Needs an app registered at soundcloud.com/you/apps (an Artist Pro subscription is
+   * required to register). Without it, SoundCloud links still play in SoundCloud's official player.
+   */
+  soundcloud: {
+    clientId: process.env.SOUNDCLOUD_CLIENT_ID ?? "",
+    clientSecret: process.env.SOUNDCLOUD_CLIENT_SECRET ?? "",
+    /** Must match the redirect URI registered for the app exactly. */
+    redirectUri: process.env.SOUNDCLOUD_REDIRECT_URI || `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/v1/soundcloud/callback`,
+    /** Only for tests against a local stand-in of the API; production always uses SoundCloud's hosts. */
+    apiBase: (!process.env.NODE_ENV || process.env.NODE_ENV !== "production") && process.env.SOUNDCLOUD_API_URL ? process.env.SOUNDCLOUD_API_URL : "https://api.soundcloud.com",
+    authBase: (!process.env.NODE_ENV || process.env.NODE_ENV !== "production") && process.env.SOUNDCLOUD_AUTH_URL ? process.env.SOUNDCLOUD_AUTH_URL : "https://secure.soundcloud.com",
+  },
   /** Keeps limited provider answers (YouTube searches, genre charts) and the daily search count across restarts. */
   cacheDir: process.env.CACHE_DIR || join(tmpdir(), "openfy-cache"),
   /**
