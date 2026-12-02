@@ -22,6 +22,9 @@ All services read the single **repository-root `.env`**. `pnpm bootstrap` create
 | `LYRICS_PROVIDER` | `lrclib` | web | Lyrics for songs without artist-provided lyrics. `lrclib` looks them up in the open [LRCLIB](https://lrclib.net) database from the server (titles and artists are sent, listener IPs are not; results are cached for 24 h); `none` turns lookups off. Local files are only looked up when the listener opts in. |
 | `YOUTUBE_API_KEY` | — | web | YouTube Data API v3 key: makes YouTube Music the main source (country charts, genre pages, search, artist pages, radio). Without it the world catalog falls back to Audius. Pasting links works either way. Server-side only. |
 | `AUDIUS` | `optional` | web | Audius (independent artists) next to YouTube Music: `optional` = off unless a listener switches it on in Settings → Music sources; `on` = on unless they switch it off; `off` = not offered. Without a YouTube key Audius is always on (it's then the only world-catalog source). |
+| `SOUNDCLOUD_CLIENT_ID`, `SOUNDCLOUD_CLIENT_SECRET` | — | web | SoundCloud's official API: search, underground scenes, creator pages, related tracks and "Connect SoundCloud" for listeners. Register an app at soundcloud.com/you/apps (SoundCloud requires an Artist Pro subscription to register). The secret is server-side only and also keys the encryption of stored listener tokens. Without them SoundCloud links still play in SoundCloud's official player and search offers SoundCloud's own search page. See PROVIDERS.md. |
+| `SOUNDCLOUD_REDIRECT_URI` | `${APP_URL}/api/v1/soundcloud/callback` | web | Must match the redirect URI registered for the SoundCloud app exactly. |
+| `SOUNDCLOUD_API_URL`, `SOUNDCLOUD_AUTH_URL` | SoundCloud's hosts | web (tests) | Only for tests against the local stand-in (`e2e/support/soundcloud-mock.mjs`); ignored in production builds. |
 | `CACHE_DIR` | system temp dir | web | Where answers YouTube limits per day (searches, genre pages), the daily search count and the assistant's daily message counts are kept across restarts. On Fly.io it's on the volume (`/data/cache`). Safe to delete. |
 | `ANTHROPIC_API_KEY` | — | web | Turns on the optional music assistant (Claude, via the Anthropic API). Without it the assistant doesn't appear anywhere. Server-side only; every message costs the server's owner API usage, capped by the two limits below. |
 | `AI_ASSISTANT` | — | web | `off` hides the assistant even when `ANTHROPIC_API_KEY` is set. |
@@ -37,4 +40,4 @@ All services read the single **repository-root `.env`**. `pnpm bootstrap` create
 | `PRISMA_LOG` | — | web | `1` logs every SQL query. |
 | `OPENFY_NO_FFMPEG` | — | seed | `1` forces WAV output for the demo catalog. |
 
-Secrets (`REALTIME_SECRET`, `S3_*`, `YOUTUBE_API_KEY`, `ANTHROPIC_API_KEY`, database credentials) are only read on the server and never shipped to the browser — only `NEXT_PUBLIC_*` variables reach client code.
+Secrets (`REALTIME_SECRET`, `S3_*`, `YOUTUBE_API_KEY`, `ANTHROPIC_API_KEY`, `SOUNDCLOUD_CLIENT_SECRET`, database credentials) are only read on the server and never shipped to the browser — only `NEXT_PUBLIC_*` variables reach client code.

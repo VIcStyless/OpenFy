@@ -42,7 +42,7 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 |---|---|---|
 | POST | `/auth/register`, `/auth/login`, `/auth/logout` | |
 | GET / PATCH / DELETE | `/me` | Profile; delete requires `{ password }` |
-| PATCH | `/me/settings` | Playback, theme, privacy settings |
+| PATCH | `/me/settings` | Playback, theme, privacy settings; also `audius` (true/false/null) and `pinnedPlaylists` (up to 30 playlist ids) |
 | POST | `/me/password` | Revokes other sessions |
 | GET / DELETE | `/me/sessions` | |
 | GET | `/me/export` | Full data export (JSON download) |
@@ -58,6 +58,8 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | POST / PATCH / DELETE | `/playlists/:id/tracks` | add `{trackIds}` · reorder `{entryId,toIndex}` · remove `?entryId=` |
 | POST | `/plays` | playback:write — `{trackId, msPlayed, completed, skipped, source}` |
 | GET / DELETE | `/history` | |
+| GET | `/history/recent?limit=` | Session. Recently played across sources, newest first, one entry per song: `{ items: [{ kind: "catalog"\|"world", track, playedAt, msPlayed, context }] }` |
+| POST / DELETE | `/playlists/:id/cover` | Owner. Upload a cover (`multipart/form-data`, field `file`: PNG/JPEG/WebP ≤ 4 MB, checked by magic bytes) · back to the generated artwork |
 
 ### Discovery
 | Method | Path | |
@@ -69,6 +71,9 @@ Tokens can never call admin endpoints, account-security endpoints (password, ses
 | GET | `/recommendations/vibe?q=[&world=0][&audius=1\|0]` | Text → ranked catalog tracks (`tracks`) and world-catalog songs (`world`) |
 | GET | `/recommendations/for-you?region=[&audius=1\|0]` | Session. Personal world-catalog picks: `daily`, `fresh` (new artists), `because` shelves; each item `{ track, reason, isNewArtist }`; `coldStart` when there is no history yet |
 | GET | `/stats?days=7\|30\|90\|365\|all&tz=` · `/wrapped?period=week\|month\|year` | |
+| GET | `/stats/timeline?months=12&tz=` | Month by month: `minutes`, `plays`, `topArtist`, `topTrack`, `newArtists` (first played that month) and `newArtistCount` |
+| GET | `/discover/:scene[?audius=1\|0]` | A Discover scene (`SCENES`: phonk, brazilian-funk, hardtekk, techno…): `youtube` (`{ tracks, limited }`, popular uploads of the last four months; `null` without `YOUTUBE_API_KEY`) and `audius` (chart or most played; `null` when Audius is off) |
+| GET | `/discover/rising[?audius=1\|0]` | Artists behind Audius's underground chart (empty when Audius is off) |
 
 ### Playlist tools
 | Method | Path | Notes |
@@ -95,7 +100,26 @@ Needs `ANTHROPIC_API_KEY` on the server. OpenFy doesn't store conversations: the
 | GET | `/assistant` | `{ enabled, perUserPerDay, userLeft?, totalLeft? }` |
 | POST | `/assistant` | Session. `{ messages: [{ role: "user"\|"assistant", text }], context: { nowPlaying?, page?, region?, audius? } }` → newline-delimited JSON stream of events: `text` (`delta`), `tool` (`name`, `label`), `action` (`play` / `player` / `navigate`, run by the browser), `memory` (notes the browser sends back next time), `done` (`remaining`), `error`. `501` when not configured, `429` when the daily limit is reached. Tools act only on the signed-in listener's data (their taste, playlists and player). |
 
-### YouTube & SoundCloud
+### Providers
+| Method | Path | |
+|---|---|---|
+| GET | `/providers` | Every source with its capabilities and rules (see PROVIDERS.md) plus `available`, `configured` and `note` for this server; `soundcloud: { search, connect, connected }` |
+
+### SoundCloud (official API)
+Needs `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET`; otherwise these answer `501 not_configured`. Session-only caching, throttled below SoundCloud's limits; songs play in SoundCloud's widget, in SoundCloud-only queues.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/soundcloud/search?q=&type=tracks\|users\|playlists[&genre=][&tag=][&cursor=]` | Sign-in. Tracks: `{ tracks, cursor }` (pass `cursor` for the next page); users: `{ users }`; playlists: `{ playlists }`. 120/h |
+| GET | `/soundcloud/scene/:slug` | Sign-in. Popular uploads of the last 30 days for a Discover scene, by plays: `{ name, tracks }` |
+| GET | `/soundcloud/users/:urn[?cursor=]` · `/soundcloud/playlists/:urn` · `/soundcloud/tracks/:urn/related` | Sign-in. Creator with tracks · playlist with tracks · related tracks |
+| GET | `/soundcloud/connect` | Session. Starts "Connect SoundCloud" (OAuth 2.1 + PKCE); redirects to SoundCloud |
+| GET | `/soundcloud/callback` | SoundCloud's redirect back; stores the sealed tokens and returns to `/soundcloud?connect=ok` (or an error message) |
+| GET / DELETE | `/soundcloud/me` | Session. The connected account's `profile`, `likes`, `playlists` (live) · disconnect (revokes at SoundCloud, deletes the tokens) |
+
+Track objects: `{ provider: "soundcloud", urn, id (widget URL), title, artist, uploader: { urn, username, avatarUrl, url }, artworkUrl, durationMs, genre, tags, plays, likes, reposts, bpm, createdAt, url (soundcloud.com page), access: "playable"\|"preview"\|"blocked" }`.
+
+### YouTube & SoundCloud links
 Metadata only (oEmbed / YouTube Data API); playback happens in the providers' official embedded players.
 
 | Method | Path | |

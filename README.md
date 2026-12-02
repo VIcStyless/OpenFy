@@ -61,27 +61,32 @@ OpenFy is an independent alternative to the big proprietary streaming services, 
 - **Synced lyrics for every song** — YouTube Music, Audius, OpenFy uploads and local files: the current line follows the music, tap a line to jump there, nudge the timing per song. From the artist, the file's own tags, or the open [LRCLIB](https://lrclib.net) database (looked up by the server; local files only if you opt in).
 - **AI lyrics transcription** — no lyrics anywhere? For local files and OpenFy uploads, a speech-recognition model (Whisper) transcribes the song **on your device**, as timed lyrics: the audio never leaves it, the model downloads once from Hugging Face, and the result stays in your browser. Not available for YouTube songs, whose audio YouTube doesn't give to apps.
 - **OpenFy Visualizer** — audio-reactive radial, bars, spectrum, waveform and particle modes, and a Now Playing background that breathes with the bass.
-- **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection. Files are **stored only in your browser** and are never uploaded.
+- **Local files** — import MP3, WAV, FLAC, OGG, AAC or M4A (files, folders, drag and drop) with tags, embedded art and duplicate detection; browse by album, artist or recently added, see each file's details (format, bitrate, sample rate, tags), add your own `.lrc` lyrics, and see the song's real waveform in Now Playing. Files are **stored only in your browser** and are never uploaded.
 - **World catalog** — the songs everyone listens to on YouTube Music: charts from your country and others, genre pages, search and artist pages, plus — if you switch it on — millions of tracks from independent artists on Audius ([details below](#world-catalog)).
 - **Sleep timer** — fades out and pauses after 15–90 minutes or at the end of the current track.
 - **Installable app** — install OpenFy on desktop or phone; it opens offline (local files keep playing).
-- **YouTube & SoundCloud** — paste a link and it plays in the same queue as everything else ([details below](#youtube--soundcloud)).
+- **YouTube & SoundCloud** — paste a link and it plays in the provider's official player ([details below](#youtube--soundcloud)). With API credentials, search SoundCloud, browse creators and underground scenes, and connect your SoundCloud account; SoundCloud songs play in a queue of their own, as SoundCloud's terms require ([docs/PROVIDERS.md](docs/PROVIDERS.md)).
+- **Custom display** — change how a song looks for you (title, artist, cover) on your device; an "edited" mark always shows the original and its source.
+- **Favourite and add to playlist from the player**, related music and radio for every source on Now Playing.
 
 ### Discovery
+- **Universal search** — one search across OpenFy, YouTube Music, Audius, your local files and SoundCloud, with tabs (All, Songs, Artists, Albums, Playlists, Local files, SoundCloud, People), source and length filters, sorting, suggestions and recent searches and artists kept on your device.
+- **Discover** — underground scenes (phonk, Brazilian funk, hardtekk, techno, house, trap, remixes, DJ sets…) from YouTube Music, Audius and SoundCloud, rising artists, and a home page with Continue listening, Recently played across sources, genre doors and your recent activity.
+- **AI DJ** — themed listening sessions (focus, workout, late night…) and genres to try next, from OpenFy's own engine — no external AI service; every session says how its songs were chosen.
 - **Music assistant (optional)** — ask in your own words: "put on something for the gym", "make me a playlist of new reggaeton", "what is this song about?", "set a sleep timer". It finds and plays music, makes playlists, controls the player and answers questions about songs and the app. Built on Claude (Anthropic API); it appears only when the server has an `ANTHROPIC_API_KEY`, with daily limits per listener and per server. OpenFy doesn't keep the chat, and local files stay private.
 - **Your Daily Mix** — personal picks from YouTube Music (and Audius, if you use it) based on what you play, each with the reason it was chosen; at most two songs per artist, plenty of artists you haven't heard, plus "Discover something new" and "Because you listen to…" shelves.
 - **OpenFy DNA** — a taste profile built from everything you play (OpenFy, YouTube Music, Audius) and your likes: archetype, genre and mood DNA, a sound radar, diversity and peak hours.
 - **Discover, Radio and Vibe** — recommendations re-ranked for diversity; endless stations from any track, artist, genre, mood or your DNA; describe a vibe (English or Spanish) and get a playlist from the whole world catalog.
 - **OpenFy Mix** — reorders a playlist for smooth transitions using the Camelot wheel, BPM (including half and double time) and an energy curve.
 - **Smart playlists** — rules (genre, mood, BPM, energy, key, year, liked…) that keep the playlist up to date.
-- **Playlist tools** — folders, version history with restore, export (M3U, XSPF, CSV, OpenFy JSON) and import (OpenFy JSON, M3U, CSV or a plain list of songs, matched with OpenFy, YouTube Music and, if you use it, Audius).
+- **Playlist tools** — custom covers, pinned playlists, find and sort, "songs that fit this playlist", folders, version history with restore, export (M3U, XSPF, CSV, OpenFy JSON) and import (OpenFy JSON, M3U, CSV or a plain list of songs, matched with OpenFy, YouTube Music and, if you use it, Audius).
 - **Smart shuffle** — random, without the same artist twice in a row.
 
 ### Social
-- **Rooms** — synchronized listening with a server clock, drift correction, a voting queue, chat, emoji reactions and host controls (hand over the room, remove listeners, delete messages).
+- **Rooms** — synchronized listening with a server clock, drift correction, a voting queue, chat, emoji reactions, host controls (hand over the room, remove listeners, delete messages) and invitations by link, code or QR code.
 - **Battles** — two tracks, one vote.
 - **Profiles and feed** — follows, friend activity, public profiles and collaborative playlists.
-- **Stats & Wrapped** — daily minutes, time of day, weekdays, top tracks, artists, genres and moods, and streaks, plus a story-style weekly, monthly or yearly Wrapped.
+- **Stats & Wrapped** — daily minutes, time of day, weekdays, top tracks, artists, genres and moods, streaks, a month-by-month timeline with the artists you discovered, plus a story-style weekly, monthly or yearly Wrapped and a recap card to share.
 
 ### For operators
 - **Admin & Studio** — users and roles, catalog editing, uploads with license capture and file-type checks, a review queue, reports and moderation, error and audit logs, storage stats and health.
@@ -127,7 +132,9 @@ https://youtu.be/…                     https://soundcloud.com/<artist>/<track>
 https://on.soundcloud.com/…
 ```
 
-Single-track Audius links (`https://audius.co/<artist>/<track>`) work too. The track joins your queue next to catalog tracks and local files, and the play, pause, seek, next and volume controls all work. Save the tracks you like to your library. If the server has a `YOUTUBE_API_KEY`, signed-in users can also search YouTube from that page.
+Single-track Audius links (`https://audius.co/<artist>/<track>`) work too. YouTube and Audius tracks join your queue next to catalog tracks and local files; **SoundCloud tracks play in a queue of their own** (SoundCloud's API terms rule out playing its content together with other services'). The play, pause, seek, next and volume controls all work. Save the tracks you like to your library. If the server has a `YOUTUBE_API_KEY`, signed-in users can also search YouTube from that page.
+
+**SoundCloud search** — with `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET` (SoundCloud requires an Artist Pro subscription to register an API app), OpenFy searches tracks, creators and playlists through SoundCloud's official API, shows underground scenes and related tracks, and lets listeners connect their SoundCloud account (OAuth 2.1 + PKCE) to see their likes and playlists. Every SoundCloud song credits its uploader, links to its SoundCloud page and shows the official "Powered by SoundCloud" logo; caching is session-only. Without credentials, search links to SoundCloud's own search. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
 How it stays legitimate:
 - Playback happens in **YouTube's and SoundCloud's official embedded players**, shown in a small card while they play.
@@ -138,7 +145,7 @@ How it stays legitimate:
 Limits that follow from this, because the audio stays inside the provider's player:
 - OpenFy's EQ, crossfade, speed control and visualizer don't apply to these tracks.
 - Their plays don't count toward your stats.
-- They can't be added to OpenFy playlists yet.
+- SoundCloud songs can't be added to OpenFy playlists (playlists play as one session with other sources).
 
 ## Quick start
 

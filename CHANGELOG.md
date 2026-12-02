@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Music providers as a registry** (`packages/shared/providers.ts`): every source — OpenFy catalog, your files, YouTube Music, Audius, SoundCloud — declares its playback method (OpenFy's engine or the provider's official player), what the server and listeners need, its capabilities and its rules (mixing with other sources, audio processing, offline, how long the server may keep its data, attribution). `GET /api/v1/providers` shows them with this server's configuration. See docs/PROVIDERS.md.
+- **SoundCloud through its official API** (needs `SOUNDCLOUD_CLIENT_ID`/`SOUNDCLOUD_CLIENT_SECRET`; SoundCloud requires Artist Pro to register an app): search for tracks, creators and playlists with sorting and SoundCloud's own pagination, creator and playlist pages, underground scenes, related tracks and SoundCloud radio. Songs play only in SoundCloud's official widget, in **SoundCloud-only queues** (its API terms rule out mixing with other services), with attribution everywhere (uploader, link to the track, the official "Powered by SoundCloud" logo) and session-only caching. **Connect SoundCloud** (OAuth 2.1 + PKCE) shows a listener's likes and playlists, fetched live; disconnecting revokes and deletes the tokens at once. Without credentials: an honest setup state, SoundCloud's own search as a link, and pasted links still play.
+- **Universal search** with tabs (All, Songs, Artists, Albums, Playlists, Local files, SoundCloud, People): songs from OpenFy, YouTube Music and Audius ranked together, source and length filters, sorting, a top result, artists from every source, your own playlists, files on this device, suggestions, recent searches and artists you looked up (kept on the device).
+- **Discover**: 16 underground scenes (phonk, Brazilian funk, hardtekk, techno, house, trap, drum & bass, remixes, DJ sets…) from YouTube Music, Audius and SoundCloud, and rising artists.
+- **New home page**: today's date, Continue listening, Recently played across catalog and world plays, Explore by genre, Underground and SoundCloud discoveries, Featured creators and albums, your recent activity, and a "Start here" panel for new listeners instead of empty shelves.
+- **Player**: favourite (like or save to library) and add to playlist for the song playing, wherever the provider allows it; a Related tab and Start radio for every source on Now Playing; real waveforms for local files.
+- **Playlists**: custom covers, pinned playlists, find and sort, find within a playlist, "songs that fit this playlist", and adding songs from YouTube Music and Audius.
+- **Local files**: recently added, file info (format, bitrate, sample rate, tags, inferred tags), and your own `.lrc` or text lyrics.
+- **Custom display (mods)**: your own title, artist or cover for any song, on your device only, with an "edited" mark that shows the original.
+- **Rooms**: invite by QR code, code or link, with system sharing.
+- **Statistics**: a month-by-month timeline and recently discovered artists; Wrapped gets a shareable recap card (PNG drawn on the device).
+- **AI DJ**: themed listening sessions and genres to try next, from OpenFy's own engine.
+
+### Changed
+- Sidebar: Discover and SoundCloud; library links as compact chips so playlists keep their room. Phone tab bar: Home, Search, Discover, Library, Rooms.
+- Midnight (the default theme) uses a deeper near-black base and layered charcoal surfaces.
+- SoundCloud links pasted on the YouTube & SoundCloud page now play in their own queue, like SoundCloud search results.
+
+### Fixed
+- "Add songs" on a playlist only searched the OpenFy catalog, which is empty on servers without uploads; it now finds YouTube Music and Audius songs too.
+- "Added to queue" was shown even when a song couldn't join the queue.
+- The top bar dropped the search results tab while typing.
+
+### Database
+- Additive migrations: `0006_provider_connections` (sealed listener tokens for provider accounts) and `0007_playlist_covers` (`Playlist.coverUrl`).
+
+### Security
+- SoundCloud credentials and listener tokens stay on the server; tokens are sealed with AES-256-GCM under a key derived from the client secret. The OAuth state and PKCE verifier travel in a sealed, HTTP-only, 10-minute cookie scoped to the SoundCloud endpoints; the callback checks the state and the signed-in user.
+- Playlist covers are checked by magic bytes and size; replaced covers are deleted from storage.
+
 ## 1.3.0 — 2026-12-02
 
 ### New

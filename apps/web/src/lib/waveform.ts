@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Waveforms for local files, computed on this device from the file itself (decoded once, reduced
 // to 160 peaks, kept in this browser's storage). No other source offers waveform data OpenFy may
-// use: YouTube and Audius don't publish it, and SoundCloud's widget draws its own.
+// use: the YouTube and Audius APIs OpenFy uses offer none, and SoundCloud's widget draws its own.
 import { useEffect, useState } from "react";
 import { getFile } from "./local-db";
 import type { PlayerTrack } from "./player";

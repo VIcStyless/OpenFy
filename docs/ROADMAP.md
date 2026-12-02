@@ -30,8 +30,14 @@ Status as of v1.3.0. "Done" means implemented and exercised by unit or end-to-en
 - YouTube Music as the main source (country charts, genre pages, YouTube radio) with Audius optional per listener; a minimal YouTube player controlled from OpenFy's player bar
 - Optional music assistant (Claude, Anthropic API) with tools for search, playback, playlists and player control; daily caps
 - On-device AI lyrics transcription (Whisper in the browser) for local files and OpenFy uploads
+- Provider registry with per-source capabilities and rules, queue isolation for sources that can't be mixed
+- SoundCloud through its official API (search, creators, playlists, scenes, related, Connect with OAuth 2.1 + PKCE), widget-only playback in SoundCloud-only queues, attribution; verified against a documented-API stand-in (no real credentials yet)
+- Universal search (tabs, cross-source ranking, filters, sorting, local files, SoundCloud), Discover scenes, new home page sections
+- Player favourite/add-to-playlist for every source, related music, local waveforms; playlist covers, pins, find, recommendations
+- Local files: recently added, file info, imported .lrc lyrics; custom display edits; room QR invites; monthly timeline and recap card; AI DJ sessions
 
 ## Next
+- SoundCloud: verify against the real API once an app is registered (Artist Pro); confirm with SoundCloud that saved SoundCloud bookmarks may keep their titles (see docs/PROVIDERS.md → Open questions)
 - Audius API Terms (July 2025) allow only session-based caching: confirm with Audius whether the server-side cache of Audius answers and the stored metadata of saved Audius tracks are fine, or keep only track ids (see docs/TRANSFORMATION.md §7)
 - Payment provider integration (Stripe/Mollie/Open Collective) and plan-gated perks
 - Shared rate limiting & Socket.IO adapter (Redis) for multi-instance deployments
@@ -46,4 +52,4 @@ Status as of v1.3.0. "Done" means implemented and exercised by unit or end-to-en
 - Shared lyrics timing corrections; YouTube artist "related" picks without search quota
 - Offline playback of streamed music (only local files play offline today; the app itself is installable and opens offline)
 - World catalog: smart-playlist rules for world tracks; YouTube Music albums and playlists (needs playlist ids from the Data API)
-- External items: SoundCloud search (needs an approved SoundCloud API app), YouTube/SoundCloud playlists and sets, mixing external items into OpenFy playlists
+- External items: YouTube playlists and SoundCloud sets as pasted links; custom display edits synced between devices; a linter (ESLint) in CI
