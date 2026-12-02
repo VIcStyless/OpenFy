@@ -5,6 +5,7 @@
 // entered by the artist, lyrics embedded in a local file's tags (read on this device), or the
 // open LRCLIB database through the OpenFy server (local files only when the listener opts in).
 
+import { loadImportedLyrics } from "@/lib/local-lyrics";
 import { activeLineIndex, lyricsFromText, type LyricLine, type LyricsDTO } from "@openfy/shared";
 import { Crosshair, Minus, Music2, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -71,6 +72,10 @@ export function useLyrics(track: PlayerTrack | null) {
     const t = track!;
     let res: Result;
     if (t.source === "local") {
+      // Lyrics the listener imported for this file come first.
+      const imported = loadImportedLyrics(t.id);
+      const fromImport = imported ? lyricsFromText(imported, "file", t.durationMs / 1000) : null;
+      if (fromImport) return { lyrics: fromImport, lookup: localLookup };
       const own = await embeddedLyrics(t).catch(() => null);
       res = own || !localLookup ? { lyrics: own, lookup: localLookup } : await api<Result>(lookupPath(t));
     } else res = await api<Result>(lookupPath(t));

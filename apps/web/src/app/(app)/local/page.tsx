@@ -1,8 +1,8 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
 // Local Files: your own music, stored only in this browser (IndexedDB). Never uploaded.
-import { formatDuration, formatMinutes } from "@openfy/shared";
-import { AlertTriangle, FolderOpen, HardDrive, ListPlus, Pause, Play, Plus, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { formatDuration, formatMinutes, timeAgo } from "@openfy/shared";
+import { AlertTriangle, FileAudio, FileText, FolderOpen, HardDrive, ListPlus, Pause, Play, Plus, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@/components/music";
 import { Badge, Button, Cover, Dialog, Empty, Input, PageHeader, Tabs, cn } from "@/components/ui";
@@ -11,10 +11,49 @@ import {
   type ImportResult, type LocalPlaylist, type LocalTrack,
 } from "@/lib/local-db";
 import { useWindowedList } from "@/lib/use-window";
+import { importLyricsFile, loadImportedLyrics, removeImportedLyrics } from "@/lib/local-lyrics";
 import { fromLocal, usePlayer } from "@/lib/player";
 import { toast } from "@/lib/toast";
 
-type Tab = "tracks" | "albums" | "artists" | "playlists" | "duplicates";
+type Tab = "tracks" | "recent" | "albums" | "artists" | "playlists" | "duplicates";
+
+const bytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Everything OpenFy knows about a local file — read on this device, never uploaded. */
+function FileInfo({ t, onClose }: { t: LocalTrack | null; onClose: () => void }) {
+  const lrc = t ? loadImportedLyrics(t.id) : null;
+  const rows: [string, string][] = t ? [
+    ["File", t.fileName],
+    ["Format", `${t.mime.replace("audio/", "").toUpperCase()}${t.lossless ? " · lossless" : ""}`],
+    ["Size", bytes(t.size)],
+    ["Duration", formatDuration(t.durationMs)],
+    ["Bitrate", t.bitrate ? `${Math.round(t.bitrate / 1000)} kbps` : "—"],
+    ["Sample rate", t.sampleRate ? `${(t.sampleRate / 1000).toFixed(1)} kHz` : "—"],
+    ["Title", t.title], ["Artist", t.artist], ["Album", t.album || "—"], ["Album artist", t.albumArtist || "—"],
+    ["Year", t.year ? String(t.year) : "—"], ["Genre", t.genre ?? "—"], ["Track", t.trackNo ? String(t.trackNo) : "—"], ["BPM", t.bpm ? String(t.bpm) : "—"],
+    ["Cover art", t.hasCover ? "Embedded in the file" : "None (generated)"],
+    ["Lyrics", lrc ? "Imported by you" : "From the file's tags, if any"],
+    ["Inferred tags", t.missing.length ? `${t.missing.join(", ")} (from the file name)` : "None"],
+    ["Added", timeAgo(new Date(t.addedAt).toISOString())],
+    ["Fingerprint", t.id],
+  ] : [];
+  return (
+    <Dialog open={!!t} onClose={onClose} title="File info" wide>
+      {t && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Cover src={t.hasCover ? `local-cover:${t.id}` : `/api/v1/art/album/${encodeURIComponent(t.album)}`} alt="" className="size-20 shrink-0" rounded="rounded-xl" />
+            <div className="min-w-0"><p className="truncate text-lg font-bold">{t.title}</p><p className="truncate text-sm text-muted">{t.artist}</p></div>
+          </div>
+          <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}
+          </dl>
+          <p className="text-xs text-muted">Read on this device from the file and its tags. Nothing here was uploaded.</p>
+        </div>
+      )}
+    </Dialog>
+  );
+}
 
 export default function LocalPage() {
   const [tracks, setTracks] = useState<LocalTrack[] | null>(null);
@@ -28,6 +67,15 @@ export default function LocalPage() {
   const [newPl, setNewPl] = useState<string[] | null>(null);
   const [plName, setPlName] = useState("");
   const [filter, setFilter] = useState<{ kind: "album" | "artist"; value: string } | null>(null);
+  const [info, setInfo] = useState<LocalTrack | null>(null);
+  const lrcInput = useRef<HTMLInputElement>(null);
+  const lrcFor = useRef<LocalTrack | null>(null);
+  const pickLyrics = (t: LocalTrack) => { lrcFor.current = t; lrcInput.current?.click(); };
+  const onLyricsFile = async (file: File | undefined) => {
+    const t = lrcFor.current;
+    if (!file || !t) return;
+    try { const r = await importLyricsFile(t.id, file); toast.success(r.synced ? `Synced lyrics added to “${t.title}”` : `Lyrics added to “${t.title}” (not timed)`); } catch (e) { toast.error(e); }
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const dirInput = useRef<HTMLInputElement>(null);
   const player = usePlayer();
@@ -36,6 +84,7 @@ export default function LocalPage() {
     const [t, p] = await Promise.all([listTracks(), listPlaylists()]);
     setTracks(t.sort((a, b) => a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album) || (a.trackNo ?? 0) - (b.trackNo ?? 0)));
     setPlaylists(p.sort((a, b) => b.updatedAt - a.updatedAt));
+    window.dispatchEvent(new Event("openfy:local-changed"));
     navigator.storage?.estimate?.().then((e) => setUsage({ usage: e.usage ?? 0, quota: e.quota ?? 0 })).catch(() => undefined);
   }, []);
   useEffect(() => { void reload().catch(() => setTracks([])); }, [reload]);
@@ -108,6 +157,9 @@ export default function LocalPage() {
             { label: "Add to queue", icon: <Plus />, onClick: () => player.addToQueue([fromLocal(t)]) },
             ...playlists.map((p) => ({ label: `Add to ${p.title}`, icon: <ListPlus />, onClick: () => void addToPlaylist(p, [t.id]) })),
             { label: "New local playlist…", icon: <ListPlus />, onClick: () => setNewPl([t.id]) },
+            { label: "Add lyrics (.lrc or text)…", icon: <FileText />, onClick: () => pickLyrics(t) },
+            { label: "Remove imported lyrics", icon: <FileText />, onClick: () => void removeImportedLyrics(t.id).then(() => toast.info("Imported lyrics removed")), hidden: !loadImportedLyrics(t.id) },
+            { label: "File info", icon: <FileAudio />, onClick: () => setInfo(t) },
             { label: "Remove from library", icon: <Trash2 />, danger: true, onClick: () => void remove([t.id]) },
           ]} />
         </div>
@@ -127,6 +179,8 @@ export default function LocalPage() {
         <Button variant="outline" icon={<FolderOpen className="size-4" />} onClick={() => dirInput.current?.click()}>Import folder</Button>
       </>}>MP3, WAV, FLAC, OGG/Opus, AAC/M4A — whatever your browser can decode.</PageHeader>
       <input ref={fileInput} type="file" multiple accept="audio/*,.mp3,.wav,.flac,.ogg,.oga,.opus,.m4a,.aac" className="hidden" onChange={(e) => { void doImport([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={lrcInput} type="file" accept=".lrc,.txt,text/plain" className="hidden" aria-label="Choose a lyrics file" onChange={(e) => { void onLyricsFile(e.target.files?.[0]); e.target.value = ""; }} />
+      <FileInfo t={info} onClose={() => setInfo(null)} />
       <input ref={dirInput} type="file" multiple className="hidden" {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} onChange={(e) => { void doImport([...(e.target.files ?? [])]); e.target.value = ""; }} />
 
       <div className="flex items-start gap-3 rounded-2xl bg-success/10 p-4 text-sm">
@@ -157,7 +211,7 @@ export default function LocalPage() {
       ) : tracks && (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Tabs<Tab> value={tab} onChange={(t) => { setTab(t); setFilter(null); }} tabs={[{ id: "tracks", label: "Tracks", count: tracks.length }, { id: "albums", label: "Albums", count: albums.length }, { id: "artists", label: "Artists", count: artists.length }, { id: "playlists", label: "Playlists", count: playlists.length }, { id: "duplicates", label: "Duplicates", count: dupes.length }]} />
+            <Tabs<Tab> value={tab} onChange={(t) => { setTab(t); setFilter(null); }} tabs={[{ id: "tracks", label: "Tracks", count: tracks.length }, { id: "recent", label: "Recently added" }, { id: "albums", label: "Albums", count: albums.length }, { id: "artists", label: "Artists", count: artists.length }, { id: "playlists", label: "Playlists", count: playlists.length }, { id: "duplicates", label: "Duplicates", count: dupes.length }]} />
             {tab === "tracks" && <div className="relative sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search local music" aria-label="Search local music" className="h-10 w-full rounded-full bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" /></div>}
           </div>
           {tab === "tracks" && (
@@ -171,6 +225,18 @@ export default function LocalPage() {
               <WindowedRows count={filtered.length} render={(i) => row(filtered[i]!, i, filtered)} />
             </div>
           )}
+          {tab === "recent" && (() => {
+            const recent = [...tracks].sort((a, b) => b.addedAt - a.addedAt).slice(0, 100);
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                  <span>The {recent.length} most recently added · newest first</span>
+                  <Button size="sm" variant="ghost" icon={<Play className="size-3.5" />} onClick={() => recent.length && play(recent, 0, "Recently added")}>Play all</Button>
+                </div>
+                <WindowedRows count={recent.length} render={(i) => row(recent[i]!, i, recent, "Recently added")} />
+              </div>
+            );
+          })()}
           {(tab === "albums" || tab === "artists") && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {(tab === "albums" ? albums : artists).map(([name, list]) => {
