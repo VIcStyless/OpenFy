@@ -3,15 +3,14 @@
 // The official YouTube and SoundCloud players. Their audio can only play inside the providers'
 // embedded players, which must stay visible (YouTube: at least 200×200 px, nothing on top of it).
 // OpenFy keeps them as small as that allows and controls them from its own player bar — YouTube's
-// own controls are hidden. On Now Playing the video takes the place of the cover art; elsewhere it
-// is a small tile at the bottom of the sidebar (large screens) or beside the lyrics above the player
-// bar (phones). The iframes are never unmounted, so playback survives navigation.
+// own controls are hidden. The video is shown like cover art, square (1:1): in the cover's place on
+// Now Playing, at the bottom of the sidebar on large screens and beside the lyrics above the player
+// bar on phones — with nothing on top of it (YouTube still shows its own logo and title at times;
+// covering or cropping them isn't allowed). The iframes are never unmounted, so playback survives
+// navigation.
 
 import { PROVIDER_LABEL, type ExternalProvider } from "@openfy/shared";
 import { motion } from "framer-motion";
-import { ExternalLink, Maximize2 } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { embeds } from "@/lib/embeds";
 import { useEmbedSlot } from "@/lib/embed-slot";
@@ -91,7 +90,7 @@ export function EmbedDock() {
       style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height, right: "auto", bottom: "auto" } : undefined}
       className={cn(
         "fixed z-[60] flex flex-col overflow-hidden bg-black",
-        mode === "slot" ? "rounded-3xl shadow-2xl shadow-black/70" : "rounded-2xl",
+        mode === "slot" ? "rounded-3xl shadow-2xl shadow-black/70" : "rounded-2xl shadow-xl shadow-black/50",
         // Fallback before the layout has reserved a place (first frame): YouTube's minimum size.
         !mode && "bottom-[9.5rem] right-3 h-[200px] w-[200px] shadow-2xl shadow-black/60 lg:bottom-28 lg:right-4",
         !ext && "pointer-events-none",
@@ -103,38 +102,15 @@ export function EmbedDock() {
   );
 }
 
-/** A caption under the player's tile (outside it: nothing may cover the official player). */
-function PlayerCaption({ provider, externalUrl, compact }: { provider: ExternalProvider; externalUrl?: string | null; compact?: boolean }) {
-  const path = usePathname();
-  return (
-    <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted">
-      <span className="flex min-w-0 items-center gap-1.5 truncate"><ProviderDot provider={provider} />{PROVIDER_LABEL[provider]}</span>
-      <span className="flex shrink-0 items-center gap-0.5">
-        {provider === "youtube" && path !== "/now-playing" && (
-          <Link href="/now-playing" aria-label={compact ? "Expand" : undefined} className={cn("inline-flex items-center gap-1 rounded-full transition hover:bg-white/10 hover:text-fg", compact ? "p-1.5" : "px-2 py-1")}><Maximize2 className="size-3" />{!compact && "Expand"}</Link>
-        )}
-        {externalUrl && (
-          <a href={externalUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${PROVIDER_LABEL[provider]}`} className="inline-flex items-center rounded-full p-1.5 transition hover:bg-white/10 hover:text-fg"><ExternalLink className="size-3" /></a>
-        )}
-      </span>
-    </div>
-  );
-}
-
-/** Large screens: the place the sidebar reserves for the official player (240 × 200). */
+/** Large screens: a square at the bottom of the sidebar, like cover art (240 × 240). */
 export function EmbedTile() {
   const { ext, slotted } = useDockState();
   const setDesk = useEmbedSlot((s) => s.setDesk);
   if (!ext || slotted) return null;
-  return (
-    <div className="shrink-0 space-y-1">
-      <div ref={setDesk} className="h-[200px] w-full rounded-2xl bg-black/40" />
-      <PlayerCaption provider={ext.source} externalUrl={ext.externalUrl} />
-    </div>
-  );
+  return <div ref={setDesk} aria-hidden className="aspect-square w-full shrink-0 rounded-2xl bg-black/40" />;
 }
 
-/** Small screens: a 200 × 200 place above the player bar, with the current lyrics (or what's next) beside it. */
+/** Small screens: a 200 × 200 square above the player bar, with the current lyrics (or what's next) beside it. */
 export function EmbedStrip() {
   const { ext, slotted } = useDockState();
   const setMobile = useEmbedSlot((s) => s.setMobile);
@@ -143,7 +119,7 @@ export function EmbedStrip() {
   return (
     <div className="flex gap-3 px-2 pb-1 lg:hidden">
       <div ref={setMobile} className="size-[200px] shrink-0 rounded-2xl bg-black/40" />
-      <div className="flex min-w-0 flex-1 flex-col justify-between py-1">
+      <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
         <LyricsTicker
           track={ext}
           className="min-w-0"
@@ -154,7 +130,6 @@ export function EmbedStrip() {
             </p>
           )}
         />
-        <PlayerCaption provider={ext.source} externalUrl={ext.externalUrl} compact />
       </div>
     </div>
   );

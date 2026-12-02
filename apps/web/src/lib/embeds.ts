@@ -18,6 +18,8 @@ interface Handlers {
 /* Minimal typings for the two provider APIs. */
 interface YTPlayer {
   loadVideoById(o: { videoId: string; startSeconds?: number }): void;
+  /** Player module control (IFrame API); used to turn YouTube's captions off — OpenFy shows the lyrics. */
+  unloadModule?(name: string): void;
   cueVideoById(o: { videoId: string; startSeconds?: number }): void;
   playVideo(): void; pauseVideo(): void; stopVideo(): void;
   seekTo(s: number, allowSeekAhead: boolean): void;
@@ -138,9 +140,10 @@ class EmbedController {
         this.yt = new YT.Player(mount, {
           host: "https://www.youtube-nocookie.com",
           width: "100%", height: "100%", videoId,
-          // OpenFy's player bar controls playback: YouTube's own controls, keyboard shortcuts and
-          // annotations are off (documented player parameters). The video itself stays visible.
-          playerVars: { autoplay: opts.autoplay ? 1 : 0, playsinline: 1, rel: 0, controls: 0, disablekb: 1, iv_load_policy: 3, start: Math.floor(opts.startAt ?? 0) },
+          // OpenFy's player bar controls playback: YouTube's own controls, keyboard shortcuts,
+          // annotations and captions are off (documented player parameters and modules; OpenFy
+          // shows synced lyrics itself). The video itself stays visible and uncovered.
+          playerVars: { autoplay: opts.autoplay ? 1 : 0, playsinline: 1, rel: 0, controls: 0, disablekb: 1, iv_load_policy: 3, cc_load_policy: 0, start: Math.floor(opts.startAt ?? 0) },
           events: {
             onReady: () => { this.applyVolume(); if (!opts.autoplay) this.handlers?.state("paused"); ready(); },
             onStateChange: (e: { data: number }) => this.onYouTubeState(e.data),
@@ -154,8 +157,14 @@ class EmbedController {
     }
   }
 
+  /** YouTube may turn captions on by itself (account or browser language): OpenFy shows the lyrics instead. */
+  private captionsOff() {
+    try { this.yt?.unloadModule?.("captions"); this.yt?.unloadModule?.("cc"); } catch { /* not available in this player version */ }
+  }
+
   private onYouTubeState(s: number) {
     if (this.provider !== "youtube") return;
+    if (s === 1) this.captionsOff();
     if (s === 1) { this.handlers?.state("playing"); this.startTimer(); }
     else if (s === 2) { this.handlers?.state("paused"); this.tick(); }
     else if (s === 3) this.handlers?.state("loading");

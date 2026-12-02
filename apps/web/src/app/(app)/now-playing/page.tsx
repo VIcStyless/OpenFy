@@ -89,9 +89,9 @@ function NowPlayingInner() {
       <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-8 pb-10", fs && "flex-1 items-center", lyricsOn ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12" : !fs && "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div className="flex flex-col items-center gap-6">
           {yt ? (
-            // YouTube songs: the official player appears here, in place of the cover art.
-            <motion.div key={track.key} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.25, duration: 0.6 }} className={cn("w-full", lyricsOn ? "max-w-[min(80vh,40rem)]" : "max-w-[min(118vh,56rem)]")}>
-              <div ref={slotRef} className="aspect-video w-full rounded-3xl bg-black/40" />
+            // YouTube songs: the official player appears here, square like the cover art it replaces.
+            <motion.div key={track.key} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.25, duration: 0.6 }} className={cn("w-full", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}>
+              <div ref={slotRef} className="aspect-square w-full rounded-3xl bg-black/40" />
             </motion.div>
           ) : (
           <div className={cn("relative aspect-square w-full", lyricsOn ? "max-w-[min(52vh,26rem)]" : "max-w-[min(70vh,34rem)]")}>

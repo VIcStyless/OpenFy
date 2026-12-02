@@ -59,9 +59,15 @@ test("YouTube Music songs play in OpenFy's player, with the video as the artwork
   expect((await dock.boundingBox())!.width).toBeGreaterThanOrEqual(200);
   await expectPlaying(page);
 
-  await page.getByRole("link", { name: "Expand" }).click();
+  // Square, like cover art.
+  const box = (await dock.boundingBox())!;
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(2);
+  // The song title in the player bar opens Now Playing.
+  await page.locator('a[href="/now-playing"]:not([aria-label]):visible').first().click();
   await page.waitForURL(/now-playing/);
-  await expect.poll(async () => (await dock.boundingBox())?.width ?? 0, { timeout: 10_000 }).toBeGreaterThan(500);
+  await expect.poll(async () => (await dock.boundingBox())?.width ?? 0, { timeout: 10_000 }).toBeGreaterThan(300);
+  const np = (await dock.boundingBox())!;
+  expect(Math.abs(np.width - np.height)).toBeLessThanOrEqual(2);
   await expectPlaying(page);
 
   // The artist links to a YouTube artist page.
