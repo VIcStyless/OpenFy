@@ -32,6 +32,7 @@ Status as of v1.2.0. "Done" means implemented and exercised by unit or end-to-en
 - On-device AI lyrics transcription (Whisper in the browser) for local files and OpenFy uploads
 
 ## Next
+- Audius API Terms (July 2025) allow only session-based caching: confirm with Audius whether the server-side cache of Audius answers and the stored metadata of saved Audius tracks are fine, or keep only track ids (see docs/TRANSFORMATION.md §7)
 - Payment provider integration (Stripe/Mollie/Open Collective) and plan-gated perks
 - Shared rate limiting & Socket.IO adapter (Redis) for multi-instance deployments
 - Transcoding pipeline (normalize uploads to Opus/AAC ladders, loudness analysis for true ReplayGain)
