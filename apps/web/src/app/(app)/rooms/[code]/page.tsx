@@ -46,7 +46,7 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
   const code = use(params).code.toUpperCase();
   const { me, loading } = useMe();
   const router = useRouter();
-  const { data: roomInfo, error: roomError } = useApi<{ room: { name: string; hostId: string } }>(`rooms/${code}`);
+  const { error: roomError } = useApi<{ room: { name: string; hostId: string } }>(`rooms/${code}`);
   const [state, setState] = useState<State | null>(null);
   const [status, setStatus] = useState<"connecting" | "live" | "error">("connecting");
   const [errMsg, setErrMsg] = useState("");

@@ -26,7 +26,6 @@ export const SC_ORANGE = "#ff5500";
 export function PoweredBySoundCloud({ className }: { className?: string }) {
   return (
     <a href="https://soundcloud.com" target="_blank" rel="noopener noreferrer" className={cn("inline-flex shrink-0 items-center rounded-md bg-[#121212] px-2 py-1.5 ring-1 ring-white/10 transition hover:ring-white/25", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="https://developers.soundcloud.com/assets/powered_by_white-cb0be93e8957a85e0d0efa7cf468e8cc16b69fc04a028c28786f104ab8cdb6e6.png"
         srcSet="https://developers.soundcloud.com/assets/powered_by_large_white-aaa2542e4c109e96250f08736d619378067753314e3ad9f8c32565562c62bdd1.png 2x"

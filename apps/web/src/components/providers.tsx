@@ -96,7 +96,7 @@ function AddToPlaylistDialog() {
             <span><span className="block text-sm font-medium">{p.title}</span><span className="text-xs text-muted">{p.trackCount} tracks</span></span>
           </button>
         ))}
-        {data && !editable.length && <p className="p-2 text-sm text-muted">You don't have any playlists yet — create one above.</p>}
+        {data && !editable.length && <p className="p-2 text-sm text-muted">You don&apos;t have any playlists yet — create one above.</p>}
       </div>
     </Dialog>
   );
@@ -194,8 +194,8 @@ function KeyboardShortcuts() {
       const handled = () => e.preventDefault();
       switch (e.key) {
         case " ": handled(); p.toggle(); break;
-        case "ArrowRight": handled(); e.shiftKey ? p.next() : p.seek(Math.min(p.duration, p.position + 5)); break;
-        case "ArrowLeft": handled(); e.shiftKey ? p.previous() : p.seek(Math.max(0, p.position - 5)); break;
+        case "ArrowRight": handled(); if (e.shiftKey) p.next(); else p.seek(Math.min(p.duration, p.position + 5)); break;
+        case "ArrowLeft": handled(); if (e.shiftKey) p.previous(); else p.seek(Math.max(0, p.position - 5)); break;
         case "ArrowUp": handled(); p.setVolume(Math.min(1, p.volume + 0.05)); break;
         case "ArrowDown": handled(); p.setVolume(Math.max(0, p.volume - 0.05)); break;
         case "m": case "M": p.toggleMute(); break;

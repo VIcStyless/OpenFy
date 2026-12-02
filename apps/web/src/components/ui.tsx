@@ -79,7 +79,6 @@ export function Cover({ src, alt, className, rounded = "rounded-lg", priority }:
     <div className={cn(!/\b(absolute|fixed)\b/.test(className ?? "") && "relative", "overflow-hidden bg-card", rounded, className)}>
       {resolved && (
         // Covers are tiny SVGs or user-uploaded images served from our own origin.
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={resolved}
           alt={alt}

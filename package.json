@@ -19,7 +19,8 @@
     "db:migrate": "pnpm --filter @openfy/database migrate:deploy",
     "db:seed": "pnpm --filter @openfy/database seed",
     "db:generate": "pnpm --filter @openfy/database generate",
-    "audio:generate": "pnpm --filter @openfy/database audio:generate"
+    "audio:generate": "pnpm --filter @openfy/database audio:generate",
+    "lint": "pnpm --filter @openfy/web lint"
   },
   "pnpm": {
     "overrides": {

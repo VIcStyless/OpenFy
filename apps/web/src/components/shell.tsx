@@ -220,7 +220,7 @@ function Notifications() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="hairline absolute right-0 z-50 mt-2 w-80 rounded-2xl bg-elevated p-2 shadow-2xl">
             <p className="px-3 py-2 text-sm font-semibold">Notifications</p>
-            {!data?.items.length && <p className="px-3 pb-4 text-sm text-muted">You're all caught up.</p>}
+            {!data?.items.length && <p className="px-3 pb-4 text-sm text-muted">You&apos;re all caught up.</p>}
             <div className="max-h-96 overflow-y-auto">
               {data?.items.map((n) => (
                 <div key={n.id} className={cn("rounded-xl px-3 py-2.5 text-sm", !n.read && "bg-accent/10")}>

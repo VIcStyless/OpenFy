@@ -45,7 +45,7 @@ const csp = [
 
 const config: NextConfig = {
   reactStrictMode: true,
-  // Type safety is enforced by `tsc` (pnpm typecheck); the project does not ship an ESLint config.
+  // Lint runs on its own (`pnpm lint`, also in CI), so builds don't run it a second time.
   eslint: { ignoreDuringBuilds: true },
   poweredByHeader: false,
   transpilePackages: ["@openfy/shared", "@openfy/audio-engine", "@openfy/plugins", "@openfy/database"],

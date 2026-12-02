@@ -60,7 +60,7 @@ function People() {
   const guard = useRequireAuth();
   const follow = guard(async (u: string) => { try { await api(`users/${u}/follow`, { method: "PUT" }); toast.success(`Following @${u}`); await mutate(); } catch (e) { toast.error(e); } }, "Sign in to follow people");
   if (!data) return <Skeleton className="h-64" />;
-  if (!data.items.length) return <Empty title="No suggestions right now">You already follow everyone we'd suggest.</Empty>;
+  if (!data.items.length) return <Empty title="No suggestions right now">You already follow everyone we&apos;d suggest.</Empty>;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {data.items.map((u) => (

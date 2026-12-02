@@ -17,7 +17,7 @@ import { artistHref, currentTrack, isExternal, isRemote, usePlayer } from "@/lib
 import { ProviderDot } from "./embed-dock";
 import { AssistantChat, useAssistantInfo } from "./assistant";
 import { LyricsView } from "./lyrics";
-import { LikeButton, Menu } from "./music";
+import { Menu } from "./music";
 import { CurrentTrackActions } from "./track-actions";
 import { EditedMark } from "./mods";
 import { modKey, useDisplay } from "@/lib/mods";

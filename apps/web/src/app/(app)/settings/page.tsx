@@ -71,7 +71,7 @@ function PluginsCard() {
       {!!commands.length && <Button size="sm" variant="outline" onClick={() => setPalette(true)}>Open plugin commands (P)</Button>}
       <p className="text-xs text-muted">Developers: see <code>docs/PLUGINS.md</code> to build your own.</p>
       <Dialog open={!!consent} onClose={() => setConsent(null)} title={`Enable ${consent?.name ?? ""}?`}>
-        <p className="mb-3 text-sm text-muted">This plugin requests the permissions below. Untick any you don't want to grant — features that need them won't work.</p>
+        <p className="mb-3 text-sm text-muted">This plugin requests the permissions below. Untick any you don&apos;t want to grant — features that need them won&apos;t work.</p>
         <div className="space-y-2">
           {consent?.permissions.map((p) => (
             <label key={p} className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-3 text-sm">
@@ -105,7 +105,7 @@ function DeveloperCard() {
       </form>
       {created && (
         <div className="space-y-2 rounded-2xl bg-success/10 p-3 text-sm">
-          <p className="font-semibold">Copy your token now — it won't be shown again.</p>
+          <p className="font-semibold">Copy your token now — it won&apos;t be shown again.</p>
           <code className="block break-all rounded-lg bg-black/40 p-2 text-xs">{created}</code>
           <Button size="sm" onClick={() => { void navigator.clipboard.writeText(created); toast.success("Copied"); }}>Copy</Button>
           <p className="text-xs text-muted">Example: <code>curl -H &quot;Authorization: Bearer …&quot; {typeof location !== "undefined" ? location.origin : ""}/api/v1/library</code></p>
@@ -312,7 +312,7 @@ export default function SettingsPage() {
       </Card>
       <Dialog open={del} onClose={() => setDel(false)} title="Delete your account?">
         <div className="space-y-4">
-          <p className="flex gap-2 text-sm text-muted"><ShieldAlert className="size-5 shrink-0 text-danger" />This permanently deletes your profile, playlists, likes and history. It can't be undone.</p>
+          <p className="flex gap-2 text-sm text-muted"><ShieldAlert className="size-5 shrink-0 text-danger" />This permanently deletes your profile, playlists, likes and history. It can&apos;t be undone.</p>
           <Input label="Confirm with your password" type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} />
           <Button variant="danger" className="w-full" disabled={!delPw} onClick={async () => { try { await api("me", { method: "DELETE", body: { password: delPw } }); await mutate({ user: null }); router.push("/"); toast.info("Account deleted"); } catch (e) { toast.error(e); } }}>Delete forever</Button>
         </div>

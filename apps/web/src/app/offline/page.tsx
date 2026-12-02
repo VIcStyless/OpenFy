@@ -17,9 +17,11 @@ export default function OfflinePage() {
           </g>
         </svg>
         <h1 className="text-2xl font-black">You&apos;re offline</h1>
-        <p className="text-sm text-muted">Streaming needs a connection. Your local files are stored on this device and keep playing offline (Local Files opens offline once you've visited it on this device).</p>
+        <p className="text-sm text-muted">Streaming needs a connection. Your local files are stored on this device and keep playing offline (Local Files opens offline once you&apos;ve visited it on this device).</p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
+          {/* Full page loads on purpose: this page is shown by the service worker when offline. */}
           <a href="/local" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Open Local Files</a>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a real reload retries the network */}
           <a href="/" className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold ring-1 ring-line">Try again</a>
         </div>
       </div>

@@ -190,7 +190,7 @@ export default function LocalPage() {
 
       <div className="flex items-start gap-3 rounded-2xl bg-success/10 p-4 text-sm">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" />
-        <p><b>Private by design.</b> Imported files are stored only in this browser's storage and are never uploaded to OpenFy or anyone else. Listening to them isn't sent to your OpenFy history either.{usage && usage.quota > 0 && <span className="text-muted"> Using {(usage.usage / 1048576).toFixed(0)} MB of {(usage.quota / 1073741824).toFixed(1)} GB available.</span>}</p>
+        <p><b>Private by design.</b> Imported files are stored only in this browser&apos;s storage and are never uploaded to OpenFy or anyone else. Listening to them isn&apos;t sent to your OpenFy history either.{usage && usage.quota > 0 && <span className="text-muted"> Using {(usage.usage / 1048576).toFixed(0)} MB of {(usage.quota / 1073741824).toFixed(1)} GB available.</span>}</p>
       </div>
 
       {drag && <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-accent/20 backdrop-blur-sm"><p className="rounded-3xl bg-elevated px-8 py-6 text-xl font-bold">Drop audio files to import</p></div>}
@@ -206,7 +206,7 @@ export default function LocalPage() {
           <div className="space-y-1">
             {result.duplicates.length > 0 && <p>Skipped {result.duplicates.length} exact duplicate{result.duplicates.length > 1 ? "s" : ""} already in your library.</p>}
             {result.unsupported.length > 0 && <p>Ignored {result.unsupported.length} non-audio file{result.unsupported.length > 1 ? "s" : ""}.</p>}
-            {result.failed.length > 0 && <p>Couldn't read: {result.failed.slice(0, 5).join(", ")}{result.failed.length > 5 ? "…" : ""}</p>}
+            {result.failed.length > 0 && <p>Couldn&apos;t read: {result.failed.slice(0, 5).join(", ")}{result.failed.length > 5 ? "…" : ""}</p>}
           </div>
         </div>
       )}

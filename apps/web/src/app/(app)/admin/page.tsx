@@ -408,7 +408,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab | null>(null);
   const active = tab ?? tabs[0]?.id ?? null;
   if (loading) return <Skeleton className="mt-6 h-96" />;
-  if (!me || !tabs.length) return <div className="pt-6"><Empty icon={<Shield className="size-5" />} title="Staff only">You don't have access to the admin area.</Empty></div>;
+  if (!me || !tabs.length) return <div className="pt-6"><Empty icon={<Shield className="size-5" />} title="Staff only">You don&apos;t have access to the admin area.</Empty></div>;
   return (
     <div className="space-y-6 pt-2">
       <PageHeader eyebrow={perms.has("admin:access") ? `${me.role.toLowerCase()} console` : "Artist studio"} title={perms.has("admin:access") ? "Admin" : "Studio"} />
