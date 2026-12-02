@@ -3,7 +3,7 @@
 
 import { APP_VERSION, REPO_URL, TAGLINE, timeAgo, type PlaylistDTO } from "@openfy/shared";
 import {
-  BarChart3, Bell, Cloud, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Flame, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Plus, Radio, Search, Settings,
+  BarChart3, Bell, Cloud, Globe2, ChevronDown, ChevronLeft, ChevronRight, FileUp, Flame, Folder, FolderOpen, Compass, Crown, HardDrive, Heart, Home, Library, Link2, ListMusic, LogIn, LogOut, Pin, Plus, Radio, Search, Settings,
   Shield, Sparkles, Users,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -98,19 +98,19 @@ function NavItem({ href, label, icon: Icon, collapsed }: { href: string; label: 
   );
 }
 
-function PlaylistLink({ p, nested }: { p: PlaylistDTO; nested?: boolean }) {
+function PlaylistLink({ p, nested, pinned }: { p: PlaylistDTO; nested?: boolean; pinned?: boolean }) {
   const path = usePathname();
   return (
     <Link href={`/playlist/${p.id}`} aria-current={path === `/playlist/${p.id}` ? "page" : undefined}
       className={cn("flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-white/[0.04] aria-[current=page]:bg-white/[0.06]", nested && "pl-5")}>
       <Cover src={p.coverUrl} alt="" className="size-9 shrink-0" rounded="rounded-lg" />
-      <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="block truncate text-xs text-muted">{p.isSmart ? "Smart playlist" : `${p.trackCount} tracks`}</span></span>
+      <span className="min-w-0"><span className="block truncate font-medium">{p.title}</span><span className="flex items-center gap-1 truncate text-xs text-muted">{pinned && <Pin className="size-3 text-accent" aria-label="Pinned" />}{p.isSmart ? "Smart playlist" : `${p.trackCount} tracks`}</span></span>
     </Link>
   );
 }
 
 /** The user's playlists: loose ones first, then folders (collapsible, remembered on this device). */
-function PlaylistTree({ items }: { items: PlaylistDTO[] }) {
+function PlaylistTree({ items, pinned = [] }: { items: PlaylistDTO[]; pinned?: string[] }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   useEffect(() => {
     try { setClosed(JSON.parse(localStorage.getItem("openfy:closed-folders") ?? "{}")); } catch { /* storage unavailable */ }
@@ -124,7 +124,8 @@ function PlaylistTree({ items }: { items: PlaylistDTO[] }) {
   for (const p of items) if (p.folder) folders.set(p.folder, [...(folders.get(p.folder) ?? []), p]);
   return (
     <>
-      {items.filter((p) => !p.folder).map((p) => <PlaylistLink key={p.id} p={p} />)}
+      {pinned.map((id) => items.find((p) => p.id === id)).filter((p): p is PlaylistDTO => !!p).map((p) => <PlaylistLink key={`pin-${p.id}`} p={p} pinned />)}
+      {items.filter((p) => !p.folder && !pinned.includes(p.id)).map((p) => <PlaylistLink key={p.id} p={p} />)}
       {[...folders.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([f, list]) => (
         <div key={f}>
           <button onClick={() => toggle(f)} aria-expanded={!closed[f]} className="flex w-full items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-white/[0.04]">
@@ -179,7 +180,7 @@ export function Sidebar() {
                 <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-accent to-accent-2"><Heart className="size-4 fill-accent-fg text-accent-fg" /></span>
                 <span className="font-medium">Liked Songs</span>
               </Link>
-              {data && <PlaylistTree items={data.items} />}
+              {data && <PlaylistTree items={data.items} pinned={me.settings.pinnedPlaylists ?? []} />}
             </>
           ) : (
             <div className="space-y-3 rounded-xl bg-white/[0.04] p-4 text-sm">

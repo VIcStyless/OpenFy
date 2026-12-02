@@ -265,6 +265,8 @@ model Playlist {
   smartRules      Json?
   /// Folder name the owner groups this playlist under (null = no folder).
   folder          String?
+  /// Cover image the owner uploaded (/api/v1/media/covers/…); null = generated artwork.
+  coverUrl        String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   tracks          PlaylistTrack[]

@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type PlaylistDTO, type SmartPlaylistRules } from "@openfy/shared";
-import { FileUp, ListMusic, Plus, Wand2 } from "lucide-react";
+import { normalizeSearch, type PlaylistDTO, type SmartPlaylistRules } from "@openfy/shared";
+import { FileUp, ListMusic, Pin, Plus, Search, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -28,6 +28,8 @@ function Playlists() {
   const [f, setF] = useState({ title: "", description: "", isPublic: true, isCollaborative: false });
   const [rules, setRules] = useState<SmartPlaylistRules>(DEFAULT_RULES);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<"updated" | "created" | "title" | "size">("updated");
   // /playlists?import=1 opens the import dialog (linked from Home's "Start here").
   useEffect(() => { if (params.get("import") === "1" && me) setImporting(true); }, [params, me]);
   if (!loading && !me) return <div className="pt-6"><Empty icon={<ListMusic className="size-5" />} title="Sign in to create playlists" action={<Link href="/login?next=/playlists" className="inline-flex h-10 items-center rounded-full bg-fg px-5 text-sm font-semibold text-bg">Sign in</Link>} /></div>;
@@ -51,7 +53,40 @@ function Playlists() {
       </>}>Playlists you own. Smart playlists update themselves from rules.</PageHeader>
       {!data && <Skeleton className="h-64" />}
       {data && !data.items.length && <Empty icon={<ListMusic className="size-5" />} title="No playlists yet" action={<Button variant="primary" onClick={() => setMode("normal")}>Create your first playlist</Button>} />}
-      {data && !!data.items.length && <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">{data.items.map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p.id, p.title)} />)}</div>}
+      {data && !!data.items.length && (() => {
+        const words = normalizeSearch(filter).split(" ").filter(Boolean);
+        const order: Record<typeof sort, (a: PlaylistDTO, b: PlaylistDTO) => number> = {
+          updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+          created: (a, b) => b.createdAt.localeCompare(a.createdAt),
+          title: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
+          size: (a, b) => b.trackCount - a.trackCount,
+        };
+        const shown = data.items.filter((p) => { const hay = normalizeSearch(`${p.title} ${p.description} ${p.folder ?? ""}`); return words.every((w) => hay.includes(w)); }).sort(order[sort]);
+        const pins = me?.settings.pinnedPlaylists ?? [];
+        const pinned = pins.map((id) => shown.find((p) => p.id === id)).filter((p): p is PlaylistDTO => !!p);
+        const rest = shown.filter((p) => !pins.includes(p.id));
+        const grid = (list: PlaylistDTO[]) => <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">{list.map((p) => <PlaylistCard key={p.id} playlist={p} onPlay={() => void playPlaylist(p.id, p.title)} />)}</div>;
+        return (
+          <div className="space-y-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a playlist" aria-label="Find a playlist" className="h-9 w-full rounded-full bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-line focus:ring-accent" />
+              </div>
+              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort playlists" className="h-9 rounded-full bg-white/[0.06] px-3 text-sm outline-none ring-1 ring-line focus:ring-accent [&>option]:bg-surface">
+                <option value="updated">Recently updated</option>
+                <option value="created">Recently created</option>
+                <option value="title">Title A–Z</option>
+                <option value="size">Most songs</option>
+              </select>
+              <span className="text-xs text-muted">{shown.length} of {data.items.length}</span>
+            </div>
+            {pinned.length > 0 && <section className="space-y-3"><h2 className="flex items-center gap-2 text-sm font-semibold"><Pin className="size-4 text-accent" />Pinned</h2>{grid(pinned)}</section>}
+            {rest.length > 0 ? <section className="space-y-3">{pinned.length > 0 && <h2 className="text-sm font-semibold">All playlists</h2>}{grid(rest)}</section>
+              : !pinned.length && <Empty icon={<Search className="size-5" />} title={`No playlists match “${filter}”`} />}
+          </div>
+        );
+      })()}
       <Dialog open={!!mode} onClose={() => setMode(null)} title={mode === "smart" ? "New smart playlist" : "New playlist"} wide={mode === "smart"}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <Input label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required maxLength={100} />

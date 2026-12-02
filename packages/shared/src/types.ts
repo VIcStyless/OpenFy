@@ -146,6 +146,8 @@ export interface UserSettings {
   eqProfiles: { name: string; gains: number[] }[];
   /** Include Audius (independent artists) alongside YouTube Music; null = the server's default. */
   audius: boolean | null;
+  /** Playlists pinned to the top of the library and the sidebar (ids, most recent first). */
+  pinnedPlaylists: string[];
 }
 
 export const THEME_TOKENS = ["bg", "surface", "card", "elevated", "line", "fg", "muted", "accent", "accent-2", "accent-fg", "danger", "success", "glow", "ink"] as const;
@@ -179,6 +181,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   customTheme: null,
   eqProfiles: [],
   audius: null,
+  pinnedPlaylists: [],
 };
 
 // ── Smart playlists ─────────────────────────────────────────────

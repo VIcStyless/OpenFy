@@ -19,7 +19,8 @@ export const PUBLISHED = { status: "PUBLISHED" } as const satisfies Prisma.Track
 export const albumCover = (a: { id: string; coverUrl: string | null; hue: number }) => a.coverUrl ?? `/api/v1/art/album/${a.id}?hue=${a.hue}`;
 export const artistImage = (a: { id: string; imageUrl: string | null; hue: number }) => a.imageUrl ?? `/api/v1/art/artist/${a.id}?hue=${a.hue}`;
 export const userAvatar = (u: { username: string; avatarHue: number }) => `/api/v1/art/user/${encodeURIComponent(u.username)}?hue=${u.avatarHue}`;
-export const playlistCover = (p: { id: string; hue: number; title: string }) => `/api/v1/art/playlist/${p.id}?hue=${p.hue}&label=${encodeURIComponent(p.title)}`;
+export const playlistCover = (p: { id: string; hue: number; title: string; coverUrl?: string | null }) =>
+  p.coverUrl ?? `/api/v1/art/playlist/${p.id}?hue=${p.hue}&label=${encodeURIComponent(p.title)}`;
 
 export function toTrack(t: TrackRow, liked?: Set<string>): TrackDTO {
   return {
