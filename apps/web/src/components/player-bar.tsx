@@ -18,6 +18,8 @@ import { ProviderDot } from "./embed-dock";
 import { AssistantChat, useAssistantInfo } from "./assistant";
 import { LyricsView } from "./lyrics";
 import { LikeButton, Menu } from "./music";
+import { CurrentTrackActions } from "./track-actions";
+import { usePeaks } from "@/lib/waveform";
 import { toast } from "@/lib/toast";
 import { Badge, Button, Cover, IconButton, Select, Switch, cn } from "./ui";
 
@@ -25,16 +27,25 @@ function useProgress() {
   return usePlayer(useShallow((s) => ({ position: s.position, duration: s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000 })));
 }
 
-export function Seekbar({ className }: { className?: string }) {
+export function Seekbar({ className, waveform }: { className?: string; waveform?: boolean }) {
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration || (s.queue[s.index]?.durationMs ?? 0) / 1000);
   const seek = usePlayer((s) => s.seek);
+  const track = usePlayer(currentTrack);
+  const peaks = usePeaks(waveform ? track : null);
   const [scrub, setScrub] = useState<number | null>(null);
   const shown = scrub ?? position;
   const pct = duration ? (shown / duration) * 100 : 0;
   return (
     <div className={cn("flex w-full items-center gap-2 text-[11px] tabular-nums text-muted", className)}>
       <span className="w-10 text-right">{formatDuration(shown * 1000)}</span>
+      <div className={cn("relative flex flex-1 items-center", peaks && "h-10")}>
+      {peaks && (
+        // Local files: the song's own waveform, played part in the accent colour.
+        <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center gap-[2px]">
+          {peaks.map((p, i) => <span key={i} className={cn("flex-1 rounded-full transition-colors", (i + 0.5) / peaks.length * 100 <= pct ? "bg-accent" : "bg-white/20")} style={{ height: `${Math.max(10, (p / 255) * 100)}%` }} />)}
+        </div>
+      )}
       <input
         type="range"
         aria-label="Seek"
@@ -45,9 +56,10 @@ export function Seekbar({ className }: { className?: string }) {
         onChange={(e) => setScrub(Number(e.target.value))}
         onPointerUp={() => { if (scrub != null) seek(scrub); setScrub(null); }}
         onKeyUp={() => { if (scrub != null) seek(scrub); setScrub(null); }}
-        className="range h-4 flex-1"
+        className={cn("range h-4 flex-1", peaks && "range-clear relative h-10")}
         style={{ ["--p" as string]: `${pct}%` }}
       />
+      </div>
       <span className="w-10">{formatDuration(duration * 1000)}</span>
     </div>
   );
@@ -269,7 +281,7 @@ export function PlayerBar() {
                   <span className="block truncate text-xs text-muted">{track.artist}</span>
                 </span>
               </button>
-              {track.source === "catalog" && <LikeButton track={{ id: track.id }} />}
+              <CurrentTrackActions track={track} className="hidden min-[380px]:flex" />
               <MiniPlay />
             </div>
             <div className="absolute inset-x-3 bottom-0 h-0.5 overflow-hidden rounded-full bg-white/10">
@@ -301,7 +313,7 @@ export function PlayerBar() {
                 </div>
                 {context && <p className="truncate text-[10px] uppercase tracking-wider text-muted/70">Playing from {context.href ? <Link href={context.href} className="hover:underline">{context.label}</Link> : context.label}</p>}
               </motion.div>
-              {track.source === "catalog" && <LikeButton track={{ id: track.id }} />}
+              <CurrentTrackActions track={track} />
             </>
           ) : (
             <p className="text-sm text-muted">Pick something to play — your music will appear here.</p>

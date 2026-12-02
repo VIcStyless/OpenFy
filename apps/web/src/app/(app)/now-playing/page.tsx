@@ -3,14 +3,16 @@
 // Expanded player + full-screen mode + OpenFy Visualizer.
 import { PROVIDER_LABEL } from "@openfy/shared";
 import { motion } from "framer-motion";
-import { ChevronDown, Maximize, MicVocal, Minimize, Radio } from "lucide-react";
+import { ChevronDown, ExternalLink, Maximize, MicVocal, Minimize } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { LyricsView } from "@/components/lyrics";
-import { LikeButton } from "@/components/music";
 import { DetailsView, QueueList, Seekbar, SoundPanel, TransportControls, VolumeControl } from "@/components/player-bar";
-import { Button, Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
+import { RelatedList, StartRadioButton } from "@/components/related";
+import { PoweredBySoundCloud } from "@/components/soundcloud";
+import { CurrentTrackActions } from "@/components/track-actions";
+import { Cover, Empty, IconButton, Tabs, cn } from "@/components/ui";
 import { ArtBackdrop, VIZ_MODES, Visualizer, type VizMode } from "@/components/visualizer";
 import { artistHref, currentTrack, isExternal, usePlayer } from "@/lib/player";
 import { useEmbedSlot } from "@/lib/embed-slot";
@@ -18,14 +20,13 @@ import { useMe } from "@/lib/session";
 
 function NowPlayingInner() {
   const track = usePlayer(currentTrack);
-  const startRadio = usePlayer((s) => s.startRadio);
   const playing = usePlayer((s) => s.status === "playing");
   const { me } = useMe();
   const router = useRouter();
   const params = useSearchParams();
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<VizMode>("radial");
-  const [side, setSide] = useState<"queue" | "sound" | "details">("queue");
+  const [side, setSide] = useState<"queue" | "related" | "sound" | "details">("queue");
   const [fs, setFs] = useState(false);
   // "lyrics" shows the lyrics beside the art (or the YouTube video, which stays visible).
   const [view, setView] = useState<"art" | "lyrics">("art");
@@ -118,14 +119,24 @@ function NowPlayingInner() {
               <h1 className="truncate text-2xl font-black sm:text-3xl">{track.title}</h1>
               <p className="truncate text-muted">{artistHref(track) ? <Link href={artistHref(track)!} className="hover:underline">{track.artist}</Link> : track.artist}{track.album ? ` · ${track.album}` : ""}</p>
             </motion.div>
-            {track.source === "catalog" && <LikeButton track={{ id: track.id }} size="md" />}
+            <CurrentTrackActions track={track} size="md" />
           </div>
+          {track.source === "soundcloud" && (
+            // SoundCloud attribution: the uploader, a link to the track's page and SoundCloud's logo.
+            <div className="flex w-full max-w-xl flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#ff5500]/[0.08] px-3 py-2 text-xs text-muted ring-1 ring-[#ff5500]/20">
+              <span>On SoundCloud · uploaded by <span className="font-semibold text-fg">{track.artist}</span></span>
+              <span className="flex items-center gap-2">
+                {track.externalUrl && <a href={track.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#ff7a33] hover:underline">Open on SoundCloud<ExternalLink className="size-3" /></a>}
+                <PoweredBySoundCloud />
+              </span>
+            </div>
+          )}
           <div className="w-full max-w-xl space-y-3">
-            <Seekbar />
+            <Seekbar waveform />
             <TransportControls size="lg" />
             <div className="flex items-center justify-between">
               <VolumeControl />
-              {track.source === "catalog" && <Button size="sm" variant="ghost" icon={<Radio className="size-4" />} onClick={() => void startRadio({ type: "track", id: track.id, label: `${track.title} Radio` })}>Go to radio</Button>}
+              <StartRadioButton track={track} />
             </div>
           </div>
         </div>
@@ -133,8 +144,8 @@ function NowPlayingInner() {
           <LyricsView track={track} variant="stage" className={cn("w-full self-start lg:sticky lg:top-4", fs ? "h-[calc(100dvh-9rem)]" : "h-[calc(100dvh-14rem)]")} />
         ) : !fs && (
           <aside className="glass hairline h-fit rounded-3xl p-4">
-            <Tabs<"queue" | "sound" | "details"> className="mb-4" value={side} onChange={setSide} tabs={[{ id: "queue", label: "Queue" }, { id: "sound", label: "Sound" }, { id: "details", label: "Details" }]} />
-            <div className="max-h-[60vh] overflow-y-auto">{side === "queue" ? <QueueList /> : side === "sound" ? <SoundPanel /> : <DetailsView />}</div>
+            <Tabs<"queue" | "related" | "sound" | "details"> className="mb-4" value={side} onChange={setSide} tabs={[{ id: "queue", label: "Queue" }, { id: "related", label: "Related" }, { id: "sound", label: "Sound" }, { id: "details", label: "Details" }]} />
+            <div className="max-h-[60vh] overflow-y-auto">{side === "queue" ? <QueueList /> : side === "related" ? <RelatedList track={track} /> : side === "sound" ? <SoundPanel /> : <DetailsView />}</div>
           </aside>
         )}
       </div>

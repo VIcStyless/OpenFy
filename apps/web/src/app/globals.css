@@ -112,6 +112,10 @@ html { transition: background-color .3s; }
   .range:hover::-moz-range-thumb, .range:focus-visible::-moz-range-thumb { opacity: 1; }
   .range:hover::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ofy-accent) var(--p, 0%), rgb(var(--ofy-ink) / 0.15) var(--p, 0%)); }
   .range:hover::-moz-range-progress { background: var(--ofy-accent); }
+  /* Waveform seek bars draw their own track. */
+  .range-clear::-webkit-slider-runnable-track, .range-clear:hover::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+  .range-clear::-moz-range-track, .range-clear::-moz-range-progress, .range-clear:hover::-moz-range-progress { background: transparent; }
+  .range-clear::-webkit-slider-thumb { margin-top: 0; height: 100%; width: 3px; border-radius: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
