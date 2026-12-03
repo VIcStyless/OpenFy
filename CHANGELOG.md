@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 — 2026-12-03
 
 ### Fixed
 - YouTube: commands given while its player was still loading — pausing it when you switch to another song or source, seeking to a listening room's position, playing — failed with "pauseVideo/seekTo is not a function" and were lost, so a YouTube song could keep playing behind the next one (even behind a SoundCloud song, which must always play on its own). They're now held until the player is ready, and YouTube and SoundCloud pause themselves if they start while another source is active. Found by 1.5.0's browser error reporting during the post-release checks.
