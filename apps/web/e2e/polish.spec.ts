@@ -81,13 +81,35 @@ test("phones: swipe the mini player to change songs", async ({ page }) => {
   await expect.poll(title).not.toBe(before);
 });
 
-test("browser errors are reported to the admin error log, without query strings", async ({ page, request }) => {
+test("browser error reports: same-origin ones accepted, cross-origin and malformed ones refused", async ({ page, request }) => {
   await page.goto("/");
   const origin = new URL(page.url()).origin;
-  const ok = await request.post("/api/v1/client-errors", { data: { message: "TypeError: e2e probe", path: "/search?q=private", kind: "error" }, headers: { Origin: origin } });
-  expect(ok.status()).toBe(204);
+  if (!process.env.E2E_BASE_URL) {
+    // Stores an entry in the admin error log: local runs only, so live instances keep a clean log.
+    const ok = await request.post("/api/v1/client-errors", { data: { message: "TypeError: e2e probe", path: "/search?q=private", kind: "error" }, headers: { Origin: origin } });
+    expect(ok.status()).toBe(204);
+  }
   const cross = await request.post("/api/v1/client-errors", { data: { message: "x", path: "/", kind: "error" }, headers: { Origin: "https://evil.example" } });
   expect(cross.status()).toBe(403);
   const bad = await request.post("/api/v1/client-errors", { data: { message: "", path: "/", kind: "nope" }, headers: { Origin: origin } });
   expect(bad.status()).toBe(422);
+});
+
+test("a private session records no world-catalog listens, even from a tab that hasn't noticed it", async ({ page }) => {
+  test.skip(!!process.env.E2E_BASE_URL, "registers an account: local runs only");
+  const id = Date.now().toString(36);
+  await page.goto("/register");
+  await page.fill("input[name=email]", `e2e_${id}@example.com`);
+  await page.fill("input[name=username]", `e2e_${id}`);
+  await page.fill("input[name=displayName]", "Private Listener");
+  await page.fill("input[name=password]", "correct-horse-battery");
+  await page.click("button[type=submit]");
+  await page.waitForURL("/");
+  const origin = new URL(page.url()).origin;
+  const patch = await page.request.patch("/api/v1/me/settings", { data: { privateSession: true }, headers: { Origin: origin } });
+  expect(patch.ok()).toBe(true);
+  // What a stale tab would still send: the server must not store it.
+  const r = await page.request.post("/api/v1/world/plays", { data: { provider: "youtube", id: "dQw4w9WgXcQ", msPlayed: 60_000, completed: false, skipped: false, source: "e2e" }, headers: { Origin: origin } });
+  expect(r.ok()).toBe(true);
+  expect(await r.json()).toMatchObject({ recorded: false, reason: "private_session" });
 });

@@ -14,6 +14,7 @@
 - The embedded database uses a single Prisma connection (`connection_limit=1`): its socket server could interleave the protocol messages of concurrent connections ("portal does not exist"). Self-hosters using the embedded database should update `DATABASE_URL` (see ENVIRONMENT.md).
 
 ### Fixed
+- Private session: the server now also refuses to record YouTube and Audius listens while it's on, so a tab that hasn't noticed the switch (turned on from another device) can't add them to history, stats or recommendations.
 - Accessibility (axe-core, WCAG 2.1 AA): white text on SoundCloud orange (now black, 6.5:1), unlabelled duplicate avatar links in Community, an inline link distinguished by colour only, low-contrast "Playing from" text, and buttons whose accessible names didn't include their visible text (queue rows, the phone mini player).
 
 ### Security
