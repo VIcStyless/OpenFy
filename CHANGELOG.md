@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-03
 
 ### New
 - **Command palette** (Ctrl/⌘ K, or the ⌘ button in the top bar): go to any page, scene or genre, open or play your playlists, search, and control the player (play/pause, next/previous, shuffle, repeat, mute, sleep timer, queue, lyrics, Now Playing, radio from the song, like) from the keyboard.

@@ -2,7 +2,7 @@
 
 export const APP_NAME = "OpenFy";
 /** Released version (keep in sync with the package.json files; shown in the footer and /health). */
-export const APP_VERSION = "1.4.0";
+export const APP_VERSION = "1.5.0";
 export const REPO_URL = "https://github.com/VIcStyless/OpenFy";
 export const TAGLINE = "Music belongs to everyone.";
 
