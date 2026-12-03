@@ -78,7 +78,10 @@ class EmbedController {
   private hosts: { youtube: HTMLElement; soundcloud: HTMLElement } | null = null;
   private hostsReady: Promise<void>;
   private resolveHosts!: () => void;
+  /** Set once the player is ready: before onReady its methods (pauseVideo, seekTo…) don't exist yet. */
   private yt: YTPlayer | null = null;
+  /** What was asked of YouTube before its player was ready; applied in onReady. */
+  private ytPending: { pause?: boolean; play?: boolean; seek?: number } = {};
   private ytReady: Promise<void> | null = null;
   private sc: SCWidget | null = null;
   private scReady: Promise<void> | null = null;
@@ -107,6 +110,7 @@ class EmbedController {
     this.muted = opts.muted;
     if (this.provider && this.provider !== provider) this.pauseProvider(this.provider);
     this.provider = provider;
+    if (provider === "youtube") this.ytPending = {}; // earlier requests were about the previous item
     this.handlers?.state("loading");
     try {
       await this.hostsReady;
@@ -137,7 +141,7 @@ class EmbedController {
       const mount = document.createElement("div");
       this.hosts!.youtube.replaceChildren(mount);
       await new Promise<void>((ready) => {
-        this.yt = new YT.Player(mount, {
+        new YT.Player(mount, {
           host: "https://www.youtube-nocookie.com",
           width: "100%", height: "100%", videoId,
           // OpenFy's player bar controls playback: YouTube's own controls, keyboard shortcuts,
@@ -145,7 +149,21 @@ class EmbedController {
           // shows synced lyrics itself). The video itself stays visible and uncovered.
           playerVars: { autoplay: opts.autoplay ? 1 : 0, playsinline: 1, rel: 0, controls: 0, disablekb: 1, iv_load_policy: 3, cc_load_policy: 0, start: Math.floor(opts.startAt ?? 0) },
           events: {
-            onReady: () => { this.applyVolume(); if (!opts.autoplay) this.handlers?.state("paused"); ready(); },
+            onReady: (e: { target: YTPlayer }) => {
+              const player = e.target;
+              this.yt = player;
+              this.applyVolume();
+              const pending = this.ytPending;
+              this.ytPending = {};
+              if (pending.seek !== undefined) player.seekTo(pending.seek, true);
+              if (this.provider !== "youtube" || pending.pause) {
+                // Stopped, switched to another source or paused while loading: autoplay mustn't start it.
+                player.pauseVideo();
+                if (this.provider === "youtube") this.handlers?.state("paused");
+              } else if (pending.play) player.playVideo();
+              else if (!opts.autoplay) this.handlers?.state("paused");
+              ready();
+            },
             onStateChange: (e: { data: number }) => this.onYouTubeState(e.data),
             onError: (e: { data: number }) => this.provider === "youtube" && this.handlers?.error(YT_ERRORS[e.data] ?? "YouTube couldn't play this video."),
           },
@@ -153,6 +171,7 @@ class EmbedController {
       });
     } catch (e) {
       this.ytReady = null; // allow a retry
+      this.ytPending = {};
       throw e;
     }
   }
@@ -163,7 +182,11 @@ class EmbedController {
   }
 
   private onYouTubeState(s: number) {
-    if (this.provider !== "youtube") return;
+    if (this.provider !== "youtube") {
+      // Started by itself after OpenFy switched to another source (a late autoplay): only one source plays.
+      if (s === 1) this.yt?.pauseVideo();
+      return;
+    }
     if (s === 1) this.captionsOff();
     if (s === 1) { this.handlers?.state("playing"); this.startTimer(); }
     else if (s === 2) { this.handlers?.state("paused"); this.tick(); }
@@ -198,7 +221,8 @@ class EmbedController {
       const E = SC.Widget.Events;
       this.sc = w;
       const ready = new Promise<void>((r) => w.bind(E.READY!, () => { this.applyVolume(); this.refreshScDuration(); r(); }));
-      w.bind(E.PLAY!, () => { if (this.provider === "soundcloud") { this.refreshScDuration(); this.handlers?.state("playing"); } });
+      // SoundCloud never plays alongside another source: a late autoplay after a switch is paused.
+      w.bind(E.PLAY!, () => { if (this.provider === "soundcloud") { this.refreshScDuration(); this.handlers?.state("playing"); } else w.pause(); });
       w.bind(E.PAUSE!, () => this.provider === "soundcloud" && this.handlers?.state("paused"));
       w.bind(E.FINISH!, () => { if (this.provider === "soundcloud") { this.handlers?.state("ended"); this.handlers?.ended(); } });
       w.bind(E.PLAY_PROGRESS!, (e) => this.provider === "soundcloud" && this.handlers?.time((e?.currentPosition ?? 0) / 1000, this.scDuration));
@@ -233,17 +257,27 @@ class EmbedController {
   }
 
   private pauseProvider(p: ExternalProvider) {
-    if (p === "youtube") { this.stopTimer(); this.yt?.pauseVideo(); }
+    if (p === "youtube") {
+      this.stopTimer();
+      if (this.yt) this.yt.pauseVideo();
+      else this.ytPending = { ...this.ytPending, pause: true, play: false };
+    }
     else this.sc?.pause();
   }
 
   play() {
-    if (this.provider === "youtube") this.yt?.playVideo();
+    if (this.provider === "youtube") {
+      if (this.yt) this.yt.playVideo();
+      else this.ytPending = { ...this.ytPending, play: true, pause: false };
+    }
     else if (this.provider === "soundcloud") this.sc?.play();
   }
   pause() { if (this.provider) this.pauseProvider(this.provider); }
   seek(sec: number) {
-    if (this.provider === "youtube") { this.yt?.seekTo(sec, true); this.tick(); }
+    if (this.provider === "youtube") {
+      if (this.yt) { this.yt.seekTo(sec, true); this.tick(); }
+      else this.ytPending = { ...this.ytPending, seek: sec };
+    }
     else if (this.provider === "soundcloud") this.sc?.seekTo(sec * 1000);
   }
   setVolume(v: number) { this.volume = v; this.applyVolume(); }

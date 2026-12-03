@@ -1,11 +1,12 @@
 // World catalog in Rooms and Battles, and the YouTube Music player. Needs internet access
 // (Audius; YouTube needs YOUTUBE_API_KEY on the server). E2E_SKIP_EXTERNAL=1 skips offline.
 import { expect, test } from "@playwright/test";
-import { expectPlaying, login } from "./helpers";
+import { collectPageErrors, expectPlaying, login } from "./helpers";
 
 test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
 
 test("a listening room plays a world-catalog song", async ({ page }) => {
+  const errors = collectPageErrors(page);
   await login(page);
   await page.goto("/community#rooms");
   await page.getByRole("button", { name: "Start a room" }).click();
@@ -24,6 +25,7 @@ test("a listening room plays a world-catalog song", async ({ page }) => {
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Close room" }).click();
   await page.waitForURL(/community/);
+  expect(errors).toEqual([]); // the room's sync used to seek YouTube's player before it was ready
 });
 
 test("start a battle between two world-catalog songs and vote", async ({ page }) => {

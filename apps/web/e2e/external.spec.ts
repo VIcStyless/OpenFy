@@ -1,7 +1,7 @@
 // YouTube / SoundCloud through the official embedded players. Needs internet access to
 // youtube.com and soundcloud.com; set E2E_SKIP_EXTERNAL=1 to skip in offline environments.
 import { expect, test } from "@playwright/test";
-import { elapsed, expectPlaying, login, setAudius } from "./helpers";
+import { collectPageErrors, elapsed, expectPlaying, login, setAudius } from "./helpers";
 
 test.skip(!!process.env.E2E_SKIP_EXTERNAL, "external providers disabled");
 
@@ -9,6 +9,7 @@ const YT = "https://www.youtube.com/watch?v=jNQXAC9IVRw"; // "Me at the zoo"
 const SC = "https://soundcloud.com/forss/flickermood"; // SoundCloud's long-standing demo track
 
 test("play YouTube and SoundCloud links in the queue, save them, switch back to the audio engine", async ({ page }) => {
+  const errors = collectPageErrors(page);
   await login(page);
   await page.goto("/sources");
   await expect(page.getByRole("heading", { name: "YouTube & SoundCloud" })).toBeVisible();
@@ -53,4 +54,28 @@ test("play YouTube and SoundCloud links in the queue, save them, switch back to 
   await expect(page.getByRole("complementary", { name: /player$/ })).toHaveCount(0);
   await expectPlaying(page);
   await setAudius(page, null);
+  // e.g. commands sent to YouTube's player before it was ready ("pauseVideo is not a function").
+  expect(errors).toEqual([]);
+});
+
+test("switching away from a YouTube song while its player is still loading leaves YouTube paused", async ({ page }) => {
+  const errors = collectPageErrors(page);
+  await login(page);
+  await page.goto("/sources");
+  for (const url of [YT, SC]) {
+    await page.fill("input[name=external-url]", url);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+  }
+  await expect(page.getByRole("button", { name: "Play Flickermood" })).toBeVisible();
+  await page.getByRole("button", { name: "Play Me at the zoo" }).click();
+  // Straight away, before YouTube's player is ready to take commands.
+  await page.getByRole("button", { name: "Play Flickermood" }).click();
+  await expect(page.getByRole("complementary", { name: "SoundCloud player" })).toBeVisible();
+  await expectPlaying(page);
+  await expect(page.locator("iframe[src*='youtube-nocookie.com']")).toHaveCount(1);
+  await page.waitForTimeout(5000); // time for YouTube to get ready (and, before the fix, autoplay behind SoundCloud)
+  const yt = page.frames().find((f) => f.url().includes("youtube-nocookie.com/embed"));
+  expect(yt).toBeTruthy();
+  expect(await yt!.evaluate(() => document.querySelector("video")?.paused ?? true)).toBe(true);
+  expect(errors).toEqual([]);
 });

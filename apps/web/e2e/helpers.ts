@@ -8,6 +8,13 @@ export async function login(page: Page, identifier = process.env.E2E_USER ?? "de
   await page.waitForURL("/");
 }
 
+/** Collects errors thrown and not caught in the page, to assert there were none. */
+export function collectPageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  return errors;
+}
+
 /** Reads the elapsed-time label of the desktop seek bar, in seconds. */
 export async function elapsed(page: Page): Promise<number> {
   const txt = await page.locator("input[aria-label=Seek]").first().locator("xpath=preceding-sibling::span[1]").innerText();
