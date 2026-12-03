@@ -4,6 +4,7 @@
 
 ### Fixed
 - YouTube: commands given while its player was still loading — pausing it when you switch to another song or source, seeking to a listening room's position, playing — failed with "pauseVideo/seekTo is not a function" and were lost, so a YouTube song could keep playing behind the next one (even behind a SoundCloud song, which must always play on its own). They're now held until the player is ready, and YouTube and SoundCloud pause themselves if they start while another source is active. Found by 1.5.0's browser error reporting during the post-release checks.
+- A response that arrives cut off (an unstable connection, an error page from a proxy) is now an error the page handles instead of empty data: Home's "For you" section crashed the whole page this way. Now that section is skipped and the rest of the page keeps working. Also found by the browser error reporting, in a local run.
 
 ## 1.5.0 — 2026-12-03
 
